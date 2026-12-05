@@ -171,20 +171,49 @@ export class Explore {
     return foe;
   }
 
-  rebuildParty() {
+  // The party's bodies, each on a tile of its own. keep: the party has only changed (someone joined, left or moved in
+  // the line), so whoever was walking stays where they stand and a newcomer falls in from where they were waiting,
+  // or at the tail. Otherwise (a new game, a fight just over, carried somewhere) the line forms up behind the leader.
+  rebuildParty(keep = false) {
     const { r, st, world } = this.g;
+    const was = new Map();
+    if (keep && !this.step) for (const a of this.actors) if (a.model.visible) was.set(a.hero, { x: a.x, z: a.z, rot: a.model.rotation.y });
     for (const a of this.actors) { sleep(a.model); r.units.remove(a.model); }
     this.actors = []; this.moves = []; this.step = null;
     const p = st.pos || world.start;
-    st.party.forEach((id, i) => {
-      const hero = st.heroes[id], model = heroModel(hero, true);
-      model.add(shadowDisc());
-      model.position.set(p.x, world.y(p.x, p.z), p.z);
-      model.visible = i === 0;
-      r.units.add(model);
-      this.actors.push({ hero, model, x: p.x, z: p.z });
-    });
     st.pos = { x: p.x, z: p.z };
+    const taken = new Set([key(p.x, p.z)]), spots = [];
+    const open = (x, z) => this.free(x, z) && !taken.has(key(x, z));
+    // a tile beside (x, z) the line can stand on and walk from, the one behind the way it faces first
+    const beside = (x, z) => {
+      const [fx, fz] = this.face;
+      for (const [dx, dz] of [[-fx, -fz], [-fz, fx], [fz, -fx], [fx, fz]]) if ((dx || dz) && open(x + dx, z + dz) && this.way(x + dx, z + dz, x, z) === 'walk') return { x: x + dx, z: z + dz };
+      return null;
+    };
+    st.party.forEach((id, i) => {
+      const hero = st.heroes[id], old = was.get(hero);
+      let at = null;
+      if (i === 0) at = { x: p.x, z: p.z };
+      else if (old && !taken.has(key(old.x, old.z))) at = old;
+      else {
+        // someone who was standing about nearby walks in from there
+        const npc = keep && this.npcs.find((n) => n.hero === id);
+        if (npc && Math.abs(npc.x - p.x) <= 3 && Math.abs(npc.z - p.z) <= 3 && !taken.has(key(npc.x, npc.z))) at = { x: npc.x, z: npc.z, rot: npc.model.rotation.y };
+        for (let k = spots.length - 1; k >= 0 && !at; k--) at = beside(spots[k].x, spots[k].z);   // else behind the last in line
+      }
+      const model = heroModel(hero, true);
+      model.add(shadowDisc());
+      const t = at || p;
+      model.position.set(t.x, world.y(t.x, t.z), t.z);
+      model.visible = !!at;                               // (nowhere to stand: on the leader's tile, unseen, till the line moves)
+      if (at) { taken.add(key(t.x, t.z)); spots.push(t); }
+      if (i === 0) model.rotation.y = old ? old.rot : Math.atan2(this.face[0], this.face[1]);
+      else if (at) model.rotation.y = at.rot ?? Math.atan2(spots[0].x - t.x || this.face[0], spots[0].z - t.z || this.face[1]);
+      r.units.add(model);
+      this.actors.push({ hero, model, x: t.x, z: t.z });
+    });
+    // the trail the line follows: each walks to where the one ahead stood (startStep), so it starts as their places, tail first
+    this.moves = this.actors.map((a) => ({ x: a.x, z: a.z, jump: false })).reverse();
   }
   // A hero who has changed weapon or armour is dressed again: a new body for a new armour tier, new gear in the hands.
   redress(a) {

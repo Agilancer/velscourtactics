@@ -187,7 +187,7 @@ class Game {
   fixAll() { for (const h of Object.values(this.st.heroes)) this.fixHp(h); }
 
   // ---- the party ----
-  partyChanged() { this.explore.rebuildParty(); this.explore.spawnNpcs(); this.ui.refresh(); this.checkStory(); }
+  partyChanged() { this.explore.rebuildParty(true); this.explore.spawnNpcs(); this.ui.refresh(); this.checkStory(); }
   async recruitNpc(npc, quiet = false) {
     const d = HEROES[npc.hero], st = this.st;
     if (!quiet) {

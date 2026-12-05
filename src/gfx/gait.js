@@ -248,14 +248,22 @@ export function makeGait(holder, obj, def, scaled = []) {
     const len = leg * kind.stride * opt.stride, lift = leg * kind.lift * opt.lift;
     // The hips' height: a walk is lowest with both feet down and highest over the standing leg; a run sinks onto the
     // standing leg and rises into the air between. Never higher than both legs can reach.
-    // (worked out a leg at a time and the lower taken: Meshy's rigs often have one ankle higher up its boot than the other)
+    // (worked out a leg at a time: Meshy's rigs often have one ankle higher up its boot than the other)
     let want = Infinity;
-    for (const L of legs) {
-      const m = L.d0 * kind.reach;
-      let y;
-      if (kind.low) y = L.hA + m * kind.low + leg * kind.bob * (0.5 - 0.5 * Math.cos(4 * Math.PI * (phase - kind.duty / 2)));
-      else { const ds = L.hA + Math.sqrt(Math.max(0, m * m - (0.42 * len) ** 2)); y = ds + (L.hA + m - ds) * (0.5 - 0.5 * Math.cos(4 * Math.PI * (phase - (kind.duty - 0.5) / 2))); }
-      want = Math.min(want, y);
+    if (kind.low) {
+      for (const L of legs) want = Math.min(want, L.hA + L.d0 * kind.reach * kind.low + leg * kind.bob * (0.5 - 0.5 * Math.cos(4 * Math.PI * (phase - kind.duty / 2))));
+    } else {
+      // the hips vault over whichever foot is under them, as far up as that leg is long; where the weight changes feet
+      // the two arcs are run into each other, so the hips don't bounce off a corner
+      const y = legs.map((L) => {
+        const ph = L.side === 'L' ? phase : (phase + 0.5) % 1, D = kind.duty;
+        const z = clamp(len * (ph < D ? kind.fore - ph / D : kind.fore - 1 + smooth((ph - D) / (1 - D))), -0.4 * len, 0.4 * len), m = L.d0 * kind.reach;   // (past that the heel has come up)
+        // a foot coming down takes the weight over the end of its swing, and one pushing off gives it up
+        const free = ph < D ? smooth((ph / D - 0.72) / 0.28) : 1 - smooth(((ph - D) / (1 - D) - 0.6) / 0.4);
+        return L.hA + Math.sqrt(Math.max(m * m * 0.5, m * m - z * z)) + free * leg * 0.12;
+      });
+      const k = leg * 0.035, h = clamp(0.5 + 0.5 * (y[1] - y[0]) / k, 0, 1);
+      want = y[1] + (y[0] - y[1]) * h - k * h * (1 - h);
     }
     let top = Infinity, joint = 0;
     for (const L of legs) {

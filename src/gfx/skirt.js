@@ -55,11 +55,17 @@ export function makeSkirt(obj, def) {
   }
 
   for (const mesh of meshes) {
-    const sk = mesh.skeleton, n0 = sk.bones.length, geo = mesh.geometry;
+    const sk = mesh.skeleton, n0 = sk.bones.length, src = mesh.geometry;
     const ix = legs.map((L) => [L.up, L.lo, L.foot, L.toe].map((b) => sk.bones.indexOf(b)));
     if (ix.flat().some((i) => i < 0)) continue;
-    if (!geo.userData.skirt) {
-      geo.userData.skirt = true;
+    // The file's own geometry is left as it is (another key may wear the same file with no skirt): the re-dealt skin is
+    // a geometry beside it that shares everything but the two skin attributes, made once (models.js frees it with the file).
+    let geo = src.userData.skirted;
+    if (!geo) {
+      geo = src.userData.skirted = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(src.attributes)) geo.setAttribute(name, name === 'skinIndex' || name === 'skinWeight' ? attr.clone() : attr);
+      geo.setIndex(src.index); for (const g of src.groups) geo.addGroup(g.start, g.count, g.materialIndex);
+      geo.boundingBox = src.boundingBox; geo.boundingSphere = src.boundingSphere;
       const at = (i) => new THREE.Vector3().setFromMatrixPosition(_m.copy(sk.boneInverses[i]).invert());
       const J = ix.map((r) => r.map(at));
       const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
@@ -98,6 +104,7 @@ export function makeSkirt(obj, def) {
       }
       si.needsUpdate = true; sw.needsUpdate = true;
     }
+    mesh.geometry = geo;
     const bones = sk.bones.slice(), inv = sk.boneInverses.slice();
     legs.forEach((L, s) => { bones.push(L.su, L.sl); inv.push(sk.boneInverses[ix[s][0]].clone(), sk.boneInverses[ix[s][1]].clone()); });
     mesh.bind(new THREE.Skeleton(bones, inv), mesh.bindMatrix);

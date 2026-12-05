@@ -317,6 +317,7 @@ function scrap(file) {
   for (const [k, c] of sets) if (c.file === file) sets.delete(k);
   e.p.then((g) => g.scene.traverse((o) => {
     if (!o.isMesh) return;
+    o.geometry.userData.skirted?.dispose();
     o.geometry.dispose();
     for (const m of [].concat(o.material)) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose(); }
   })).catch(() => {});
