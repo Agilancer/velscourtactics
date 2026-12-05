@@ -432,7 +432,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
     obj.scale.setScalar(want / h); obj.position.y = -bb.min.y * (want / h);
     obj.rotation.y = def.turn || 0;
     paint(obj);
-  if (!def.bank) mendLegs(obj);                        // (and skin dealt to the wrong leg goes back to its own)
+  if (!def.bank) mendLegs(obj, def);                        // (and skin dealt to the wrong leg goes back to its own)
   const skirt = makeSkirt(obj, def);                   // cloth that hangs on the legs gets bones of its own (gfx/skirt.js)
     dyeBody(holder, obj, def);                           // a bm body wears what's on it (gfx/dye.js)
     const bones = {};

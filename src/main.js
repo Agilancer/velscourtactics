@@ -143,6 +143,7 @@ class Game {
     else music.play();
     if (st.flags.opened) this.ui.banner(this.explore.inTown ? 'Herrington Hollow' : this.world.regionAt(L.x, L.z).name, `Day ${st.day}`);
     this.ui.setAuto(st.auto ? 'Thinking' : null);
+    if (st.flags.opened) this.offerBoon();                // a boon still owed when the game was put down
   }
   async opening() {
     const st = this.st;
@@ -165,7 +166,7 @@ class Game {
     this.ui.setAuto(this.st.auto ? 'Thinking' : null);
     this.ui.chat.line('auto', '', this.st.auto ? 'Auto-play has the party. Its orders are under Orders.' : 'Auto-play stands down.');
     this.ui.refresh(); save(this.st);
-    if (this.st.auto) { if (this.mode === 'menu') this.ui.close(); if (this.battle) this.battle.takeOver(); if (this.mode === 'talk') this.ui.onAct?.(); }
+    if (this.st.auto) { if (this.mode === 'menu') this.ui.close(); if (this.battle) this.battle.takeOver(); if (this.mode === 'talk') (this.ui.onAuto || this.ui.onAct)?.(); }
     else this.battle?.drawCall();
   }
   autoPause() { if (this.st?.auto) this.auto.hold(); }
@@ -187,7 +188,8 @@ class Game {
   fixAll() { for (const h of Object.values(this.st.heroes)) this.fixHp(h); }
 
   // ---- the party ----
-  partyChanged() { this.explore.rebuildParty(true); this.explore.spawnNpcs(); this.ui.refresh(); this.checkStory(); }
+  // (story: false when the caller has something to say first, and will see to Lisandra's errands after)
+  partyChanged(story = true) { this.explore.rebuildParty(true); this.explore.spawnNpcs(); this.explore.trail(); this.ui.refresh(); if (story) this.checkStory(); }
   async recruitNpc(npc, quiet = false) {
     const d = HEROES[npc.hero], st = this.st;
     if (!quiet) {
@@ -200,9 +202,10 @@ class Game {
     const where = st.party.includes(npc.hero) ? 'joins the party' : 'will wait at The Last Toll (your party is full)';
     this.ui.banner(d.name, `${CLASSES[d.cls].name} · ${where}`);
     note(st, 'join', `${d.name} the ${CLASSES[d.cls].name} ${where === 'joins the party' ? 'joined the line' : 'agreed to come, and waits at The Last Toll'}.`);
-    this.partyChanged();
+    this.partyChanged(false);
     await this.ui.dialog([[d.name, d.join]]);
     save(st);
+    await this.checkStory();
   }
   rest() {
     const st = this.st;
@@ -235,7 +238,7 @@ class Game {
     const kinds = ['shambler', 'gnawer', 'possessed', 'goblin', 'plague_knight'].slice(0, 2 + Math.min(3, Math.floor(lvl / 3)));
     const foes = [];
     for (let i = 0; i < 4; i++) {
-      const spot = ex.nearestFree(L.x + 4 + (i % 2) * 2, L.z + 5 + Math.floor(i / 2) * 2);
+      const spot = ex.nearestFree(L.x + 4 + (i % 2) * 2, L.z + 5 + Math.floor(i / 2) * 2, true);
       const f = ex.addFoe(`gate${st.day}_${i}`, KIND[pick(kinds)], Math.max(1, lvl - 1 + (i === 0 ? 1 : 0)), spot[0], spot[1]);
       foes.push(f);
     }
@@ -263,12 +266,14 @@ class Game {
     st.gold += q.gold;
     for (const h of partyHeroes(st)) if (gainXp(h, q.xp)) { this.ui.toast(`${h.name.split(' ')[0]} reaches level ${h.lvl}.`); note(st, 'level', `${h.name} reached level ${h.lvl}.`); }
     if (q.reward === 'potion3') st.consum.potion += 3;
-    if (q.reward === 'rare') { const it = makeItem(CLASSES[lead(st).cls].weapon[0], tierForLevel(lead(st).lvl), 2); addToBag(st, it); this.ui.toast(`The Watch hands over a ${itemName(it)}.`); }
+    if (q.reward === 'rare') { const it = makeItem(CLASSES[lead(st).cls].weapon[0], tierForLevel(lead(st).lvl), 2); this.stuff(it); this.ui.toast(`The Watch hands over a ${itemName(it)}.`); }
     sfx.coin(); if (!music.stinger('triumph')) sfx.level();
     this.ui.banner('Done: ' + q.name, `${q.gold} gold · ${q.xp} experience`);
     note(st, 'quest', `Done: ${q.name}. ${q.gold} gold.`);
     save(st);
   }
+  // A thing given once is never left behind: into the bag, over what it holds if it must.
+  stuff(it) { const st = this.st; if (!addToBag(st, it)) { st.bag.push(it); fresh(st).items[it.uid] = 1; } }
   takeQuest(q) { startQuest(this.st, q.id); delete fresh(this.st).quests[q.id]; note(this.st, 'quest', `Took the Watch’s paper: ${q.name}.`); }
   boardAuto() {
     const st = this.st;
@@ -323,7 +328,7 @@ class Game {
       // the crypt's chest was somebody's grave goods: more gold, and better than the knolls give
       const gold = c.crypt ? 180 + Math.floor(Math.random() * 120) : 40 + Math.floor(Math.random() * 60);
       const it = makeItem(pick(Object.keys(WEAPONS)), tierForLevel(lead(st).lvl), c.crypt ? 2 + (Math.random() < 0.35 ? 1 : 0) : 1 + (Math.random() < 0.4 ? 1 : 0));
-      st.gold += gold; addToBag(st, it);
+      st.gold += gold; this.stuff(it);
       this.r.openChest(c.id);
       sfx.chest();
       note(st, 'find', `Opened a chest${c.crypt ? ' in the old crypt' : ''}: ${gold} gold and ${an(itemName(it))}.`);
@@ -341,7 +346,7 @@ class Game {
     const opts = [[n.shop === 'inn' ? 'A bed, or a draught' : 'Trade', 'shop']];
     if (n.hero) opts.push(['Walk with me', 'join']);
     opts.push(['Leave', 'no']);
-    const ans = await this.ui.dialog([[n.name, line]], opts);
+    const ans = await this.ui.dialog([[n.name, line]], opts, opts.length - 1);   // (left to itself, auto-play leaves: a shop open stops it)
     if (ans === 'shop') this.ui.shop(n.shop, n);
     else if (ans === 'join') this.recruitNpc(n, false);
   }
@@ -364,7 +369,7 @@ class Game {
       let x0 = L.x - 8, x1 = L.x + 8, z0 = L.z - 8, z1 = L.z + 8;
       for (const f of foes) { x0 = Math.min(x0, f.x - 2); x1 = Math.max(x1, f.x + 2); z0 = Math.min(z0, f.zz - 2); z1 = Math.max(z1, f.zz + 2); }
       x0 = Math.max(0, x0); x1 = Math.min(N - 1, x1); z0 = Math.max(0, z0); z1 = Math.min(N - 1, z1);
-      const open = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && w.walkable(x, z) && !ex.npcAt.has(K(x, z));
+      const open = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && w.walkable(x, z) && !ex.npcAt.has(K(x, z)) && (!ex.foeAt.has(K(x, z)) || foes.includes(ex.foeAt.get(K(x, z))));
       const seen = new Set([K(L.x, L.z)]), q = [[L.x, L.z]];
       for (let i = 0; i < q.length; i++) {
         const [x, z] = q[i];
@@ -415,7 +420,8 @@ class Game {
       sfx.gasp();
       setTimeout(() => this.banter.say('lost', { force: true }), 1500);
     } else {
-      this.explore.resume(pos, slain, how === 'win' ? 2 : 6);
+      // whatever came to the gate and is still standing goes back to the trees (nothing sees you in town to start it again)
+      this.explore.resume(pos, [...slain, ...this.explore.foes.filter((f) => String(f.id).startsWith('gate')).map((f) => f.id)], how === 'win' ? 2 : 6);
       if (how === 'win') setTimeout(() => this.banter.say(report.lords?.length ? 'lord' : report.close ? 'close' : 'won', { chance: report.lords?.length || report.close ? 1 : 0.5, force: true }), 900);
     }
     if (how === 'win') {

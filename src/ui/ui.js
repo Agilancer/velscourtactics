@@ -222,14 +222,15 @@ export class UI {
   // ---------- talk ----------
   // lines: [[speaker, text], ...]; choices (on the last line): [[label, value], ...]. Resolves with the value chosen.
   // Each line is a bubble over its speaker's head (the story's own voice, with no speaker, sits low in the middle);
-  // a tap anywhere goes on, and what can be answered is a row of buttons at the foot.
-  dialog(lines, choices) {
+  // a tap anywhere goes on, and what can be answered is a row of buttons at the foot. idle: which choice auto-play
+  // takes when left to it (the first, unless told).
+  dialog(lines, choices, idle = 0) {
     const g = this.g, bar = $('#reply');
     return new Promise((res) => {
       const prev = g.mode; g.mode = 'talk';
       let i = 0, timer = null, spoke = null, held = null;
       const voice = (who) => { if (spoke) g.explore?.speak(spoke, false); spoke = who; if (who && prev === 'explore') g.explore?.speak(who, true); };
-      const end = (v) => { voice(null); clearTimeout(timer); this.bubbles.drop(held); bar.classList.add('hide'); this.onAct = this.onTap = null; if (g.mode === 'talk') g.mode = prev === 'talk' ? 'explore' : prev; if (g.mode === 'explore') g.explore?.updatePrompt(); res(v); };
+      const end = (v) => { voice(null); clearTimeout(timer); this.bubbles.drop(held); bar.classList.add('hide'); this.onAct = this.onTap = this.onAuto = null; if (g.mode === 'talk') g.mode = prev === 'talk' ? 'explore' : prev; if (g.mode === 'explore') g.explore?.updatePrompt(); res(v); };
       const show = () => {
         const [who, raw] = lines[i], last = i === lines.length - 1, text = raw.replace('{name}', g.st?.name || '');
         voice(who);
@@ -241,9 +242,10 @@ export class UI {
         if (opts) opts.forEach(([label, v], k) => { const b = el('button', 'btn' + (k === 0 ? ' go' : ''), esc(label)); b.onclick = () => { sfx.ui(); end(v); }; bar.append(b); });
         else { const b = el('button', 'btn next', `${last ? 'Close' : 'Next'} <kbd>A</kbd>`); b.onclick = () => { sfx.ui(); next(); }; bar.append(b); }
         this.onAct = () => bar.firstChild.click();
+        this.onAuto = () => (opts && bar.children[idle] || bar.firstChild)?.click();
         this.onTap = opts ? null : () => { sfx.ui(); next(); };
         clearTimeout(timer);
-        if (g.st?.auto) timer = setTimeout(() => bar.firstChild?.click(), 1900 + text.length * 14);
+        if (g.st?.auto) timer = setTimeout(() => this.onAuto?.(), 1900 + text.length * 14);
       };
       const next = () => { if (++i >= lines.length) end(null); else show(); };
       show();

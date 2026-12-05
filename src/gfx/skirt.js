@@ -10,7 +10,10 @@
 //
 // The manifest's "skirt" for a figure: true, or { follow: how much of a small swing the cloth takes (0.4), r: the leg's
 // thickness against the usual (1; 0 gives the legs' whole skin to the cloth, for a gown nobody's legs show under),
-// lag: seconds the cloth trails by (0.09), feet: false leaves what the feet carry alone }.
+// lag: seconds the cloth trails by (0.09), feet: false leaves what the feet carry alone, shoe: how far round the foot
+// counts as shoe against the usual (1; less where a gown's hem lies on the boots and would be dragged by them),
+// carry: the swing of a leg, in radians, past which the cloth begins to go with it whole (0.6; more for a full gown,
+// which a wide stance would otherwise pull out in front) }.
 import * as THREE from 'three';
 
 const SIDES = ['Left', 'Right'];
@@ -27,7 +30,9 @@ function segDist(p, a, b) {
 // Meshy's rigger deals some of one foot's skin to the other leg's bones where the feet stand close (a boot's toe, a
 // sole): standing still it never shows, and a stride pulls that skin out between the feet like a plank. Skin that hangs
 // on one leg's bones but lies well nearer the other leg is handed to that leg's own. Done once per file, in place.
-export function mendLegs(obj) {
+export function mendLegs(obj, def = {}) {
+  const gown = typeof def.gait === 'string' ? def.gait === 'gown' : !!def.gait?.jog;
+  const shoe = def.skirt?.shoe ?? 1;                      // (under a gown with a train less counts as shoe: see makeSkirt)
   obj.traverse((mesh) => {
     if (!mesh.isSkinnedMesh || mesh.userData.hull || mesh.geometry.userData.mended) return;
     const geo = mesh.geometry, sk = mesh.skeleton;
@@ -47,7 +52,7 @@ export function mendLegs(obj) {
         const b = si.getComponent(i, k), s = ix[0].includes(b) ? 0 : ix[1].includes(b) ? 1 : -1;
         if (s < 0) continue;
         if (!d) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix); d = [near(v, J[0]), near(v, J[1])]; }
-        if (ix[s].indexOf(b) === 0) continue;            // (the thighs do share skin, between them)
+        if (ix[s].indexOf(b) === 0 && v.y > J[s][1].y + (J[s][0].y - J[s][1].y) * 0.55) continue;   // (the thighs do share skin, up between them)
         // a shoe is the foot's: the rigger hangs much of the sole and the toe on the shin, and when the foot rolls up
         // onto its toes that skin stays behind and the shoe is drawn out like a blade
         if (ix[s].indexOf(b) === 1 && d[1 - s] > d[s]) {
@@ -64,11 +69,61 @@ export function mendLegs(obj) {
             continue;
           }
         }
-        if (d[1 - s] > d[s] * (ix[s].indexOf(b) === 1 ? 0.55 : 0.85)) continue;   // (a foot's skin is its own: no sharing across)
+        if (d[1 - s] > d[s] * 0.85) continue;                // (a leg's skin is its own: no sharing across)
         const to = ix[1 - s][ix[s].indexOf(b)];
         let same = -1;
         for (let q = 0; q < 4; q++) if (q !== k && si.getComponent(i, q) === to && sw.getComponent(i, q) > 0) same = q;
         if (same >= 0) { sw.setComponent(i, same, sw.getComponent(i, same) + w); sw.setComponent(i, k, 0); } else si.setComponent(i, k, to);
+        n++;
+      }
+    }
+    // Boot tops, soles, heel plates and wraps are often hung on the hips though they are joined to the leg's own skin:
+    // the leg walks off and they stay, drawn out in sheets. Below the knee and close to the bone, skin that is joined
+    // to a leg's own and carried by something that is not a leg goes to that leg: all of it close in, less and less farther out, so no seam is left to tear.
+    // (not under a gown: there the hem lies by the boots, hangs from the hips, and should)
+    if (!gown) {
+      const n0 = pos.count, gid = new Int32Array(n0), seen = new Map();
+      const state = new Int8Array(n0).fill(-1);            // per place: 0/1 a leg's own skin, 2/3 a stray by that leg
+      const len = J.map((j) => j[0].distanceTo(j[1]) + j[1].distanceTo(j[2]));
+      for (let i = 0; i < n0; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix);
+        const key = Math.round(v.x * 3e3) + ',' + Math.round(v.y * 3e3) + ',' + Math.round(v.z * 3e3);
+        const g = seen.get(key); gid[i] = g === undefined ? i : g; if (g === undefined) seen.set(key, i);
+        const w = [0, 0]; let other = 0;
+        for (let k = 0; k < 4; k++) { const x = sw.getComponent(i, k); if (x <= 0) continue; const b = si.getComponent(i, k); const p0 = ix[0].indexOf(b), p1 = ix[1].indexOf(b); if (p0 >= 1) w[0] += x; else if (p1 >= 1) w[1] += x; else if (p0 < 0 && p1 < 0) other += x; }
+        const s = segDist(v, J[0][1], J[0][4])[0] <= segDist(v, J[1][1], J[1][4])[0] ? 0 : 1;
+        if (w[s] > 0.6) { if (state[gid[i]] < 0) state[gid[i]] = s; continue; }
+        if (other < 0.5 || v.y > J[s][1].y) continue;
+        const d = Math.min(segDist(v, J[s][1], J[s][2])[0], segDist(v, J[s][2], J[s][4])[0]);
+        if (d < len[s] * 0.3 && state[gid[i]] < 0) state[gid[i]] = 2 + s;
+      }
+      const idx = geo.index, tris = (idx ? idx.count : n0) / 3, turn = new Uint8Array(n0);
+      for (let ring = 0; ring < 60; ring++) {
+        let any = false;
+        for (let t = 0; t < tris; t++) {
+          const a = gid[idx ? idx.getX(t * 3) : t * 3], b = gid[idx ? idx.getX(t * 3 + 1) : t * 3 + 1], c = gid[idx ? idx.getX(t * 3 + 2) : t * 3 + 2];
+          for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]]) if (state[p] >= 2 && (state[q] === state[p] - 2 || state[r] === state[p] - 2)) { turn[p] = 1; any = true; }
+        }
+        if (!any) break;
+        for (let i = 0; i < n0; i++) if (turn[i] === 1) { state[i] -= 2; turn[i] = 2; }
+      }
+      for (let i = 0; i < n0; i++) {
+        const g = gid[i]; if (turn[g] !== 2) continue;
+        const s = state[g];
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix);
+        const to = ix[s][v.y < J[s][2].y ? 2 : 1];
+        const d = Math.min(segDist(v, J[s][1], J[s][2])[0], segDist(v, J[s][2], J[s][4])[0]);
+        const t = 1 - smooth((d - len[s] * 0.15) / (len[s] * 0.15));
+        if (t < 0.05) continue;
+        let keep = -1, free = -1;
+        for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w <= 0) { if (free < 0) free = k; } else if (ix[s].indexOf(si.getComponent(i, k)) >= 1 && (keep < 0 || w > sw.getComponent(i, keep))) keep = k; }
+        if (keep < 0 && free >= 0) { keep = free; si.setComponent(i, keep, to); sw.setComponent(i, keep, 0); }
+        for (let k = 0; k < 4; k++) {
+          const w = sw.getComponent(i, k), b = si.getComponent(i, k);
+          if (w <= 0 || k === keep || ix[s].indexOf(b) >= 1) continue;
+          if (keep < 0) { if (t >= 0.5) { si.setComponent(i, k, to); keep = k; } continue; }
+          sw.setComponent(i, keep, sw.getComponent(i, keep) + w * t); sw.setComponent(i, k, w * (1 - t));
+        }
         n++;
       }
     }
@@ -82,7 +137,7 @@ export function mendLegs(obj) {
     for (let i = 0; i < N; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix);
       const d = span.map(([h, f]) => segDist(v, h, f)[0]), s = d[0] <= d[1] ? 0 : 1;
-      if (v.y > J[s][2].y * 0.9 || d[s] > span[s][2] * 0.8) continue;
+      if (v.y > J[s][2].y * 0.9 || d[s] > span[s][2] * 0.8 * shoe) continue;
       reg[i] = s;
       let w = 0;
       for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); if (b === ix[s][2] || b === ix[s][3]) w += sw.getComponent(i, k); }
@@ -96,8 +151,15 @@ export function mendLegs(obj) {
       if (reg[a] >= 0 && reg[a] === reg[b]) par[root(a)] = root(b);
       if (reg[b] >= 0 && reg[b] === reg[c]) par[root(b)] = root(c);
     }
-    const mine = new Uint8Array(N);
-    for (let i = 0; i < N; i++) if (own[i]) mine[root(i)] = 1;
+    // (and a little piece that lies wholly by the foot, joined to nothing else, is the foot's whoever carries it: a toe
+    // bone, a buckle, a sole plate)
+    const open = new Uint8Array(N), mine = new Uint8Array(N);
+    for (let t = 0; t < tris; t++) {
+      const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      if (reg[a] === reg[b] && reg[b] === reg[c]) continue;
+      for (const q of [a, b, c]) if (reg[q] >= 0) open[root(q)] = 1;
+    }
+    for (let i = 0; i < N; i++) if (reg[i] >= 0) { const r = root(i); if (own[i] || !open[r]) mine[r] = 1; }
     for (let i = 0; i < N; i++) {
       const s = reg[i]; if (s < 0 || !mine[root(i)]) continue;
       let keep = -1, sum = 0, stray = 0;
@@ -122,7 +184,7 @@ export function mendLegs(obj) {
 export function makeSkirt(obj, def) {
   const opt = def.skirt === true ? {} : def.skirt;
   if (!opt) return null;
-  const follow = opt.follow ?? 0.4, rk = opt.r ?? 1, lag = opt.lag ?? 0.09;
+  const follow = opt.follow ?? 0.4, rk = opt.r ?? 1, lag = opt.lag ?? 0.09, shoe = opt.shoe ?? 1, carry = opt.carry ?? 0.6;
   const meshes = [];
   obj.traverse((o) => { if (o.isSkinnedMesh && !o.userData.hull) meshes.push(o); });
   if (!meshes.length) return null;
@@ -182,7 +244,7 @@ export function makeSkirt(obj, def) {
               const low = v.y < ank.y + len * 0.03;        // down by the sole it is shoe, whichever bone carries it
               if (part === 0 && !low) { const [dd, t] = segDist(v, hip, knee); d = dd; R = len * (0.24 - 0.09 * t); }
               else if (part === 1 && !low) { const [dd, t] = segDist(v, knee, ank); d = dd; R = len * (0.15 - 0.03 * t); }
-              else { d = Math.min(segDist(v, heel, tip)[0], segDist(v, knee, ank)[0]); R = len * (low ? (part >= 2 ? 0.4 : 0.2) : 0.17); }   // (low down it is shoe: a long toe, a wide sole)
+              else { d = Math.min(segDist(v, heel, tip)[0], segDist(v, knee, ank)[0]); R = len * (low ? (part >= 2 ? 0.4 : 0.2) * shoe : 0.17); }   // (low down it is shoe: a long toe, a wide sole)
               R *= rk;
               share = R > 0 ? smooth((d - R) / (R * 0.5)) : 1;
             }
@@ -225,8 +287,8 @@ export function makeSkirt(obj, def) {
     for (const L of legs) {
       L.su.position.copy(L.up.position); L.su.scale.copy(L.up.scale);
       L.sl.position.copy(L.lo.position); L.sl.scale.copy(L.lo.scale);
-      L.su.quaternion.slerp(part(L.up.quaternion, L.bu.q, L.iu, follow, want), k);
-      L.sl.quaternion.slerp(part(L.lo.quaternion, L.bl.q, L.il, follow * 0.6, want, 1.3), k);
+      L.su.quaternion.slerp(part(L.up.quaternion, L.bu.q, L.iu, follow, want, carry), k);
+      L.sl.quaternion.slerp(part(L.lo.quaternion, L.bl.q, L.il, follow * 0.6, want, Math.max(1.3, carry)), k);
     }
   }
   return { update };

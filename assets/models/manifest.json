@@ -48,7 +48,10 @@
       "hit": 1.3,
       "dead": 1.3
     },
-    "skirt": true,
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
     "gait": "gown"
   },
   "homunculus": {
@@ -419,7 +422,6 @@
       "revive": 1.6,
       "sweep": 1.3
     },
-    "skirt": true,
     "gait": "dead"
   },
   "paladin_m": {
@@ -677,7 +679,10 @@
       "meteor": 1.2
     },
     "mx": "wizard_f",
-    "skirt": true,
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
     "gait": "gown"
   },
   "barbarian_m": {
@@ -1160,7 +1165,10 @@
       "wave": 1.5
     },
     "mx": "arcane_sorcerer_f",
-    "skirt": true,
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
     "gait": "gown"
   },
   "arcane_sorcerer_m": {
@@ -1201,7 +1209,10 @@
       "wave": 1.5
     },
     "mx": "arcane_sorcerer_m",
-    "skirt": true,
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
     "gait": "gown"
   },
   "boomerang_knight_m": {
@@ -1415,7 +1426,10 @@
       "wave": 1.5
     },
     "mx": "carrion_witch_m",
-    "skirt": true,
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
     "gait": "gown"
   },
   "bard_f": {
@@ -3774,7 +3788,10 @@
       "revive": 1.6
     },
     "mx": "dragon_knight_f",
-    "skirt": true,
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
     "gait": {
       "stride": 0.7,
       "lift": 0.7,
@@ -3927,7 +3944,9 @@
       "revive": 1.6,
       "thrust": 1.25
     },
-    "skirt": true
+    "skirt": {
+      "r": 1.5
+    }
   },
   "boomerang_knight_f_t4": {
     "file": "heroes/boomerang_f1.glb",
@@ -7160,7 +7179,6 @@
       "revive": 1.6,
       "sweep": 1.3
     },
-    "skirt": true,
     "gait": "dead"
   },
   "boomerang_knight_f": {
@@ -7562,8 +7580,7 @@
       "revive": 1.6,
       "shoot": 1.25
     },
-    "mx": "flint",
-    "skirt": true
+    "mx": "flint"
   },
   "ninja_m": {
     "file": "ninja_m.glb",
