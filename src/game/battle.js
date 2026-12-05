@@ -57,6 +57,8 @@ export class Battle {
     this.tiles = [];
     for (let z = this.b.z0; z <= this.b.z1; z++) for (let x = this.b.x0; x <= this.b.x1; x++) this.tiles.push({ x, z });
 
+    // the dead who are near but not in this fight still stand where they stood: nobody walks through them
+    this.aside = new Set(g.explore.foes.filter((f) => !foes.includes(f)).map((f) => f.zz * this.w.N + f.x));
     for (const a of g.explore.actors) a.model.visible = false;
     for (const f of foes) this.addFoe(f);
     // where the party may be placed: a few steps round the leader (this.spots, and for each of them see setOut)
@@ -109,7 +111,7 @@ export class Battle {
   unitAt(x, z) { return this.units.find((u) => u.alive && u.x === x && u.z === z); }
   trapAt(x, z) { return this.traps.find((p) => p.x === x && p.z === z); }
   inBounds(x, z) { return x >= this.b.x0 && x <= this.b.x1 && z >= this.b.z0 && z <= this.b.z1; }
-  open(x, z) { return this.inBounds(x, z) && this.w.walkable(x, z) && !this.g.explore.npcAt.has(z * this.w.N + x); }
+  open(x, z) { return this.inBounds(x, z) && this.w.walkable(x, z) && !this.g.explore.npcAt.has(z * this.w.N + x) && !this.aside.has(z * this.w.N + x); }
   has(u, id) { return u.st.some((s) => s.id === id); }
   foesOf(u) { return this.units.filter((o) => o.alive && o.side !== u.side); }
   friendsOf(u) { return this.units.filter((o) => o.alive && o.side === u.side); }
@@ -328,7 +330,8 @@ export class Battle {
     u.alive = false; u.hp = 0; u.st = [];
     setAnim(u.model, 'dead');
     if (by?.tally && by !== u) by.tally.kills++;
-    if (u.wind) { u.wind = null; enc.clearMarks(this); }
+    // a lord's great blow dies with it, and the ground it turned goes back (only its own turns counted that down)
+    if (u.wind || this.hazards.some((h) => h.by === u.id)) { u.wind = null; this.hazards = this.hazards.filter((h) => h.by !== u.id); enc.drawMarks(this); }
     if (!quiet && !u.summon) {
       const last = u.side === 'foe' && !this.units.some((o) => o.alive && o.side === 'foe');
       this.direct(u.model.position, last ? 0.66 : 0.78, last ? 1200 : 620);
@@ -753,10 +756,13 @@ export class Battle {
   afterAction() {
     this.lock = false;
     const u = this.active;
-    if (this.over || !u.alive || (u.moved && u.acted)) { this.sel = { mode: 'wait' }; this.r.clearHighlights(); this.turnDone?.(); this.turnDone = null; } else this.showMenu();
+    if (this.over || !u.alive || (u.moved && u.acted)) { this.sel = { mode: 'wait' }; this.r.clearHighlights(); this.turnDone?.(); this.turnDone = null; }
+    else if (this.st.auto && this.turnDone) this.takeOver();   // Auto came on while that was being done: the rest is the AI's
+    else this.showMenu();
   }
   // Auto was switched on while the menu was up: let the AI finish this turn.
   async takeOver() {
+    if (this.over) { if (this.done) setTimeout(this.done, 2200); return; }   // (or with the fight over: the window shuts itself)
     this.drawCall();
     if (this.sel.mode === 'place') { this.begin(); return; }
     if (!this.turnDone || this.lock) return;
@@ -916,8 +922,13 @@ export class Battle {
   }
 
   // ---- the AI: used by the dead, by summons, and by the party when Auto is on ----
-  // what u could use now (the party's skills cost mana or rage, some life too; the plain blow costs nothing)
-  usable(u) { return [u.basic, ...u.skills].filter((sk) => sk && (u.side === 'foe' || u.summon || sk.basic || (sk.cost <= u.mp && (!sk.hpCost || u.hp > lifeCost(u, sk))))); }
+  // what u could use now (the party's skills cost mana or rage, some life too; the plain blow costs nothing), and for
+  // a hero whatever draughts are left in the bag
+  usable(u) {
+    const out = [u.basic, ...u.skills].filter((sk) => sk && (u.side === 'foe' || u.summon || sk.basic || (sk.cost <= u.mp && (!sk.hpCost || u.hp > lifeCost(u, sk)))));
+    if (u.hero && u.side === 'party') for (const id in ITEM_SKILLS) if (this.st.consum[id] > 0) out.push(ITEM_SKILLS[id]);
+    return out;
+  }
   // Every skill from every tile in reach, at every target it could take, scored; the best is done.
   // (the scoring is game/tactics.js: stances, the player's call, bad ground, combos, shoves)
   plan(u) { return tacPlan(this, u); }
@@ -1055,7 +1066,7 @@ export class Battle {
     // a small window with what happened, not a title card
     this.resultEl.innerHTML = `<h3>${esc(sub)}</h3>${lines.map((l) => `<p>${l}</p>`).join('')}`;
     const b = el('button', 'btn', 'Continue');
-    const done = () => { if (this.closed) return; this.closed = true; this.close(how); };
+    const done = this.done = () => { if (this.closed) return; this.closed = true; this.close(how); };
     b.onclick = done; this.resultEl.append(b);
     setTimeout(() => this.resultEl.classList.add('show'), hold);
     if (st.auto) setTimeout(done, 2200 + hold);

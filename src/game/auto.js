@@ -48,9 +48,10 @@ export class Auto {
     const lvl = lead(st).lvl, nerve = o.nerve;
     const danger = (x, z, r = 7.5) => ex.foes.reduce((m, f) => (Math.hypot(f.x - x, f.zz - z) <= r ? Math.max(m, f.level) : m), 0);
     const shy = (x, z) => this.lost.some((l) => lvl <= l.lvl && Math.hypot(l.x - x, l.z - z) < 12);
+    const apart = (f) => this.apart.day === st.day && this.apart.ids.has(f.id);
     // a score to settle: whichever named one the party is now a match for
-    const rivals = ex.foes.filter((f) => f.rival && f.level <= lvl + Math.max(1, nerve - 1) && danger(f.x, f.zz) <= lvl + nerve + 1);
-    if (rivals.length) found.rival = { why: 'Settling a score', detail: rivals[0].z.name, targets: rivals.map((f) => ({ x: f.x, z: f.zz })), act: null, near: 3 };
+    const rivals = ex.foes.filter((f) => f.rival && f.level <= lvl + Math.max(1, nerve - 1) && danger(f.x, f.zz) <= lvl + nerve + 1 && !apart(f));
+    if (rivals.length) found.rival = { why: 'Settling a score', detail: rivals[0].z.name, targets: rivals.map((f) => ({ x: f.x, z: f.zz })), act: null, near: 3, wild: true };
     // chests: the knolls' and the crypt's, once whatever stands guard over them is a fair fight and the woods
     // round them are of the party's level
     const zone = (x, z) => 1 + 2 * Math.max(0, Math.min(4, Math.floor((Math.hypot(x - TOWN.cx, z - TOWN.cz) - 22) / 9)));
@@ -59,7 +60,6 @@ export class Auto {
     // the dead: where the orders say, the kinds a bounty wants first, and nothing too far above the party's level
     const wantedQ = QUESTS.filter((q) => st.quests[q.id]?.state === 'active' && q.kill && !questReady(st, q));
     const wanted = new Set(wantedQ.map((q) => q.kill));
-    const apart = (f) => this.apart.day === st.day && this.apart.ids.has(f.id);
     const fair = ex.foes.filter((f) => danger(f.x, f.zz) <= lvl + nerve && !shy(f.x, f.zz) && !apart(f));
     let pool = fair, detail = 'whatever is nearest and fair';
     if (o.dest === 'lords') {
@@ -72,20 +72,21 @@ export class Auto {
     }
     const bounty = pool.filter((f) => wanted.has('any') || wanted.has(f.z.id));
     if (bounty.length) { pool = bounty; const q = wantedQ.find((q) => q.kill === bounty[0].z.id) || wantedQ[0]; detail = `${q.name.replace(/^(Bounty|Writ): /, '')}, for ${q.from === 'board' ? 'the Watch' : 'Lisandra'}`; }
-    const foes = (pool.length ? pool : fair.length ? fair : ex.foes).map((f) => ({ x: f.x, z: f.zz }));
-    if (!fair.length && ex.foes.length) detail = 'nothing out there is a fair fight: taking the least bad';
-    if (foes.length) found.hunt = { why: 'Hunting the dead', detail, targets: foes, act: null, near: 3 };
+    const foes = (pool.length ? pool : fair.length ? fair : ex.foes.filter((f) => !apart(f))).map((f) => ({ x: f.x, z: f.zz }));
+    if (!fair.length && foes.length) detail = 'nothing out there is a fair fight: taking the least bad';
+    if (foes.length) found.hunt = { why: 'Hunting the dead', detail, targets: foes, act: null, near: 3, wild: true };
     return o.prio.filter((k) => found[k] && !o.off?.[k]).map((k) => found[k]);
   }
 
-  // Breadth-first from the leader to the nearest tile beside (or within `near` of) any target.
-  route(targets, near = 1) {
+  // Breadth-first from the leader to the nearest tile beside (or within `near` of) any target. wild: not a tile in
+  // town, where the dead never see you (Explore.look), so one that can only be come at from the Hollow is left be.
+  route(targets, near = 1, wild = false) {
     const ex = this.g.explore, L = ex.leader, w = this.g.world;
     const want = new Map();
     for (const t of targets) for (let dz = -near; dz <= near; dz++) for (let dx = -near; dx <= near; dx++) {
       if (Math.abs(dx) + Math.abs(dz) > near || (!dx && !dz)) continue;
       const X = t.x + dx, Z = t.z + dz;
-      if (w.inMap(X, Z)) want.set(Z * N + X, t);
+      if (w.inMap(X, Z) && !(wild && w.inTown(X, Z))) want.set(Z * N + X, t);
     }
     const prev = new Int32Array(N * N).fill(-2), start = L.z * N + L.x, q = [start];
     prev[start] = -1;
@@ -110,7 +111,7 @@ export class Auto {
     if (this.holdT > 0 || this.failT > 0) return null;
     if (!this.goal) {
       for (const goal of this.goals()) {
-        const r = this.route(goal.targets, goal.near || 1);
+        const r = this.route(goal.targets, goal.near || 1, goal.wild);
         if (!r) continue;
         this.goal = { ...goal, target: r.target }; this.path = r.path;
         break;
@@ -122,7 +123,7 @@ export class Auto {
     }
     if (!this.path.length) {
       const goal = this.goal; this.goal = null;
-      if (goal.act) goal.act(goal.target); else this.failT = 0.6;   // beside the dead and not yet seen: look again shortly
+      if (goal.act) goal.act(goal.target); else { this.failT = 0.6; ex.look(); }   // beside the dead and not yet seen: look again shortly
       return null;
     }
     const t = this.path[0], way = ex.way(L.x, L.z, t.x, t.z);

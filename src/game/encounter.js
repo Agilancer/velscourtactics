@@ -106,7 +106,7 @@ export function badTiles(b, u) {
   for (const o of b.units) if (o.alive && o.wind && o.side !== u.side) for (const t of o.wind.tiles) out.set(K(t.x, t.z), 40);
   return out;
 }
-function drawMarks(b) {
+export function drawMarks(b) {
   b.r.clearHighlights('!haz'); b.r.clearHighlights('!wind');
   b.r.highlight(b.hazards, 'hazard', '!haz');
   for (const o of b.units) if (o.alive && o.wind) b.r.highlight(o.wind.tiles, 'danger', '!wind');

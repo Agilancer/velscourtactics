@@ -137,6 +137,12 @@ export function plan(b, u) {
             score += o.st.filter((s) => STATUS[s.id]?.bad).length * 5;
             if (sk.pow) { const miss = o.maxhp - o.hp; if (miss > o.maxhp * 0.25) score += Math.min(miss, b.healing(u, sk)) * 0.8 * S.heal; }
           } else if (sk.kind === 'revive') { score += 40; need = true; }
+          else if (sk.kind === 'item') {
+            // a draught: the red one for a hero at half their life or less, the bell tonic for one who is down
+            // (a little under a spell that does the same, so the bag is the second thing reached for; the blue is the player's)
+            if (sk.item === 'tonic') { score += 36; need = true; }
+            else if (sk.item === 'potion' && o.hero && o.hp <= o.maxhp * 0.5) { score += Math.min(o.maxhp - o.hp, Math.round(o.maxhp * 0.45)) * S.heal; if (o.hp < o.maxhp * 0.4) need = true; }
+          }
           else if (sk.kind === 'tempo') { if (o.ct < 90 && foes.length) score += 8 + (90 - o.ct) * 0.04; }
           else {
             if (sk.st && !b.has(o, sk.st[0])) score += (sk.st[0] === 'stun' || sk.st[0] === 'root' ? 9 : STATUS[sk.st[0]]?.doom ? 10 : 6) * (foes.length ? 1 : 0) + (setups.some((cb) => cb.need === sk.st[0]) ? 4 : 0);
@@ -194,6 +200,7 @@ export function intent(b, u, p) {
     const who = t === u ? 'themself' : t.name;
     if (sk.kind === 'heal' || (sk.kind === 'item' && sk.item === 'potion')) out = `mending ${who}`;
     else if (sk.kind === 'revive' || sk.at === 'fallen') out = `getting ${who} back up`;
+    else if (sk.kind === 'item') out = `a ${sk.name.toLowerCase()} for ${who}`;
     else if (sk.kind === 'cleanse') out = `clearing what ails ${who}`;
     else if (sk.kind === 'buff') out = `${sk.name} for ${who}`;
     else if (sk.kind === 'tempo') out = `hurrying ${who} along`;
