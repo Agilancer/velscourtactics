@@ -10,6 +10,8 @@ import { CLASSES } from '../data/classes.js';
 import { fitGear, holdGear, stowProps, carryStowed } from './gear.js';
 import { bankClips, mxClips, dress } from './clipbank.js';
 import { dyeBody } from './dye.js';
+import { makeSkirt } from './skirt.js';
+import { makeGait } from './gait.js';
 import { makeCloth } from './cloth.js';
 
 const mats = new Map();
@@ -429,6 +431,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
     obj.scale.setScalar(want / h); obj.position.y = -bb.min.y * (want / h);
     obj.rotation.y = def.turn || 0;
     paint(obj);
+    const skirt = makeSkirt(obj, def);                   // cloth that hangs on the legs gets bones of its own (gfx/skirt.js)
     dyeBody(holder, obj, def);                           // a bm body wears what's on it (gfx/dye.js)
     const bones = {};
     obj.traverse((o) => { if (o.isBone) bones[o.name] = o; });
@@ -477,9 +480,13 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
     const v = new THREE.Vector3(), lit = glow;
     const cloth = makeCloth(obj, def.cloth);             // skirts, robes, coat tails and capes swing on their own (gfx/cloth.js)
     const legs = def.feet === false ? null : feetOf(obj);   // feet: false in the manifest leaves them as the takes have them
+    holder.add(obj);
+    const gait = makeGait(holder, obj, def, scaled);     // legs that stand and walk on the ground (gfx/gait.js)
     u.post = (state, dt) => {
       for (const [b, k] of scaled) { if (k.length) b.scale.set(k[0], k[1], k[2]); else b.scale.setScalar(k); }
-      if (legs && state !== 'dead') plantFeet(holder, legs);
+      if (legs && state !== 'dead' && !(gait && (state === 'walk' || state === 'run'))) plantFeet(holder, legs);
+      if (gait) gait.update(state, dt || 0, u.playing);
+      if (skirt) skirt.update(dt || 0);
       if (cloth) cloth.update(dt || 0);
       if (clips.$grip && !u.stowed) holdGear(holder, gw.position);
       if (u.stowed) carryStowed(holder);
