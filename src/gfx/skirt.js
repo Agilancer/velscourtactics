@@ -338,7 +338,7 @@ export function makeSkirt(obj, def) {
     const m0 = meshes[0], i0 = legs.map((L) => m0.skeleton.bones.indexOf(L.up));
     legs.forEach((L, s) => { L.bw = new THREE.Matrix4().copy(m0.skeleton.boneInverses[i0[s]]).invert().premultiply(m0.bindMatrixInverse); L.hu = new THREE.Quaternion(); L.hl = new THREE.Quaternion(); L.base = new THREE.Quaternion(); });
   }
-  const hang = (L, ease) => {
+  const hang = (L) => {
     const m0 = meshes[0];
     _m.multiplyMatrices(m0.matrixWorld, L.bw).decompose(_a, _g, _b);       // where the thigh is in the bind pose, out in the world
     hips.getWorldQuaternion(_h); L.base.copy(_h.invert()).multiply(_g);     // and what that is to the hips as they are now
