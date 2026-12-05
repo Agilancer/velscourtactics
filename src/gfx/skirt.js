@@ -32,6 +32,7 @@ function segDist(p, a, b) {
 // on one leg's bones but lies well nearer the other leg is handed to that leg's own. Done once per file, in place.
 export function mendLegs(obj, def = {}) {
   const gown = typeof def.gait === 'string' ? def.gait === 'gown' : !!def.gait?.jog;
+  const cuff = def.cuff ?? 0.06;                          // (how far over the knee a boot's cuff may stand, in leg lengths)
   const girth = def.girth ?? 1;                           // (thick legs: how far out from the bone skin still counts as the leg's)
   const shoe = def.skirt?.shoe ?? 1;                      // (under a gown with a train less counts as shoe: see makeSkirt)
   obj.traverse((mesh) => {
@@ -111,7 +112,7 @@ export function mendLegs(obj, def = {}) {
         for (let k = 0; k < 4; k++) { const x = sw.getComponent(i, k); if (x <= 0) continue; const b = si.getComponent(i, k); const p0 = ix[0].indexOf(b), p1 = ix[1].indexOf(b); if (p0 >= 1) w[0] += x; else if (p1 >= 1) w[1] += x; else if (p0 < 0 && p1 < 0) other += x; }
         const s = segDist(v, J[0][1], J[0][4])[0] <= segDist(v, J[1][1], J[1][4])[0] ? 0 : 1;
         if (w[s] > 0.6) { if (state[gid[i]] < 0) state[gid[i]] = s; if (other > 0.1 && v.y < J[s][1].y && state[gid[i]] === s) mixed[gid[i]] = 1; continue; }   // (its own, but not wholly: the rest of it comes too)
-        if (other < 0.25 || v.y > J[s][1].y) continue;
+        if (other < 0.25 || v.y > J[s][1].y + len[s] * cuff) continue;   // (a cuff's top edge stands a little over the knee)
         const d = Math.min(segDist(v, J[s][1], J[s][2])[0], segDist(v, J[s][2], J[s][4])[0]);
         if (d < len[s] * 0.3 * girth && state[gid[i]] < 0) state[gid[i]] = 2 + s;
       }
@@ -132,7 +133,9 @@ export function mendLegs(obj, def = {}) {
         v.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix);
         const to = ix[s][v.y < J[s][2].y ? 2 : 1];
         const d = Math.min(segDist(v, J[s][1], J[s][2])[0], segDist(v, J[s][2], J[s][4])[0]);
-        const t = (1 - smooth((d - len[s] * 0.15 * girth) / (len[s] * 0.15 * girth))) * smooth((J[s][1].y - v.y) / (len[s] * 0.08));   // (less and less up to the knee)
+        const out = 1 - smooth((d - len[s] * 0.15 * girth) / (len[s] * 0.15 * girth));
+        // (less and less up to the knee, where what the thigh holds is the knee's own bend; what the hips hold a little past it)
+        const t = out * smooth((J[s][1].y + len[s] * cuff - v.y) / (len[s] * 0.08)), tThigh = out * smooth((J[s][1].y + len[s] * (cuff - 0.06) - v.y) / (len[s] * 0.08));
         if (t < 0.05) continue;
         let keep = -1, free = -1;
         for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w <= 0) { if (free < 0) free = k; } else if (ix[s].indexOf(si.getComponent(i, k)) >= 1 && (keep < 0 || w > sw.getComponent(i, keep))) keep = k; }
@@ -140,8 +143,9 @@ export function mendLegs(obj, def = {}) {
         for (let k = 0; k < 4; k++) {
           const w = sw.getComponent(i, k), b = si.getComponent(i, k);
           if (w <= 0 || k === keep || ix[s].indexOf(b) >= 1) continue;
-          if (keep < 0) { if (t >= 0.5) { si.setComponent(i, k, to); keep = k; } continue; }
-          sw.setComponent(i, keep, sw.getComponent(i, keep) + w * t); sw.setComponent(i, k, w * (1 - t));
+          const tt = b === ix[s][0] ? tThigh : t;
+          if (keep < 0) { if (tt >= 0.5) { si.setComponent(i, k, to); keep = k; } continue; }
+          sw.setComponent(i, keep, sw.getComponent(i, keep) + w * tt); sw.setComponent(i, k, w * (1 - tt));
         }
         n++;
       }
@@ -158,7 +162,7 @@ export function mendLegs(obj, def = {}) {
         const key = Math.round(v.x * 3e3) + ',' + Math.round(v.y * 3e3) + ',' + Math.round(v.z * 3e3);
         const g = seen.get(key); if (g === undefined) seen.set(key, i); else par[root(i)] = root(g);
         const dd = J.map((j) => Math.min(segDist(v, j[1], j[2])[0], segDist(v, j[2], j[4])[0])), s = dd[0] <= dd[1] ? 0 : 1;
-        at[i] = v.y < J[s][1].y - len[s] * 0.04 && dd[s] < len[s] * 0.3 * girth ? s : -1;
+        at[i] = v.y < J[s][1].y + len[s] * cuff && dd[s] < len[s] * 0.3 * girth ? s : -1;
       }
       const idx = geo.index, tris = (idx ? idx.count : n0) / 3;
       for (let t = 0; t < tris; t++) { const a = idx ? idx.getX(t * 3) : t * 3; par[root(idx ? idx.getX(t * 3 + 1) : t * 3 + 1)] = root(a); par[root(idx ? idx.getX(t * 3 + 2) : t * 3 + 2)] = root(a); }
