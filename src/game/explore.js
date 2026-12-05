@@ -126,11 +126,14 @@ export class Explore {
     this._spots ||= {};
     return (this._spots[reg + ':' + n] ||= recruitSpots(this.g.world, reg, n));
   }
-  nearestFree(x, z) {
+  // (never where one of the party stands; foes: nor where one of the dead does)
+  nearestFree(x, z, foes = false) {
     const w = this.g.world;
     for (let rad = 0; rad < 6; rad++) for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad) continue;
-      if (w.walkable(x + dx, z + dz) && !this.npcAt.has(key(x + dx, z + dz))) return [x + dx, z + dz];
+      const X = x + dx, Z = z + dz;
+      if (!w.walkable(X, Z) || this.npcAt.has(key(X, Z)) || (foes && this.foeAt.has(key(X, Z)))) continue;
+      if (!this.actors.some((a) => a.model.visible && a.x === X && a.z === Z)) return [X, Z];
     }
     return [x, z];
   }
@@ -171,20 +174,80 @@ export class Explore {
     return foe;
   }
 
-  rebuildParty() {
+  // The party's bodies, each on a tile of its own. keep: the party has only changed (someone joined, left or moved in
+  // the line), so whoever was walking stays where they stand and a newcomer falls in from where they were waiting,
+  // or at the tail. Otherwise (a new game, a fight just over, carried somewhere) the line forms up behind the leader.
+  rebuildParty(keep = false) {
     const { r, st, world } = this.g;
+    const was = new Map();
+    if (keep && !this.step) for (const a of this.actors) if (a.model.visible) was.set(a.hero, { x: a.x, z: a.z, rot: a.model.rotation.y });
     for (const a of this.actors) { sleep(a.model); r.units.remove(a.model); }
     this.actors = []; this.moves = []; this.step = null;
     const p = st.pos || world.start;
-    st.party.forEach((id, i) => {
-      const hero = st.heroes[id], model = heroModel(hero, true);
-      model.add(shadowDisc());
-      model.position.set(p.x, world.y(p.x, p.z), p.z);
-      model.visible = i === 0;
-      r.units.add(model);
-      this.actors.push({ hero, model, x: p.x, z: p.z });
-    });
     st.pos = { x: p.x, z: p.z };
+    const taken = new Set([key(p.x, p.z)]), spots = [];
+    const open = (x, z) => this.free(x, z) && !taken.has(key(x, z));
+    // a tile beside (x, z) the line can stand on and walk from, the one behind the way it faces first
+    const beside = (x, z) => {
+      const [fx, fz] = this.face;
+      for (const [dx, dz] of [[-fx, -fz], [-fz, fx], [fz, -fx], [fx, fz]]) if ((dx || dz) && open(x + dx, z + dz) && this.way(x + dx, z + dz, x, z) === 'walk') return { x: x + dx, z: z + dz };
+      return null;
+    };
+    st.party.forEach((id, i) => {
+      const hero = st.heroes[id], old = was.get(hero);
+      let at = null;
+      // (a place is only kept, or walked in from, if there is a walk from it to the one ahead: see trail)
+      const ahead = this.actors[i - 1];
+      if (i === 0) at = { x: p.x, z: p.z };
+      else if (old && !taken.has(key(old.x, old.z)) && this.walk(old, ahead)) at = old;
+      else {
+        // someone who was standing about nearby walks in from there
+        const npc = keep && this.npcs.find((n) => n.hero === id);
+        if (npc && Math.abs(npc.x - p.x) <= 3 && Math.abs(npc.z - p.z) <= 3 && !taken.has(key(npc.x, npc.z)) && this.walk(npc, ahead)) at = { x: npc.x, z: npc.z, rot: npc.model.rotation.y };
+        for (let k = spots.length - 1; k >= 0 && !at; k--) at = beside(spots[k].x, spots[k].z);   // else behind the last in line
+      }
+      const model = heroModel(hero, true);
+      model.add(shadowDisc());
+      const t = at || p;
+      model.position.set(t.x, world.y(t.x, t.z), t.z);
+      model.visible = !!at;                               // (nowhere to stand: on the leader's tile, unseen, till the line moves)
+      if (at) { taken.add(key(t.x, t.z)); spots.push(t); }
+      if (i === 0) model.rotation.y = old ? old.rot : Math.atan2(this.face[0], this.face[1]);
+      else if (at) { const dx = spots[0].x - t.x, dz = spots[0].z - t.z; model.rotation.y = at.rot ?? (dx || dz ? Math.atan2(dx, dz) : Math.atan2(this.face[0], this.face[1])); }
+      r.units.add(model);
+      this.actors.push({ hero, model, x: t.x, z: t.z });
+    });
+    this.trail();
+  }
+  // The trail the line follows, tail first: each takes the next tile of it once the one ahead has gone on (march), so
+  // it starts as their places with, between any two not side by side, the walk from the one to the other. a.i is
+  // where on it each stands. (Called again when what stands about has changed: Game.partyChanged.)
+  trail() {
+    this.moves = [];
+    let hop = false;
+    for (let k = this.actors.length - 1; k >= 0; k--) {
+      const a = this.actors[k];
+      this.moves.push({ x: a.x, z: a.z, jump: hop }); a.i = this.moves.length - 1;
+      const path = (k && this.walk(a, this.actors[k - 1])) || [];
+      hop = !!path.length && path[path.length - 1].jump;
+      this.moves.push(...path.slice(0, -1));
+    }
+  }
+  // A walk from a to b a tile at a time, as the party goes (each { x, z, jump }: how it is stepped onto), [] if they
+  // are the one tile, null if there is none close by.
+  walk(a, b, far = 10) {
+    const seen = new Set([key(a.x, a.z)]), q = [{ x: a.x, z: a.z, d: 0 }];
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i];
+      if (c.x === b.x && c.z === b.z) { const out = []; for (let t = c; t.from; t = t.from) out.unshift({ x: t.x, z: t.z, jump: t.jump }); return out; }
+      if (c.d >= far) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = c.x + dx, Z = c.z + dz, way = !seen.has(key(X, Z)) && this.way(c.x, c.z, X, Z);
+        if (!way) continue;
+        seen.add(key(X, Z)); q.push({ x: X, z: Z, d: c.d + 1, from: c, jump: way === 'jump' });
+      }
+    }
+    return null;
   }
   // A hero who has changed weapon or armour is dressed again: a new body for a new armour tier, new gear in the hands.
   redress(a) {
@@ -227,9 +290,22 @@ export class Explore {
     const w = this.g.world;
     // A hop on the spot is copied by everyone at once; a step is copied one tile later by each in turn.
     const spot = tx === this.leader.x && tz === this.leader.z;
-    if (!spot) { this.moves.push({ x: tx, z: tz, jump }); if (this.moves.length > 16) this.moves.shift(); }
+    if (!spot) {
+      this.moves.push({ x: tx, z: tz, jump });
+      // (kept short, but never shorter than the last in line still has to walk)
+      while (this.moves.length > 16 && this.actors[this.actors.length - 1].i > 0) { this.moves.shift(); for (const a of this.actors) a.i--; }
+    }
+    this.march(spot);
+    this.step = { t: 0, dur: jump ? HOP : WALK, hop: jump };
+    const L = this.leader, under = ground(w, tx, tz), mail = clinks(L.hero);
+    if (jump) sfx.jump(ground(w, L.x, L.z), mail); else sfx.step(under, mail, !!this.g.st.auto);
+    return true;
+  }
+  // Everyone's next step: the next tile of the trail for each, if the one ahead is off it (spot: a hop where they stand).
+  march(spot) {
+    const w = this.g.world;
     this.actors.forEach((a, k) => {
-      const mv = spot ? null : this.moves[this.moves.length - 1 - k];
+      const mv = !spot && a.i < (k ? this.actors[k - 1].i - 1 : this.moves.length - 1) ? this.moves[++a.i] : null;
       a.from = { x: a.x, y: w.y(a.x, a.z), z: a.z };
       if (spot) { a.to = a.from; a.hop = a.model.visible; }
       else if (mv) { a.to = { x: mv.x, y: w.y(mv.x, mv.z), z: mv.z }; a.hop = mv.jump; a.model.visible = true; }
@@ -238,9 +314,13 @@ export class Explore {
       if (dx || dz) a.model.rotation.y = Math.atan2(dx, dz);
       if (a.hop) setAnim(a.model, 'jump'); else if (dx || dz) setAnim(a.model, 'walk');
     });
-    this.step = { t: 0, dur: jump ? HOP : WALK, hop: jump };
-    const L = this.leader, under = ground(w, tx, tz), mail = clinks(L.hero);
-    if (jump) sfx.jump(ground(w, L.x, L.z), mail); else sfx.step(under, mail, !!this.g.st.auto);
+  }
+  // Whoever is behind their place in the line (a newcomer walking in, the line after a change) comes up a tile
+  // while the leader stands.
+  closeUp() {
+    if (!this.actors.some((a, k) => k && a.i < this.actors[k - 1].i - 1)) return false;
+    this.march(false);
+    this.step = { t: 0, dur: WALK, hop: false, behind: true };
     return true;
   }
   hopInPlace() { if (!this.step && !this.busy) this.startStep(this.leader.x, this.leader.z, true); }
@@ -266,20 +346,20 @@ export class Explore {
         for (const a of this.actors) { a.x = a.to.x; a.z = a.to.z; }
         this.step = null;
         if (s.hop) sfx.land(ground(g.world, L.x, L.z), clinks(L.hero));
-        this.arrive();
+        if (!s.behind) this.arrive();                     // (the leader has gone nowhere)
       }
     }
+    let moved = false;
     if (!this.step && !this.busy && g.mode === 'explore') {
       let d = null, jump = this.jumpQueued;
       const held = g.input.dir();
       if (held) { d = DPAD[st.dpad][held]; g.autoPause(); }
       else if (st.auto) { const a = g.auto.next(); if (a) { d = a.d; jump = jump || a.jump; } }
       this.jumpQueued = false;
-      let moved = false;
       if (d) moved = this.tryMove(d[0], d[1], jump);
       else if (jump) moved = this.startStep(L.x, L.z, true);
-      if (!moved) for (const a of this.actors) if (a.model.userData.anim?.state === 'walk') setAnim(a.model, 'idle');
     }
+    if (!this.step && !this.busy && !moved && !this.closeUp()) for (const a of this.actors) if (a.model.userData.anim?.state === 'walk') setAnim(a.model, 'idle');
     // Lisandra has opinions about the walk
     if (g.mode === 'explore' && st.heroes.lisandra && st.party.includes('lisandra')) {
       this.chatT -= dt;

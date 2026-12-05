@@ -47,7 +47,13 @@
       "wave": 1.5,
       "hit": 1.3,
       "dead": 1.3
-    }
+    },
+    "skirt": {
+      "r": 0,
+      "carry": 1.4,
+      "settle": 0.6
+    },
+    "gait": "gown"
   },
   "homunculus": {
     "file": "homunculus.glb",
@@ -90,7 +96,8 @@
       "smite": 1.3,
       "wave": 1.5
     },
-    "mx": "homunculus"
+    "mx": "homunculus",
+    "skirt": true
   },
   "lily": {
     "inPlace": true,
@@ -129,7 +136,9 @@
     },
     "file": "lily.glb",
     "height": 1.74,
-    "mx": "lily"
+    "mx": "lily",
+    "skirt": true,
+    "gait": "gown"
   },
   "jamie": {
     "inPlace": true,
@@ -169,7 +178,9 @@
     },
     "file": "jamie.glb",
     "height": 1.79,
-    "mx": "jamie"
+    "mx": "jamie",
+    "skirt": true,
+    "gait": "gown"
   },
   "stevie": {
     "file": "stevie.glb",
@@ -275,7 +286,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_gnawer": {
     "file": "zombie_gnawer.glb",
@@ -306,7 +319,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_lurker": {
     "file": "zombie_lurker.glb",
@@ -339,7 +354,8 @@
       "dead": 1.3,
       "revive": 1.6,
       "pounce": 1.2
-    }
+    },
+    "gait": "dead"
   },
   "zombie_bonesack": {
     "file": "zombie_bonesack.glb",
@@ -371,7 +387,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_brute": {
     "file": "zombie_brute.glb",
@@ -404,7 +422,9 @@
       "dead": 1.3,
       "revive": 1.6,
       "sweep": 1.3
-    }
+    },
+    "gait": "dead",
+    "girth": 1.6
   },
   "paladin_m": {
     "file": "paladin_m.glb",
@@ -447,7 +467,13 @@
       "smite": 1.3,
       "wave": 1.5
     },
-    "mx": "paladin_m"
+    "mx": "paladin_m",
+    "skirt": true,
+    "gait": {
+      "stride": 0.62,
+      "lift": 0.6,
+      "jog": true
+    }
   },
   "ranger_f": {
     "file": "ranger_f.glb",
@@ -485,7 +511,8 @@
       "revive": 1.6,
       "shoot": 1.3
     },
-    "mx": "ranger_f"
+    "mx": "ranger_f",
+    "skirt": true
   },
   "wizard_m": {
     "file": "wizard_m.glb",
@@ -524,7 +551,9 @@
       "wave": 1.5,
       "meteor": 1.2
     },
-    "mx": "wizard_m"
+    "mx": "wizard_m",
+    "skirt": true,
+    "gait": "gown"
   },
   "paladin_f": {
     "file": "paladin_f.glb",
@@ -567,7 +596,13 @@
       "smite": 1.3,
       "wave": 1.5
     },
-    "mx": "paladin_f"
+    "mx": "paladin_f",
+    "skirt": true,
+    "gait": {
+      "stride": 0.62,
+      "lift": 0.6,
+      "jog": true
+    }
   },
   "ranger_m": {
     "file": "ranger_m.glb",
@@ -605,7 +640,8 @@
       "revive": 1.6,
       "shoot": 1.3
     },
-    "mx": "ranger_m"
+    "mx": "ranger_m",
+    "skirt": true
   },
   "wizard_f": {
     "file": "wizard_f.glb",
@@ -644,7 +680,12 @@
       "wave": 1.5,
       "meteor": 1.2
     },
-    "mx": "wizard_f"
+    "mx": "wizard_f",
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
+    "gait": "gown"
   },
   "barbarian_m": {
     "file": "barbarian_m.glb",
@@ -686,7 +727,8 @@
       "leap": 1.4,
       "slam": 1.3
     },
-    "mx": "barbarian_m"
+    "mx": "barbarian_m",
+    "skirt": true
   },
   "barbarian_f": {
     "file": "barbarian_f.glb",
@@ -728,7 +770,13 @@
       "leap": 1.4,
       "slam": 1.3
     },
-    "mx": "barbarian_f"
+    "mx": "barbarian_f",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "necromancer_m": {
     "file": "necromancer_m.glb",
@@ -765,7 +813,9 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "necromancer_m"
+    "mx": "necromancer_m",
+    "skirt": true,
+    "gait": "gown"
   },
   "dragoon_m": {
     "file": "dragoon_m.glb",
@@ -803,7 +853,8 @@
       "revive": 1.6,
       "leap": 1.4
     },
-    "mx": "dragoon_m"
+    "mx": "dragoon_m",
+    "skirt": true
   },
   "death_knight_m": {
     "file": "death_knight_m.glb",
@@ -842,7 +893,13 @@
       "revive": 1.6,
       "smite": 1.3
     },
-    "mx": "death_knight_m"
+    "mx": "death_knight_m",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "carrion_witch_f": {
     "file": "carrion_witch_f.glb",
@@ -880,7 +937,9 @@
       "revive": 1.6,
       "wave": 1.5
     },
-    "mx": "carrion_witch_f"
+    "mx": "carrion_witch_f",
+    "skirt": true,
+    "gait": "gown"
   },
   "bard_m": {
     "file": "bard_m.glb",
@@ -917,7 +976,8 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "bard_m"
+    "mx": "bard_m",
+    "skirt": true
   },
   "lancer_m": {
     "file": "lancer_m.glb",
@@ -1106,7 +1166,12 @@
       "revive": 1.6,
       "wave": 1.5
     },
-    "mx": "arcane_sorcerer_f"
+    "mx": "arcane_sorcerer_f",
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
+    "gait": "gown"
   },
   "arcane_sorcerer_m": {
     "file": "arcane_sorcerer_m.glb",
@@ -1145,7 +1210,12 @@
       "revive": 1.6,
       "wave": 1.5
     },
-    "mx": "arcane_sorcerer_m"
+    "mx": "arcane_sorcerer_m",
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
+    "gait": "gown"
   },
   "boomerang_knight_m": {
     "file": "boomerang_knight_m.glb",
@@ -1185,7 +1255,13 @@
       "whirl": 1.4,
       "typhoon": 1.5
     },
-    "mx": "boomerang_knight_m"
+    "mx": "boomerang_knight_m",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "necromancer_f": {
     "file": "necromancer_f.glb",
@@ -1222,7 +1298,9 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "necromancer_f"
+    "mx": "necromancer_f",
+    "skirt": true,
+    "gait": "gown"
   },
   "dragoon_f": {
     "file": "dragoon_f.glb",
@@ -1260,7 +1338,13 @@
       "revive": 1.6,
       "leap": 1.4
     },
-    "mx": "dragoon_f"
+    "mx": "dragoon_f",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "death_knight_f": {
     "file": "death_knight_f.glb",
@@ -1299,7 +1383,13 @@
       "revive": 1.6,
       "smite": 1.3
     },
-    "mx": "death_knight_f"
+    "mx": "death_knight_f",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "carrion_witch_m": {
     "file": "carrion_witch_m.glb",
@@ -1337,7 +1427,12 @@
       "revive": 1.6,
       "wave": 1.5
     },
-    "mx": "carrion_witch_m"
+    "mx": "carrion_witch_m",
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
+    "gait": "gown"
   },
   "bard_f": {
     "file": "bard_f.glb",
@@ -1374,7 +1469,8 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "bard_f"
+    "mx": "bard_f",
+    "skirt": true
   },
   "ranger_f_t3": {
     "file": "heroes/archer_f2.glb",
@@ -3459,7 +3555,8 @@
       "revive": 1.6,
       "slam": 1.3
     },
-    "mx": "totem_master_m"
+    "mx": "totem_master_m",
+    "skirt": true
   },
   "totem_master_f": {
     "file": "totem_master_f.glb",
@@ -3497,7 +3594,8 @@
       "revive": 1.6,
       "slam": 1.3
     },
-    "mx": "totem_master_f"
+    "mx": "totem_master_f",
+    "skirt": true
   },
   "slime_lord_m": {
     "file": "slime_lord_m.glb",
@@ -3647,7 +3745,13 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "dragon_knight_m"
+    "mx": "dragon_knight_m",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "dragon_knight_f": {
     "file": "dragon_knight_f.glb",
@@ -3685,7 +3789,16 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "dragon_knight_f"
+    "mx": "dragon_knight_f",
+    "skirt": {
+      "r": 0,
+      "carry": 1.4
+    },
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "gunner_f": {
     "file": "gunner_f.glb",
@@ -3724,7 +3837,8 @@
       "revive": 1.6,
       "shoot": 1.25
     },
-    "mx": "gunner_f"
+    "mx": "gunner_f",
+    "skirt": true
   },
   "skeleton": {
     "file": "skeleton.glb",
@@ -3758,7 +3872,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "ghoul": {
     "file": "ghoul.glb",
@@ -3792,7 +3908,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "squire": {
     "file": "squire.glb",
@@ -3827,6 +3945,9 @@
       "dead": 1.3,
       "revive": 1.6,
       "thrust": 1.25
+    },
+    "skirt": {
+      "r": 1.5
     }
   },
   "boomerang_knight_f_t4": {
@@ -6666,6 +6787,14 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
+    },
+    "skirt": true,
+    "gait": {
+      "stride": 0.5,
+      "lift": 0.5,
+      "width": 0.9,
+      "out": 10,
+      "jog": true
     }
   },
   "zombie_driftling": {
@@ -6699,7 +6828,9 @@
       "dead": 1.3,
       "revive": 1.6,
       "pounce": 1.2
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_husk": {
     "file": "zombie_husk.glb",
@@ -6730,7 +6861,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_slinger": {
     "file": "zombie_slinger.glb",
@@ -6762,7 +6895,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_drowner": {
     "file": "zombie_drowner.glb",
@@ -6794,7 +6929,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_leechmother": {
     "file": "zombie_leechmother.glb",
@@ -6826,6 +6963,14 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
+    },
+    "skirt": true,
+    "gait": {
+      "stride": 0.5,
+      "lift": 0.5,
+      "width": 0.9,
+      "out": 10,
+      "jog": true
     }
   },
   "zombie_cinder": {
@@ -6857,7 +7002,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_slagback": {
     "file": "zombie_slagback.glb",
@@ -6890,7 +7037,9 @@
       "dead": 1.3,
       "revive": 1.6,
       "sweep": 1.3
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_warden": {
     "file": "zombie_warden.glb",
@@ -6923,7 +7072,9 @@
       "dead": 1.3,
       "revive": 1.6,
       "sweep": 1.3
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_dryking": {
     "file": "zombie_dryking.glb",
@@ -6954,7 +7105,9 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
-    }
+    },
+    "skirt": true,
+    "gait": "dead"
   },
   "zombie_abbess": {
     "file": "zombie_abbess.glb",
@@ -6986,6 +7139,14 @@
       "hit": 1.3,
       "dead": 1.3,
       "revive": 1.6
+    },
+    "skirt": true,
+    "gait": {
+      "stride": 0.5,
+      "lift": 0.5,
+      "width": 0.9,
+      "out": 10,
+      "jog": true
     }
   },
   "zombie_stoker": {
@@ -7019,7 +7180,8 @@
       "dead": 1.3,
       "revive": 1.6,
       "sweep": 1.3
-    }
+    },
+    "gait": "dead"
   },
   "boomerang_knight_f": {
     "file": "boomerang_knight_f.glb",
@@ -7059,7 +7221,13 @@
       "whirl": 1.4,
       "typhoon": 1.5
     },
-    "mx": "boomerang_knight_f"
+    "mx": "boomerang_knight_f",
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "gunner_m": {
     "file": "gunner_m.glb",
@@ -7098,7 +7266,8 @@
       "revive": 1.6,
       "shoot": 1.25
     },
-    "mx": "gunner_m"
+    "mx": "gunner_m",
+    "skirt": true
   },
   "wren": {
     "file": "wren.glb",
@@ -7136,7 +7305,8 @@
       "revive": 1.6,
       "shoot": 1.3
     },
-    "mx": "wren"
+    "mx": "wren",
+    "skirt": true
   },
   "ismene": {
     "file": "ismene.glb",
@@ -7175,7 +7345,9 @@
       "wave": 1.5,
       "meteor": 1.2
     },
-    "mx": "ismene"
+    "mx": "ismene",
+    "skirt": true,
+    "gait": "gown"
   },
   "mortimer": {
     "file": "mortimer.glb",
@@ -7212,7 +7384,8 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "mortimer"
+    "mx": "mortimer",
+    "skirt": true
   },
   "brakka": {
     "file": "brakka.glb",
@@ -7330,7 +7503,9 @@
       "revive": 1.6,
       "wave": 1.5
     },
-    "mx": "maudlin"
+    "mx": "maudlin",
+    "skirt": true,
+    "gait": "gown"
   },
   "jasper": {
     "file": "jasper.glb",
@@ -7367,7 +7542,8 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "jasper"
+    "mx": "jasper",
+    "skirt": true
   },
   "flint": {
     "file": "flint.glb",
@@ -7447,7 +7623,8 @@
       "cuts": 1.3,
       "step": 1.3
     },
-    "mx": "ninja_m"
+    "mx": "ninja_m",
+    "skirt": true
   },
   "ninja_f": {
     "file": "ninja_f.glb",
@@ -7488,7 +7665,8 @@
       "cuts": 1.3,
       "step": 1.3
     },
-    "mx": "ninja_f"
+    "mx": "ninja_f",
+    "skirt": true
   },
   "marigold": {
     "file": "marigold.glb",
@@ -7677,7 +7855,8 @@
       "revive": 1.6,
       "shoot": 1.25
     },
-    "mx": "crispin"
+    "mx": "crispin",
+    "skirt": true
   },
   "sorrel": {
     "file": "sorrel.glb",
@@ -8027,7 +8206,8 @@
       "cuts": 1.3,
       "step": 1.3
     },
-    "mx": "perkin"
+    "mx": "perkin",
+    "skirt": true
   },
   "sigrun": {
     "file": "sigrun.glb",
@@ -8065,7 +8245,8 @@
       "revive": 1.6,
       "shoot": 1.3
     },
-    "mx": "sigrun"
+    "mx": "sigrun",
+    "skirt": true
   },
   "halvard": {
     "file": "halvard.glb",
@@ -8102,7 +8283,8 @@
       "dead": 1.3,
       "revive": 1.6
     },
-    "mx": "halvard"
+    "mx": "halvard",
+    "skirt": true
   },
   "hakon": {
     "file": "hakon.glb",
@@ -8142,7 +8324,8 @@
       "whirl": 1.4,
       "typhoon": 1.5
     },
-    "mx": "hakon"
+    "mx": "hakon",
+    "skirt": true
   },
   "thordis": {
     "file": "thordis.glb",
@@ -8411,7 +8594,8 @@
       "smite": 1.3,
       "wave": 1.5
     },
-    "mx": "prudence"
+    "mx": "prudence",
+    "skirt": true
   },
   "ximena": {
     "file": "ximena.glb",
@@ -8449,44 +8633,68 @@
       "revive": 1.6,
       "shoot": 1.3
     },
-    "mx": "ximena"
+    "mx": "ximena",
+    "skirt": true
   },
   "soraya": {
-    "file": "soraya.glb",
+    "file": "heroes/bard_f2.glb",
+    "from": "bm assets/game/heroes/bard_f2.glb",
     "height": 1.73,
-    "inPlace": true,
+    "bank": "heroes",
     "anims": {
-      "idle": "Idle",
-      "walk": "Walk",
-      "run": "Run",
-      "jump": "Hop",
-      "cast": "Cast",
-      "hit": "Hit",
-      "dead": "Dead_Fall",
-      "revive": "Revive",
-      "wounded": "Wounded",
-      "stunned": "Stunned",
-      "guard": "Guard",
-      "cheer": "Victory",
-      "taunt": "Flex",
-      "point": "Point",
-      "talk": "Talk",
-      "item": "Drink",
-      "attack": "Strum",
-      "strum": "Strum",
-      "ballad": "Ballad",
-      "bless": "Bless"
+      "idle": "Idle_Loop",
+      "walk": "Walk_Loop",
+      "run": "Jog_Fwd_Loop",
+      "jump": "NinjaJump_Start",
+      "attack": "LP_sing_01",
+      "cast": "Spell_Simple_Shoot",
+      "hit": "Hit_Chest",
+      "dead": "Death01",
+      "revive": "LayToIdle",
+      "cheer": "LP_cheer",
+      "guard": "Idle_Shield_Loop",
+      "wounded": "LP_depressed",
+      "stunned": "LP_frightened",
+      "talk": "Idle_Talking_Loop",
+      "item": "Consume",
+      "taunt": "LP_swagger",
+      "point": "LP_Pointing_at_an_enemy",
+      "strum": "LP_sing_01",
+      "ballad": "LP_sing_03"
     },
     "speed": {
-      "walk": 1.4,
-      "jump": 2.2,
-      "attack": 1.25,
-      "cast": 1.3,
-      "hit": 1.3,
-      "dead": 1.3,
-      "revive": 1.6
+      "walk": 1.5,
+      "run": 1.2,
+      "jump": 1.6,
+      "attack": 1.2,
+      "cast": 0.8,
+      "dead": 1.2,
+      "revive": 1.4,
+      "cuts": 1.3,
+      "step": 1.3
     },
-    "mx": "soraya"
+    "trim": {
+      "point": [
+        0,
+        2.6
+      ],
+      "attack": [
+        0,
+        2.4
+      ],
+      "strum": [
+        0,
+        2.4
+      ],
+      "ballad": [
+        0,
+        3.2
+      ],
+      "taunt": [
+        0,
+        2.4
+      ]
+    }
   },
   "paloma": {
     "file": "paloma.glb",
@@ -8718,7 +8926,8 @@
       "revive": 1.6,
       "shoot": 1.25
     },
-    "mx": "silas"
+    "mx": "silas",
+    "skirt": true
   },
   "lorenzo": {
     "file": "lorenzo.glb",

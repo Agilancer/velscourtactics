@@ -35,7 +35,10 @@ fire, so step it by hand: `game.update(1/60)` in a loop (battle waits are real `
 
 Real models replace stand-ins by key through `assets/models/manifest.json` (a key with an entry never shows its
 stand-in; bodies load near the party and are freed far from it, so call `sleep(model)` on any figure you remove); `docs/MODELS.md` lists the keys,
-the manifest's fields and the animation states. Lisandra is the worked example. To see a model in the
+the manifest's fields and the animation states. Lisandra is the worked example. A Meshy figure's legs are solved
+in code after its clips (`src/gfx/gait.js`: the stride, feet flat on the floor) and cloth hanging on its legs has bones of its
+own (`src/gfx/skirt.js`); a new figure with a gown or a long coat wants `skirt` (and `gait`) in its manifest entry, a floor-length gown
+`skirt.settle` too, and thick legs `girth` (the skin of every Meshy figure's legs is mended as it loads: `mendLegs`). To see a model in the
 running game, serve with `python tools/serve.py 8417` (it saves screenshots the page posts) and tile
 them with `python tools/sheet.py <tag>`.
 

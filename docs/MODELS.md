@@ -315,6 +315,9 @@ Wolf: `idle`, `run`, `bite`, `hit`, `dead`. Slime: `idle`, `hop`, `lunge`, `dead
 | `props` | held models, each `{file, bone, at, rot, scale}`: a weapon's own file hung on the bone whose name ends with `bone`, placed at `at` and turned by the quaternion `rot` in that bone's frame. Don't work these out by hand: `Target.props()` in `retarget.py` prints them after `build`, and the clips are made to suit them (the lancers' entries are the example) |
 
 | `feet` | `false` leaves the feet as the takes have them. Otherwise each frame a leg whose toes turn out past 18 degrees (or in past 8) from the way the body faces is rolled about its hip-to-ankle line until they don't: the foot stays planted and the knee comes round with it (`plantFeet` in `models.js`). The shared idles stood duck-footed, the batch-9 one with both feet out over 50 degrees |
+| `gait` | the legs of a figure with Meshy's leg joints are taken over once the clips have posed it (`src/gfx/gait.js`). In `walk` and `run` each foot follows a path made in code, in step with the clip: flat while it stands, rolled off the ball, swung straight ahead under its own hip, set down on the heel; the hips vault over whichever foot holds the weight. In every other clip a foot near the floor is laid flat on it and one that went through is lifted back. `false` turns it off; `"gown"` is the short low step of a long skirt, `"dead"` the shamble, `"heavy"` a wider, shorter one; or `{ stride, lift, width, out, jog }` (a step's length and height against the usual, how wide the feet track against the hips, the toes' turn-out in degrees, and `jog: true` to run on the walk's short step, as someone in a gown does). A figure on a clip bank (`bank`) is left alone: bm's rig walks as it was made |
+| `girth` | before any of that the skin of a Meshy figure's legs is mended once per file (`mendLegs` in `src/gfx/skirt.js`): the auto-rig hangs toe tips, soles, heel plates, boot tops, wraps and cuffs on the hips, the thigh or the other leg, and they stay behind when the leg walks off. Skin joined to a leg's own, below the knee and close to the bone, goes to that leg. `girth` (1) is how far out from the bone still counts, against the usual: more for thick legs (the brute, 1.6). `cuff` (0.06) is how far over the knee, in leg lengths, a boot's cuff may stand and still be the shin's. A figure on a clip bank is left alone |
+| `skirt` | cloth that hangs on the legs (a gown, a robe, a long coat, a tabard, a cape to the calves) gets four bones of its own, a thigh and a shin a side, that follow the leg part of the way and a moment late (`src/gfx/skirt.js`). Whatever is skinned to a leg but lies outside the leg itself is cloth; the skin is shared between the two where they meet. `true`, or `{ follow, r, lag, feet, shoe, carry, settle }`: how much of a small swing the cloth takes (0.4; a big one, a kneel or a fall, carries it whole), the leg's thickness against the usual (0 gives the cloth all of it, for legs nobody sees), the seconds it trails by, `feet: false` to leave what the feet carry alone, how far out from the foot still counts as shoe (1; less under a hem that lies on the boots), the swing in radians past which the cloth goes with the leg whole (0.6; 1.4 for a floor-length gown, so a stride does not throw it), and `settle`, seconds, for a full gown: it hangs upright from the waist however the hips lean, and a stance with one foot forward lets it close again at that pace (Lisandra). Don't set it on a figure in plate: greaves stand off the leg as cloth does |
 
 Out of a fight the party and the recruits waiting to be asked carry their gear put away (`stowGear` in `src/gfx/gear.js`;
 `heroModel(h, true)` in `explore.js`): shields, polearms, bows, lutes and anything longer than a belt takes across the
@@ -751,12 +754,14 @@ lancers' crests stand above that.
 | `hakon` | boomerang_knight_m | 1.71 | `thordis` | dragoon_f | 1.82 |
 | `leif` | dragoon_m | 1.88 | `ragna` | lancer_f | 1.95 |
 | `gunnar` | lancer_m | 2.06 | `prudence` | paladin_f | 1.75 |
-| `ximena` | ranger_f | 1.73 | `soraya` | bard_f | 1.73 |
+| `ximena` | ranger_f | 1.73 | `soraya` | bard_f (bm body, below) | 1.73 |
 | `paloma` | boomerang_knight_f | 1.8 | `esteban` | boomerang_knight_m | 1.71 |
 | `isabeau` | dragoon_f | 1.91 | `rodrigo` | lancer_m | 1.99 |
 | `silas` | gunner_m | 1.84 | `lorenzo` | ninja_m | 1.81 |
 
-The recruits are named keys (`HEROES[id].model` in `cast.js`), so they wear their own body at every armour tier. Their
+The recruits are named keys (`HEROES[id].model` in `cast.js`), so they wear their own body at every armour tier. Soraya is the
+exception: her Meshy body's boots were modelled as one lump no weights could part, so her key points at bm's bard
+(`heroes/bard_f2.glb`, the entry of `bard_f_t3`) until she is remade; `soraya.glb` is kept for that. Their
 `palette` went with the bm body it dyed. The recruits of the Fen and the Reach still wear bm bodies. As for every
 class, the bm tier bodies (`lancer_f_t3` to `_t5`, `lancer_m_t3`) stay in front of the class body at the higher tiers.
 
