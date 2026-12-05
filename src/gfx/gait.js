@@ -104,7 +104,7 @@ export function makeGait(holder, obj, def, scaled = []) {
   let leg = (legs[0].d0 + legs[1].d0) / 2;
   const hipsAt = local(hips, new THREE.Vector3()), hipsRest = hipsAt.y;
   const homeAt = hipsAt.clone();                           // where the hips stand over the tile in the clips that stand still
-  let homed = false;
+  let homed = false, centred = false;
 
   // ---- helpers, all in the holder's frame ----
   const pquat = (bone) => bone.parent.getWorldQuaternion(_p).premultiply(_hi);   // the parent's turn, in the holder's frame
@@ -228,6 +228,17 @@ export function makeGait(holder, obj, def, scaled = []) {
     for (const L of legs) { local(L.up, _a); local(L.lo, _b); local(L.foot, _c); L.a = _a.distanceTo(_b); L.b = _b.distanceTo(_c); }
     leg = (legs[0].d0 + legs[1].d0) / 2;
     const hy = local(hips, _a).y;
+    // The takes stand some figures well behind their tile (a stooped brute's feet at the back edge of its shadow): once,
+    // the first time it is seen upright, the body is slid so its feet are about the tile's middle.
+    if (!centred && hy > hipsRest * 0.8) {
+      centred = true;
+      let x = 0, z = 0;
+      for (const L of legs) { local(L.foot, _c); x += _c.x / 2; z += (_c.z + L.fb * 0.5) / 2; }
+      x = clamp(x, -tall * 0.2, tall * 0.2); z = clamp(z, -tall * 0.25, tall * 0.25);
+      obj.position.x -= x; obj.position.z -= z; holder.updateMatrixWorld(true);
+      for (const L of legs) { local(L.up, _a); local(L.lo, _b); local(L.foot, _c); }
+      local(hips, _a);
+    }
     // (a stride is walked where the figure stands: the takes stand a little off the rest pose, and a walk that began
     // somewhere else would jump there)
     if (!moving && g <= 0 && hy > hipsRest * 0.8) { if (homed) { homeAt.x += (_a.x - homeAt.x) * Math.min(1, dt * 4); homeAt.z += (_a.z - homeAt.z) * Math.min(1, dt * 4); } else { homeAt.x = _a.x; homeAt.z = _a.z; homed = true; } }
