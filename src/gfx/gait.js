@@ -65,7 +65,7 @@ export function makeGait(holder, obj, def, scaled = []) {
       for (let j = 0; j < 4; j++) if (idx.includes(si.getComponent(i, j))) w += sw.getComponent(i, j);
       if (w < 0.6) continue;
       feet.add(o);
-      _a.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); holder.worldToLocal(_a);
+      o.getVertexPosition(i, _a).applyMatrix4(o.matrixWorld); holder.worldToLocal(_a);   // (the skinned place: the armature carries a scale)
       if (_a.y < sole) sole = _a.y;
     }
   });
@@ -103,6 +103,8 @@ export function makeGait(holder, obj, def, scaled = []) {
   }
   let leg = (legs[0].d0 + legs[1].d0) / 2;
   const hipsAt = local(hips, new THREE.Vector3()), hipsRest = hipsAt.y;
+  const homeAt = hipsAt.clone();                           // where the hips stand over the tile in the clips that stand still
+  let homed = false;
 
   // ---- helpers, all in the holder's frame ----
   const pquat = (bone) => bone.parent.getWorldQuaternion(_p).premultiply(_hi);   // the parent's turn, in the holder's frame
@@ -113,7 +115,7 @@ export function makeGait(holder, obj, def, scaled = []) {
   const dropHips = (dy, home = 0) => {
     if (Math.abs(dy) < 1e-6 && !home) return;
     hips.getWorldPosition(_a); holder.worldToLocal(_a); _a.y += dy;
-    if (home) { _a.x += (hipsAt.x - _a.x) * home * 0.6; _a.z += (hipsAt.z - _a.z) * home; }
+    if (home) { _a.x += (homeAt.x - _a.x) * home * 0.6; _a.z += (homeAt.z - _a.z) * home; }
     holder.localToWorld(_a);
     hips.parent.worldToLocal(_a); hips.position.copy(_a); refresh(hips);
   };
@@ -126,7 +128,10 @@ export function makeGait(holder, obj, def, scaled = []) {
     if (d > far) { _d.multiplyScalar(far / d); d = far; } else if (d < near) { _d.multiplyScalar(near / (d || 1)); d = near; }
     const x = (L.a * L.a - L.b * L.b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L.a * L.a - x * x));
     _e.copy(_d).divideScalar(d);
-    _k.set(L.out * 0.06, 0, 1).addScaledVector(_e, -_e.z - _e.x * L.out * 0.06).normalize();   // ahead, square to the leg
+    // the knee stays on the side of the leg the clip has it (ahead, where the leg is straight): square to the leg
+    local(L.lo, _k).sub(_a); _k.addScaledVector(_e, -_k.dot(_e));
+    if (_k.lengthSq() < (L.a * 0.05) ** 2) _k.set(L.out * 0.06, 0, 1).addScaledVector(_e, -_e.z - _e.x * L.out * 0.06);
+    _k.normalize();
     _k.multiplyScalar(h).addScaledVector(_e, x);            // hip to knee
     local(L.lo, _b).sub(_a).normalize();
     turnBy(L.up, _q.setFromUnitVectors(_b, _c.copy(_k).normalize())); refresh(L.up);
@@ -198,8 +203,16 @@ export function makeGait(holder, obj, def, scaled = []) {
     }
   };
 
+  // The mixer writes a joint only when its clip's value has changed, so on a still joint last frame's work would be
+  // worked over again: each joint's own value is kept, and put back where the mixer has left ours standing.
+  const kept = [hips, ...legs.flatMap((L) => [L.up, L.lo, L.foot, L.toe])].map((b) => ({ b, q: b.quaternion.clone(), p: b.position.clone(), oq: null, op: new THREE.Vector3() }));
+  const keep = () => { for (const k of kept) { if (k.oq && k.b.quaternion.equals(k.oq) && k.b.position.equals(k.op)) { k.b.quaternion.copy(k.q); k.b.position.copy(k.p); } else { k.q.copy(k.b.quaternion); k.p.copy(k.b.position); } } };
+  const wrote = () => { for (const k of kept) { (k.oq ||= new THREE.Quaternion()).copy(k.b.quaternion); k.op.copy(k.b.position); } };
   function update(state, dt, action) {
-    if (state === 'dead' || state === 'revive') { g = 0; first = true; return; }
+    if (state === 'dead' || state === 'revive') { g = 0; first = true; for (const k of kept) k.oq = null; return; }
+    try { pose(state, dt, action); } finally { wrote(); }
+  }
+  function pose(state, dt, action) {
     holder.updateMatrixWorld(true);
     holder.getWorldQuaternion(_h); _hi.copy(_h).invert();
     const moving = state === 'walk' || state === 'run';
@@ -215,6 +228,9 @@ export function makeGait(holder, obj, def, scaled = []) {
     for (const L of legs) { local(L.up, _a); local(L.lo, _b); local(L.foot, _c); L.a = _a.distanceTo(_b); L.b = _b.distanceTo(_c); }
     leg = (legs[0].d0 + legs[1].d0) / 2;
     const hy = local(hips, _a).y;
+    // (a stride is walked where the figure stands: the takes stand a little off the rest pose, and a walk that began
+    // somewhere else would jump there)
+    if (!moving && g <= 0 && hy > hipsRest * 0.8) { if (homed) { homeAt.x += (_a.x - homeAt.x) * Math.min(1, dt * 4); homeAt.z += (_a.z - homeAt.z) * Math.min(1, dt * 4); } else { homeAt.x = _a.x; homeAt.z = _a.z; homed = true; } }
     const low = hy < hipsRest * 0.62;                      // sat, knelt or thrown down: the clip's legs as they are
 
     // ---- the clip's legs, kept on the floor's upper side ----
@@ -252,7 +268,7 @@ export function makeGait(holder, obj, def, scaled = []) {
 
     // ---- the stride ----
     for (const L of legs) { L.qU.copy(L.up.quaternion); L.qL.copy(L.lo.quaternion); L.qF.copy(L.foot.quaternion); L.qT.copy(L.toe.quaternion); }
-    dropHips(0, 1);
+    dropHips(0, g);
     const hy0 = local(hips, _a).y;
     const len = leg * kind.stride * opt.stride, lift = leg * kind.lift * opt.lift;
     // The hips' height: a walk is lowest with both feet down and highest over the standing leg; a run sinks onto the
@@ -297,5 +313,5 @@ export function makeGait(holder, obj, def, scaled = []) {
     }
     refresh(hips);
   }
-  return { update, legs, sole };
+  return { begin: keep, update, legs, sole };
 }

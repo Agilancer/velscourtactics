@@ -219,7 +219,8 @@ export function makeSkirt(obj, def) {
   const want = new THREE.Quaternion();
   let first = true;
   function update(dt) {
-    const k = first || !(dt > 0) || dt > 0.2 ? 1 : 1 - Math.exp(-dt / lag);
+    if (!first && !(dt > 0)) return;                       // (a held frame: the cloth stays as it hangs)
+    const k = first || dt > 0.2 ? 1 : 1 - Math.exp(-dt / lag);
     first = false;
     for (const L of legs) {
       L.su.position.copy(L.up.position); L.su.scale.copy(L.up.scale);

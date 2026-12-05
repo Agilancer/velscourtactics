@@ -486,6 +486,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
     const gait = makeGait(holder, obj, def, scaled);     // legs that stand and walk on the ground (gfx/gait.js)
     u.post = (state, dt) => {
       for (const [b, k] of scaled) { if (k.length) b.scale.set(k[0], k[1], k[2]); else b.scale.setScalar(k); }
+      if (gait) gait.begin();
       if (legs && state !== 'dead' && !(gait && (state === 'walk' || state === 'run'))) plantFeet(holder, legs);
       if (gait) gait.update(state, dt || 0, u.playing);
       if (skirt) skirt.update(dt || 0);
