@@ -351,7 +351,6 @@
       "revive": 1.6,
       "pounce": 1.2
     },
-    "skirt": true,
     "gait": "dead"
   },
   "zombie_bonesack": {
@@ -465,7 +464,12 @@
       "wave": 1.5
     },
     "mx": "paladin_m",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.62,
+      "lift": 0.6,
+      "jog": true
+    }
   },
   "ranger_f": {
     "file": "ranger_f.glb",
@@ -589,7 +593,12 @@
       "wave": 1.5
     },
     "mx": "paladin_f",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.62,
+      "lift": 0.6,
+      "jog": true
+    }
   },
   "ranger_m": {
     "file": "ranger_m.glb",
@@ -755,7 +764,12 @@
       "slam": 1.3
     },
     "mx": "barbarian_f",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "necromancer_m": {
     "file": "necromancer_m.glb",
@@ -873,7 +887,12 @@
       "smite": 1.3
     },
     "mx": "death_knight_m",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "carrion_witch_f": {
     "file": "carrion_witch_f.glb",
@@ -1224,7 +1243,12 @@
       "typhoon": 1.5
     },
     "mx": "boomerang_knight_m",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "necromancer_f": {
     "file": "necromancer_f.glb",
@@ -1302,7 +1326,12 @@
       "leap": 1.4
     },
     "mx": "dragoon_f",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "death_knight_f": {
     "file": "death_knight_f.glb",
@@ -1342,7 +1371,12 @@
       "smite": 1.3
     },
     "mx": "death_knight_f",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "carrion_witch_m": {
     "file": "carrion_witch_m.glb",
@@ -3506,8 +3540,7 @@
       "slam": 1.3
     },
     "mx": "totem_master_m",
-    "skirt": true,
-    "gait": "gown"
+    "skirt": true
   },
   "totem_master_f": {
     "file": "totem_master_f.glb",
@@ -3546,8 +3579,7 @@
       "slam": 1.3
     },
     "mx": "totem_master_f",
-    "skirt": true,
-    "gait": "gown"
+    "skirt": true
   },
   "slime_lord_m": {
     "file": "slime_lord_m.glb",
@@ -3698,7 +3730,12 @@
       "revive": 1.6
     },
     "mx": "dragon_knight_m",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "dragon_knight_f": {
     "file": "dragon_knight_f.glb",
@@ -3737,7 +3774,12 @@
       "revive": 1.6
     },
     "mx": "dragon_knight_f",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "gunner_f": {
     "file": "gunner_f.glb",
@@ -6730,7 +6772,8 @@
       "stride": 0.5,
       "lift": 0.5,
       "width": 0.9,
-      "out": 10
+      "out": 10,
+      "jog": true
     }
   },
   "zombie_driftling": {
@@ -6905,7 +6948,8 @@
       "stride": 0.5,
       "lift": 0.5,
       "width": 0.9,
-      "out": 10
+      "out": 10,
+      "jog": true
     }
   },
   "zombie_cinder": {
@@ -7080,7 +7124,8 @@
       "stride": 0.5,
       "lift": 0.5,
       "width": 0.9,
-      "out": 10
+      "out": 10,
+      "jog": true
     }
   },
   "zombie_stoker": {
@@ -7157,7 +7202,12 @@
       "typhoon": 1.5
     },
     "mx": "boomerang_knight_f",
-    "skirt": true
+    "skirt": true,
+    "gait": {
+      "stride": 0.7,
+      "lift": 0.7,
+      "jog": true
+    }
   },
   "gunner_m": {
     "file": "gunner_m.glb",
@@ -7357,8 +7407,7 @@
       "leap": 1.4,
       "slam": 1.3
     },
-    "mx": "brakka",
-    "skirt": true
+    "mx": "brakka"
   },
   "kestrel": {
     "file": "kestrel.glb",
@@ -7396,8 +7445,7 @@
       "revive": 1.6,
       "leap": 1.4
     },
-    "mx": "kestrel",
-    "skirt": true
+    "mx": "kestrel"
   },
   "maudlin": {
     "file": "maudlin.glb",
@@ -8570,41 +8618,64 @@
     "skirt": true
   },
   "soraya": {
-    "file": "soraya.glb",
+    "file": "heroes/bard_f2.glb",
+    "from": "bm assets/game/heroes/bard_f2.glb",
     "height": 1.73,
-    "inPlace": true,
+    "bank": "heroes",
     "anims": {
-      "idle": "Idle",
-      "walk": "Walk",
-      "run": "Run",
-      "jump": "Hop",
-      "cast": "Cast",
-      "hit": "Hit",
-      "dead": "Dead_Fall",
-      "revive": "Revive",
-      "wounded": "Wounded",
-      "stunned": "Stunned",
-      "guard": "Guard",
-      "cheer": "Victory",
-      "taunt": "Flex",
-      "point": "Point",
-      "talk": "Talk",
-      "item": "Drink",
-      "attack": "Strum",
-      "strum": "Strum",
-      "ballad": "Ballad",
-      "bless": "Bless"
+      "idle": "Idle_Loop",
+      "walk": "Walk_Loop",
+      "run": "Jog_Fwd_Loop",
+      "jump": "NinjaJump_Start",
+      "attack": "LP_sing_01",
+      "cast": "Spell_Simple_Shoot",
+      "hit": "Hit_Chest",
+      "dead": "Death01",
+      "revive": "LayToIdle",
+      "cheer": "LP_cheer",
+      "guard": "Idle_Shield_Loop",
+      "wounded": "LP_depressed",
+      "stunned": "LP_frightened",
+      "talk": "Idle_Talking_Loop",
+      "item": "Consume",
+      "taunt": "LP_swagger",
+      "point": "LP_Pointing_at_an_enemy",
+      "strum": "LP_sing_01",
+      "ballad": "LP_sing_03"
     },
     "speed": {
-      "walk": 1.4,
-      "jump": 2.2,
-      "attack": 1.25,
-      "cast": 1.3,
-      "hit": 1.3,
-      "dead": 1.3,
-      "revive": 1.6
+      "walk": 1.5,
+      "run": 1.2,
+      "jump": 1.6,
+      "attack": 1.2,
+      "cast": 0.8,
+      "dead": 1.2,
+      "revive": 1.4,
+      "cuts": 1.3,
+      "step": 1.3
     },
-    "mx": "soraya"
+    "trim": {
+      "point": [
+        0,
+        2.6
+      ],
+      "attack": [
+        0,
+        2.4
+      ],
+      "strum": [
+        0,
+        2.4
+      ],
+      "ballad": [
+        0,
+        3.2
+      ],
+      "taunt": [
+        0,
+        2.4
+      ]
+    }
   },
   "paloma": {
     "file": "paloma.glb",

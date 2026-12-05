@@ -17,11 +17,13 @@ import * as THREE from 'three';
 
 const RAD = Math.PI / 180;
 const KIND = {
-  walk: { stride: 0.8, lift: 0.13, duty: 0.62, strike: 16, off: -50, reach: 0.992, fore: 0.5, low: 0, bob: 0 },
-  run: { stride: 1.05, lift: 0.28, duty: 0.4, strike: 4, off: -62, reach: 0.985, fore: 0.36, low: 0.9, bob: 0.07 },
+  walk: { stride: 0.8, lift: 0.095, duty: 0.62, strike: 8, off: -30, reach: 0.997, fore: 0.5, low: 0, bob: 0 },
+  run: { stride: 1.0, lift: 0.2, duty: 0.42, strike: 3, off: -42, reach: 0.99, fore: 0.36, low: 0.955, bob: 0.045 },
+  // someone in a long skirt hurries rather than runs: the walk, longer in the step
+  jog: { stride: 1.0, lift: 0.1, duty: 0.58, strike: 6, off: -32, reach: 0.997, fore: 0.5, low: 0, bob: 0 },
 };
 const STYLE = {
-  gown: { stride: 0.5, lift: 0.5, width: 0.8 },
+  gown: { stride: 0.5, lift: 0.5, width: 0.8, jog: true },
   dead: { stride: 0.72, lift: 0.6, width: 1.1, out: 12 },
   heavy: { stride: 0.85, lift: 0.8, width: 1.05, out: 10 },
 };
@@ -76,11 +78,12 @@ export function makeGait(holder, obj, def, scaled = []) {
     L.a = _a.distanceTo(_b); L.b = _b.distanceTo(_c);
     L.hipX = _a.x;
     // where the ankle rests against its hip: the stride is centred there, so a leg mid-step is the leg as modelled
-    L.footX = Math.sign(_a.x || L.out) * clamp(Math.abs(_c.x), Math.abs(_a.x) * 0.6, Math.abs(_a.x) * 1.5); L.footZ = _c.z - _a.z;
+    L.footX = Math.sign(_a.x || L.out) * clamp(Math.abs(_c.x), Math.max(Math.abs(_a.x) * 0.6, tall * 0.05), Math.max(Math.abs(_a.x) * 1.5, tall * 0.05)); L.footZ = _c.z - _a.z;
     L.hA = Math.max(_c.y, tall * 0.02);                    // the ankle's height over the floor, the foot flat
     L.hT = Math.max(_d.y, 0);                              // the ball's
     L.fb = Math.max(Math.hypot(_d.x - _c.x, _d.z - _c.z), tall * 0.04);   // ankle to ball along the floor
     L.hb = L.fb * 0.45;                                    // ankle back to the heel
+    L.ft = L.fb * 1.4;                                     // ankle to the tip of the toe: the whole shoe rolls up onto it
     const yaw = Math.atan2(_d.x - _c.x, _d.z - _c.z);      // which way the toes point at rest
     // the foot's and the toes' turn in the holder's frame when they lie flat and point straight ahead
     L.flat = L.foot.getWorldQuaternion(new THREE.Quaternion()).premultiply(_hi).premultiply(_q.setFromAxisAngle(Y, -yaw));
@@ -99,16 +102,19 @@ export function makeGait(holder, obj, def, scaled = []) {
     L.T = new THREE.Vector3(); L.pitch = 0;
   }
   let leg = (legs[0].d0 + legs[1].d0) / 2;
-  const hipsRest = local(hips, new THREE.Vector3()).y;
+  const hipsAt = local(hips, new THREE.Vector3()), hipsRest = hipsAt.y;
 
   // ---- helpers, all in the holder's frame ----
   const pquat = (bone) => bone.parent.getWorldQuaternion(_p).premultiply(_hi);   // the parent's turn, in the holder's frame
   const setTurn = (bone, q) => { pquat(bone); bone.quaternion.copy(_p.invert()).multiply(q); };
   const turnBy = (bone, q) => { pquat(bone); _r.copy(_p).invert().multiply(q).multiply(_p); bone.quaternion.premultiply(_r); };
   const refresh = (bone) => bone.updateWorldMatrix(false, true);
-  const dropHips = (dy) => {
-    if (Math.abs(dy) < 1e-6) return;
-    hips.getWorldPosition(_a); holder.worldToLocal(_a); _a.y += dy; holder.localToWorld(_a);
+  // home: how far the hips are brought back over where they rest (a take that drifts off its tile walks off its shadow)
+  const dropHips = (dy, home = 0) => {
+    if (Math.abs(dy) < 1e-6 && !home) return;
+    hips.getWorldPosition(_a); holder.worldToLocal(_a); _a.y += dy;
+    if (home) { _a.x += (hipsAt.x - _a.x) * home * 0.6; _a.z += (hipsAt.z - _a.z) * home; }
+    holder.localToWorld(_a);
     hips.parent.worldToLocal(_a); hips.position.copy(_a); refresh(hips);
   };
   // Two bones to a point: the thigh and shin turned (from where they are) so the ankle sits at T, the knee bent ahead.
@@ -148,7 +154,7 @@ export function makeGait(holder, obj, def, scaled = []) {
   const ankle = (L, z, pitch, out) => {
     const s = Math.sin(pitch), c = Math.cos(pitch);
     if (pitch >= 0) return out.set(0, L.hA * c + L.hb * s, z - L.hb + (-L.hA * s + L.hb * c));
-    return out.set(0, L.hA * c - L.fb * s, z + L.fb + (-L.hA * s - L.fb * c));
+    return out.set(0, L.hA * c - L.ft * s, z + L.ft + (-L.hA * s - L.ft * c));
   };
 
   // ---- the clip's own step: when its left heel comes down ----
@@ -200,7 +206,7 @@ export function makeGait(holder, obj, def, scaled = []) {
     g = first ? (moving ? 1 : 0) : clamp(g + (moving ? dt : -dt) / 0.14, 0, 1);
     first = false;
     if (moving) {
-      kind = KIND[state] || KIND.walk;
+      kind = (state === 'run' && opt.jog ? KIND.jog : KIND[state]) || KIND.walk;
       const clip = action?.getClip?.();
       if (clip && clip.duration > 0) phase = ((action.time / clip.duration - startOf(clip)) % 1 + 1) % 1;
     } else if (g > 0) phase = (phase + dt * 0.9) % 1;
@@ -220,8 +226,10 @@ export function makeGait(holder, obj, def, scaled = []) {
         const w = 1 - smooth((over - tall * 0.012) / (tall * 0.05));
         L.w = w;
         const yaw = Math.atan2(_d.x - _c.x, _d.z - _c.z);
-        L.yaw = yaw;
+        L.yaw = L.out * clamp(yaw * L.out, -6 * RAD, 20 * RAD);   // a standing foot points about ahead, whatever the take has
         L.T.copy(_c);
+        // a foot standing wider than the hips' own stance is brought in under them (the shared idle stands like a tripod)
+        if (state === 'idle' && w > 0) { const wide = Math.abs(L.footX) * 1.3; if (Math.abs(L.T.x) > wide) L.T.x += (Math.sign(L.T.x) * wide - L.T.x) * w; }
         if (over < 0) L.T.y -= over;                        // through the floor: back up onto it
         if (w > 0) L.T.y += (L.hA - L.T.y) * w;
         local(L.up, _a);
@@ -244,6 +252,7 @@ export function makeGait(holder, obj, def, scaled = []) {
 
     // ---- the stride ----
     for (const L of legs) { L.qU.copy(L.up.quaternion); L.qL.copy(L.lo.quaternion); L.qF.copy(L.foot.quaternion); L.qT.copy(L.toe.quaternion); }
+    dropHips(0, 1);
     const hy0 = local(hips, _a).y;
     const len = leg * kind.stride * opt.stride, lift = leg * kind.lift * opt.lift;
     // The hips' height: a walk is lowest with both feet down and highest over the standing leg; a run sinks onto the
@@ -279,9 +288,8 @@ export function makeGait(holder, obj, def, scaled = []) {
     for (const L of legs) {
       stand(L, L.T);
       footTurn(L, L.pitch, L.out * opt.out * RAD, _q); setTurn(L.foot, _q); refresh(L.foot);
-      // the toes stay on the floor while the heel peels up
-      if (L.toeW > 0 && L.pitch < 0) { _q.setFromAxisAngle(Y, L.out * opt.out * RAD).multiply(L.toeFlat); pquat(L.toe); _r.copy(_p).invert().multiply(_q); L.toe.quaternion.copy(L.toeRest).slerp(_r, L.toeW); }
-      else L.toe.quaternion.copy(L.toeRest);
+      // (the toes are left as they rest: Meshy's toe weights smear a long shoe into a blade when the toe joint bends)
+      L.toe.quaternion.copy(L.toeRest);
     }
     if (g < 1) {
       for (const L of legs) { L.up.quaternion.slerpQuaternions(L.qU, L.up.quaternion, g); L.lo.quaternion.slerpQuaternions(L.qL, L.lo.quaternion, g); L.foot.quaternion.slerpQuaternions(L.qF, L.foot.quaternion, g); L.toe.quaternion.slerpQuaternions(L.qT, L.toe.quaternion, g); }
