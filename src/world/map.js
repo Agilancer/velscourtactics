@@ -590,17 +590,29 @@ export function buildWorld(seed = 4013) {
   };
 }
 
+// How many steps (a diagonal one step) each tile is from the nearest road, worked out once a world: two sweeps over
+// the map, each tile taking one more than the nearest of the neighbours already swept.
+function roadGaps(w) {
+  if (w.roadGaps) return w.roadGaps;
+  const g = new Float32Array(N * N).fill(Infinity);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (w.road[w.I(x, z)]) g[w.I(x, z)] = 0;
+  const near = (x, z, ns) => {
+    let m = g[w.I(x, z)];
+    for (const [dx, dz] of ns) if (w.inMap(x + dx, z + dz)) m = Math.min(m, g[w.I(x + dx, z + dz)] + 1);
+    g[w.I(x, z)] = m;
+  };
+  const A = [[-1, -1], [0, -1], [1, -1], [-1, 0]], B = [[1, 1], [0, 1], [-1, 1], [1, 0]];
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) near(x, z, A);
+  for (let z = N - 1; z >= 0; z--) for (let x = N - 1; x >= 0; x--) near(x, z, B);
+  return (w.roadGaps = g);
+}
+
 // Where the recruits of a land (REGIONS index) stand, n of them: a short way off its road, well apart, and out of
 // sight of the dead where the land has room. The same tiles every time for the same world; each pass asks a little
 // less than the one before.
 export function recruitSpots(w, reg, n) {
   const r = rng32(w.seed + 101 + reg * 7), out = [], members = w.packs.flatMap((p) => p.members);
-  const roadGap = (x, z, far) => {
-    for (let d = 1; d <= far; d++) for (let dz = -d; dz <= d; dz++) for (let dx = -d; dx <= d; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dz)) === d && w.inMap(x + dx, z + dz) && w.road[w.I(x + dx, z + dz)]) return d;
-    }
-    return Infinity;
-  };
+  const gap = roadGaps(w), roadGap = (x, z, far) => { const d = gap[w.I(x, z)]; return d <= far ? d : Infinity; };
   const tiles = [];
   for (let z = 3; z < N - 3; z++) for (let x = 3; x < N - 3; x++) {
     const i = w.I(x, z);

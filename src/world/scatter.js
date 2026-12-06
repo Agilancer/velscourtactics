@@ -4,9 +4,11 @@
 // every rise and pebbles at every bank. And a soft dark under each tree, stone and house, so nothing floats.
 //
 // All of it is decided by the tile as drawn (ground.js `vis`), from its own seed, so it lies in the same place every
-// time. One instanced mesh per kind per 32-tile square of the map, so only the squares in view are drawn. Nothing
+// time. One instanced mesh per kind per 32-tile square of the map, cut again by the map's cells (gfx/cells.js), so only
+// those in view are drawn. Nothing
 // here is solid and none of it is tall: a fight is fought straight over it. The plants lean in one wind (uTime).
 import * as THREE from 'three';
+import { cellInstances, twin } from '../gfx/cells.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { N, T, STEP } from './map.js';
 import { FAM, faceOf, SUNK } from './ground.js';
@@ -354,12 +356,11 @@ export function buildScatter(r, vis, shared) {
 
   for (const key in bins) {
     const b = bins[key], k = K[b.kind], n = b.c.length / 3;
-    const im = new THREE.InstancedMesh(k.geo, k.mat, n);
+    const im = new THREE.InstancedMesh(twin(k.geo), k.mat, n);
     im.instanceMatrix.array.set(b.m);
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.c), 3);
-    im.computeBoundingSphere();
-    im.matrixAutoUpdate = false;
-    (r.land || r.scene).add(im);
+    const parts = cellInstances(im);                  // (cut finer by where they lie, so only those in view are drawn)
+    if (r.cells) r.cells.put(parts); else (r.land || r.scene).add(...parts);
   }
 }
 

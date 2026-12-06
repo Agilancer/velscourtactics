@@ -89,7 +89,7 @@ export class UI {
     });
     this.sel = null; this.leaf = 'party';
   }
-  narrow() { return window.matchMedia('(max-width: 760px), (max-height: 520px)').matches; }
+  narrow() { return (this.narrowQ ||= window.matchMedia('(max-width: 760px), (max-height: 520px)')).matches; }   // (asked every frame: the query made once, its answer kept live)
 
   // ---------- character creation (the title is title.js's) ----------
   create() {

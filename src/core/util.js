@@ -43,3 +43,7 @@ export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 
 let uidN = 1;
 export const uid = (p = 'u') => p + (uidN++) + '_' + Math.floor(Math.random() * 1e6).toString(36);
+
+// A phone or a small tablet: a finger for a pointer, or a small screen. Read once; what it decides (how many lamps, how
+// fine the picture) holds for the session.
+export const PHONE = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 560);

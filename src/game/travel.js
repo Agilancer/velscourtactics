@@ -98,6 +98,7 @@ export class Travel {
     await this.fade(1);
     let first = false;
     try { first = this.swap(inst, at); } finally { this.busy = false; }
+    await g.warmUp(8);                                    // (its shaders and pictures got ready behind the veil)
     const z = g.world.zone;
     g.ui.banner(z.name, z.sub);
     if (first && this.away) { note(st, 'find', `Came to ${z.name}. ${levels(z)}.`); g.ui.chat.line('system', '', `${z.name}. ${levels(z)}.`); }

@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { Shapes } from './shapes.js';
 import { Floor } from './floor.js';
 import { spawnMesh } from './meshes.js';
+import { lamp } from './lamps.js';
 
 const VIEW = new THREE.Vector3(20, 16.5, 20).normalize();   // toward the camera (render.js CAM)
 const SIDE = new THREE.Vector3(1, 0, -1).normalize();         // screen-right, flat on the ground
@@ -310,7 +311,7 @@ export class FX {
     r.scene.add(this.mix.points, this.add.points, this.group);
     this.live = [];          // meshes and movers, each { t, dur, step(k, dt), end() }
     // a few lights for flashes, in the scene from the start so nothing has to recompile when one goes off
-    this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 7, 1.4); r.scene.add(l); return { l, t: 0, dur: 1, i: 0 }; });
+    this.lights = Array.from({ length: 4 }, () => { const l = lamp(0xffffff, 0, 7, 1.4, 4); r.scene.add(l); return { l, t: 0, dur: 1, i: 0 }; });
     this.world = null;       // the scene's own sun and sky while a big spell has them dimmed (found when it starts)
     this.dimTo = 0; this.dimNow = 0;
     this.zoomTo = 1; this.zoomNow = 1; this.zoomW = 6;
