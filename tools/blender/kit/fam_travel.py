@@ -69,3 +69,44 @@ def _(p):
         p.lathe('lamp', (sx * 0.86, -0.42, 2.15), [(0, 0), (0.07, 0.02), (0.09, 0.22), (0, 0.24)], n=4, smooth=False); p.lathe('iron', (sx * 0.86, -0.42, 2.37), [(0.12, 0), (0, 0.1)], n=4, smooth=False)
     p.arch(S, (0, 0, 2.2), 2.4, 1.6, 0.6, 2.2, 1.2, seg=8)
     p.box(S, (0, 0, 3.8), (2.6, 0.7, 0.16))
+
+
+
+@piece('travel_campfire', 'travel', T + ['campfire', 'fire', 'camp', 'light'], blocks=False, light=dict(color='#ff9a40', intensity=1.4, y=0.6), foot=[1, 1])
+def _(p):
+    for i in range(10):
+        a = TAU * i / 10 + 0.2; p.rock('rock', (0.44 * math.cos(a), 0.44 * math.sin(a), 0), (0.24, 0.2, 0.15), seed=i, sub=1)
+    p.cyl('ash', (0, 0, 0), 0.38, 0.03, n=10)
+    for i in range(5):
+        a = TAU * i / 5 + 0.5; p.beam('wood_char', (0.34 * math.cos(a), 0.34 * math.sin(a), 0.02), (0.04 * math.cos(a), 0.04 * math.sin(a), 0.5), 0.08)
+    p.lathe('fire', (0, 0, 0.04), [(0.24, 0), (0.17, 0.26), (0.07, 0.56), (0, 0.78)], n=6, smooth=False)
+    p.lathe('fire', (0.08, 0.06, 0.06), [(0.1, 0), (0.06, 0.2), (0, 0.42)], n=5, smooth=False)
+    p.beam('wood', (-0.5, 0.42, 0.0), (0.4, 0.62, 0.05), 0.12)
+
+
+@piece('travel_tent', 'travel', T + ['tent', 'camp'], foot=[2, 3])
+def _(p):
+    L, W, H = 2.3, 1.9, 1.45
+    for sx in (-1, 1):
+        p.sheet('canvas', [(sx * W / 2, -L / 2, 0.02), (0, -L / 2, H), (0, L / 2, H), (sx * W / 2, L / 2, 0.02)])
+    p.sheet('canvas', [(-W / 2, L / 2, 0.02), (W / 2, L / 2, 0.02), (0, L / 2, H)])
+    p.sheet('canvas', [(-W / 2, -L / 2, 0.02), (-0.12, -L / 2, 0.02), (0, -L / 2, H)])
+    p.sheet('canvas', [(W / 2, -L / 2, 0.02), (0.55, -L / 2 - 0.35, 0.02), (0, -L / 2, H)])
+    p.sheet('dark', [(-0.1, -L / 2 + 0.05, 0.02), (0.5, -L / 2 + 0.05, 0.02), (0, -L / 2 + 0.05, H * 0.9)], double=False)
+    for y in (-L / 2 - 0.02, L / 2 + 0.02): p.cyl('wood_dark', (0, y, 0), 0.04, H + 0.18, n=5)
+    p.tube('wood_dark', [(0, -L / 2 - 0.06, H), (0, L / 2 + 0.06, H)], 0.03, n=5)
+    for sx in (-1, 1):
+        for y in (-L / 2, L / 2):
+            peg = (sx * (W / 2 + 0.55), y * 1.25, 0.0)
+            p.tube('rope', [(0, y, H + 0.05), peg], 0.012, n=3); p.box('wood_dark', peg, (0.05, 0.05, 0.16))
+    p.box('canvas', (0.65, -L / 2 - 0.55, 0), (0.5, 0.4, 0.3), r=12); p.cyl('wood', (-0.75, -L / 2 - 0.45, 0), 0.18, 0.4, n=8)
+
+
+@piece('travel_torch', 'travel', T + ['torch', 'fire', 'light'], light=dict(color='#ffa040', intensity=1.1, y=1.7), foot=[1, 1])
+def _(p):
+    p.cyl('wood_dark', (0, 0, 0), 0.055, 1.5, n=6, r2=0.04)
+    p.lathe('iron', (0, 0, 1.32), [(0.045, 0), (0.12, 0.12), (0.14, 0.3), (0.12, 0.31), (0.1, 0.15), (0.04, 0.06)], n=6)
+    for i in range(4):
+        a = TAU * i / 4; p.tube('iron', [(0.12 * math.cos(a), 0.12 * math.sin(a), 1.44), (0.14 * math.cos(a), 0.14 * math.sin(a), 1.64)], 0.012, n=3)
+    p.lathe('fire', (0, 0, 1.46), [(0.1, 0), (0.08, 0.16), (0, 0.46)], n=5, smooth=False)
+    p.rock('rock', (0, 0, 0), (0.34, 0.32, 0.12), seed=3, sub=1)

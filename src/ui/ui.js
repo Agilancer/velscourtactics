@@ -179,7 +179,7 @@ export class UI {
       $('#b-auto').classList.toggle('on', !!st.auto);
       $('#b-auto .ni').innerHTML = st.auto ? SVG.pause : SVG.play;
       $('#b-pace .ni').textContent = `${g.fightSpeed}x`;
-      $('#b-pace').classList.toggle('on', g.fightSpeed === 2);
+      $('#b-pace').classList.toggle('on', g.fightSpeed > 1);
       if (this.isOpen() && this.leafEls) this.drawLeaves();
     }
   }

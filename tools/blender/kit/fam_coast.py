@@ -100,16 +100,23 @@ def _(p):
     p.rock('moss', (0, 0, 0), (1.4, 0.9, 0.12), seed=2, sub=1, rough=0.2)
 
 
-@piece('coast_belfry_drowned', 'coast', T + ['belfry', 'ruin', 'drowned', 'poi', 'neutral'], foot=[2, 2])
+@piece('coast_belfry_drowned', 'coast', T + ['belfry', 'ruin', 'drowned', 'poi', 'neutral'], foot=[4, 4])
 def _(p):
-    S = 'stone_keep'; M = rot(9, -7, 0)
-    p.box(S, (0, 0, -0.0), (1.9, 1.9, 0.9), r=M)
+    S = 'stone_keep'; M = rot(5, -4, 0)                                         # it has settled into the mud, a little askew
+    p.box(S, M @ Vector((0, 0, -0.3)), (3.3, 3.3, 0.9), r=M)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box(S, M @ Vector((sx * 1.35, sy * 1.35, 0.6)), (0.62, 0.62, 3.1), r=M)
     for a in (0, 90, 180, 270):
-        Q = M @ rot(0, 0, a); p.arch(S, Q @ Vector((0, -0.8, 0.9)), 1.9, 1.7, 0.3, 0.9, 1.3, pointed=True, r=Q)
-    p.box(S, M @ Vector((0, 0, 2.6)), (2.05, 2.05, 0.16), r=M)
-    p.lathe('roof_slate', M @ Vector((0, 0, 2.76)), [(0, 0), (1.5, 0), (1.3, 0.2), (0, 2.0)], n=4, smooth=False, phase=math.pi / 4, r=M)
-    p.beam('wood_dark', M @ Vector((-0.8, 0, 2.3)), M @ Vector((0.8, 0, 2.3)), 0.14)
-    p.cyl('water', (0, 0, 0), 1.7, 0.04, n=12); p.rock('moss', (0.9, -1.0, 0), (0.7, 0.5, 0.14), seed=3, sub=1)
+        Q = M @ rot(0, 0, a)
+        p.arch(S, Q @ Vector((0, -1.35, 0.6)), 3.3, 3.1, 0.34, 2.0, 2.6, pointed=True, r=Q)
+    p.box(S, M @ Vector((0, 0, 3.7)), (3.5, 3.5, 0.22), r=M)
+    p.lathe('roof_slate', M @ Vector((0, 0, 3.92)), [(0, 0), (2.35, 0), (2.1, 0.2), (0, 2.2)], n=4, smooth=False, phase=math.pi / 4, r=M)
+    p.beam('wood_dark', M @ Vector((-1.35, 0, 3.35)), M @ Vector((1.35, 0, 3.35)), 0.2)
+    for x in (-0.18, 0.18): p.box('iron', M @ Vector((x, 0, 3.12)), (0.06, 0.26, 0.3), r=M)
+    p.cyl('water', (0, 0, 0), 2.3, 0.05, n=16)
+    for i in range(5):
+        a = i * 1.3 + 0.2; p.rock('moss', (2.0 * math.cos(a), 2.0 * math.sin(a), 0), (0.5, 0.4, 0.16), seed=i + 3, sub=1)
 
 
 @piece('coast_piles', 'coast', T + ['piles', 'mooring', 'clutter'], foot=[1, 1])
@@ -127,3 +134,44 @@ def _(p):
             p.cyl('wood', (x + 0.27 * c, y + 0.27 * s, z), 0.02, 0.34, n=4)
         p.box('rope', (x, y, z + 0.04), (0.36, 0.36, 0.28), r=a, uvscale=0.6)
     p.ring('rope', (0.3, -0.4, 0.03), 0.16, 0.03, n=8, m=4)
+
+
+
+@piece('coast_ship_wreck', 'coast', T + ['ship', 'wreck', 'poi'], foot=[4, 12])
+def _(p):
+    L = 12.0; n = 17; M = rot(0, -34, 3) @ rot(0, 0, 0)                    # rolled onto her side, a little down by the bow
+    lift = Vector((0, 0, -0.55))
+    def hw(y): return 1.75 * max(0.0, 1 - (y / (L / 2)) ** 2) ** 0.55 + 0.05
+    def sheer(y): return 2.3 + 0.5 * (y / (L / 2)) ** 2
+    def rib(y, sx, f):
+        # a point on a rib: f 0 the keel, 1 the gunwale
+        w = hw(y)
+        if f < 0.35: g = f / 0.35; return Vector((sx * w * 0.8 * g, y, 0.38 * g * g))
+        g = (f - 0.35) / 0.65; return Vector((sx * w * (0.8 + 0.2 * math.sin(g * math.pi * 0.5) - 0.06 * g * g), y, 0.38 + (sheer(y) - 0.38) * g))
+    P = lambda v: M @ v + lift
+    keel = [P(Vector((0, -L / 2 - 0.3, 1.8))), P(Vector((0, -L / 2 + 0.4, 0.3))), P(Vector((0, 0, 0))), P(Vector((0, L / 2 - 0.4, 0.3))), P(Vector((0, L / 2 + 0.2, 2.2)))]
+    p.tube('wood_dark', keel, 0.16, n=5)
+    ys = [-L / 2 + 0.7 + i * (L - 1.4) / (n - 1) for i in range(n)]
+    for k, y in enumerate(ys):
+        for sx in (-1, 1):
+            top = 1.0 if sx < 0 or k % 3 else 0.62 + 0.1 * (k % 2)          # the high side's ribs are broken off short
+            pts = [P(rib(y, sx, f * top)) for f in (0.0, 0.3, 0.55, 0.8, 1.0)]
+            p.tube('wood_dark', pts, 0.07, n=4, r2=0.05)
+    # the strakes: whole on the side she lies on, holed through on the side that faces the sky
+    for j, f in enumerate([0.18, 0.3, 0.42, 0.54, 0.66, 0.78, 0.9]):
+        for sx in (-1, 1):
+            for k in range(n - 1):
+                if sx > 0 and (4 <= k <= 11 and j >= 2 or (k + j) % 5 == 0): continue
+                if sx < 0 and (k + j * 3) % 11 == 0: continue
+                a, b = P(rib(ys[k], sx, f)), P(rib(ys[k + 1], sx, f))
+                p.beam('deck', a, b, 0.13)
+    for k in (3, 7, 12):                                                    # deck beams, one fallen in
+        y = ys[k]; w = hw(y) * 0.95
+        if k == 7: p.beam('beam', P(Vector((-w, y, sheer(y) - 0.15))), P(Vector((w * 0.3, y + 0.6, 0.9))), 0.16)
+        else: p.beam('beam', P(Vector((-w, y, sheer(y) - 0.15))), P(Vector((w, y, sheer(y) - 0.15))), 0.16)
+    p.cyl('wood_dark', P(Vector((0, -1.2, 0.35))), 0.2, 1.6, n=8, r=M)        # the mast's stump
+    p.tube('wood_dark', [Vector((1.6, -3.4, 0.18)), Vector((1.9, 0.5, 0.2)), Vector((2.05, 4.8, 0.24))], 0.17, n=7, r2=0.11)
+    p.tube('wood_dark', [Vector((1.0, 1.9, 0.16)), Vector((2.9, 2.3, 0.2))], 0.08, n=5)    # the yard, across it
+    p.sheet('canvas', [(1.3, 2.0, 0.05), (2.6, 2.3, 0.08), (2.2, 4.0, 0.03), (0.9, 3.4, 0.04)])
+    for i in range(6):
+        a = i * 2.1; p.rock('moss', (1.6 * math.cos(a) * 1.2, 4.5 * math.sin(a), 0), (0.5, 0.4, 0.14), seed=i + 30, sub=1)

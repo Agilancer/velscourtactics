@@ -508,7 +508,8 @@ export const ELITE = {
   hexproof: { name: 'Hexproof', hexproof: true },
   molten: { name: 'Molten', burst: 'burn', rs: { fire: 50 } },
 };
-export const eliteChance = (level) => (level < 8 ? 0 : Math.min(0.3, 0.05 + level * 0.0015));
+// (more of them the further out: a quarter by 100, nearly half by 200, where the threat is more than the numbers)
+export const eliteChance = (level) => (level < 8 ? 0 : Math.min(0.45, 0.05 + level * 0.002));
 
 export const KIND = Object.fromEntries(ZOMBIES.map((z, i) => [z.id, i]));
 

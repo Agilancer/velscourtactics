@@ -150,8 +150,17 @@ def _(p):
         p.crag('salt', (x, y, 0), (w, w * 0.9, h * 0.5), seed=i * 3, rough=0.16, taper=(0.7, 0.7)); p.crag('salt', (x, y, h * 0.45), (w * 0.62, w * 0.56, h * 0.55), seed=i * 3 + 1, rough=0.2, taper=(0.35, 0.35), top=1)
 
 
-@piece('desert_dune', 'desert', T + ['dune', 'sand'], blocks=False, foot=[3, 2])
-def _(p): dune(p, (0, 0, 0), (3.0, 2.0, 0.5), 9)
+@piece('desert_dune', 'desert', T + ['dune', 'sand'], blocks=False, foot=[4, 3])
+def _(p):
+    # a barchan: the wind comes from the front, the long back slope rises to a curved crest, the slip face falls
+    # steep behind it and its horns trail off downwind
+    H = 0.8
+    def h(u, v):
+        crest = -0.08 + 0.6 * u * u
+        side = max(0.0, 1 - abs(u)) ** 0.55
+        if v < crest: return H * side * max(0.0, (v + 1) / (crest + 1)) ** 1.5
+        return H * side * max(0.0, 1 - (v - crest) / 0.2)
+    p.field('sand', (0, 0, 0), 4.0, 3.0, h, nx=24, ny=20)
 
 
 @piece('desert_jars', 'desert', T + ['jars', 'clutter', 'loot'], foot=[1, 1])

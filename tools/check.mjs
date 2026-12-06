@@ -66,6 +66,9 @@ for (const id in CLASSES) {
   if (!C.hidden) ok(C.skills.map((s) => s.lvl).join() === SKILL_LEVELS.join(), `${id} opens a skill at each of ${SKILL_LEVELS}`);
   for (const wk of C.weapon) ok(WEAPONS[wk], id + ' weapon ' + wk); ok(ARMORS[C.armor], id + ' armor');
 }
+// what the player reads is this game's own: no skill keeps a name lifted from another game (ids may)
+const LIFTED = /^(lay on hands|consecration|divine storm|judgment|living bomb|frost nova|ice lance|frozen orb|combustion|deep freeze|armageddon|army of the dead|death grip|death coil|death strike|obliterate|remorseless winter|anti-magic shell|gorefiend.s grasp|soul reaper|apocalypse|bone spear|corpse explosion|bone armor|raise skeleton|raise ghoul|multi-?shot|strafe|explosive trap|bloodlust|windfury totem|healing totem|searing totem|earth shock|lava burst|rebirth|spirit walk|gungnir|vanish|eviscerate|shadow ?step|smoke bomb|shield slam|renew|starfall|icebound fortitude|blood boil|frost strike|chains of ice|plague strike|defile|pandemic|locust swarm|blade barrier|war cry|leap attack|rallying cry|whirlwind|heroic leap|fist of the heavens|guardian angel|holy shield|crusader.s charge|sanctuary|conviction|nevermore|bullet hell|blast tags)$/i;
+for (const id in CLASSES) for (const s of CLASSES[id].skills) ok(!LIFTED.test(s.name), `${id} ${s.id}: "${s.name}" is another game's name`);
 // every skill is something Battle knows how to do, and everything it names exists
 const seen = new Set();
 for (const s of [...Object.values(CLASSES).flatMap((C) => C.skills), ...Object.values(SPELLS), ...Object.values(TREE_SKILLS)]) {

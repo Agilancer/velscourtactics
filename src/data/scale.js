@@ -10,8 +10,8 @@ export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n
 // two thirds of its life, and one left to itself does not).
 // FOE: [level, how many times over] for life and armour, and for harm, drawn straight between the marks.
 export const FOE = {
-  hp: [[1, 2.1], [5, 2.6], [12, 3.9], [30, 6.6], [50, 7.4], [80, 11.2], [120, 19.5], [150, 21], [200, 30]],
-  atk: [[1, 1.9], [5, 2.05], [12, 2.2], [30, 3.35], [50, 3.45], [80, 4.5], [120, 6.1], [150, 6.15], [200, 8.2]],
+  hp: [[1, 2.1], [5, 2.6], [12, 3.9], [30, 5.6], [50, 6.2], [80, 6.2], [120, 6.4], [160, 6.8], [200, 7.2]],
+  atk: [[1, 1.9], [5, 2.05], [12, 2.2], [30, 3.2], [50, 3.4], [80, 3.9], [120, 4.6], [160, 5.3], [200, 6.2]],
 };
 const ramp = (pts, L) => {
   if (L <= pts[0][0]) return pts[0][1];

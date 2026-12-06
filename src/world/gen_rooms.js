@@ -5,7 +5,7 @@
 // climbs. What each room is for (the way in, a fight, a quiet one, loot, a hidden one) is decided by where it falls
 // in the tree.
 import { T } from './map.js';
-import { D4, floor } from './gen.js';
+import { D4, floor, rect, kit, addExit } from './gen.js';
 
 const MASK = {
   rect: () => () => true,
@@ -158,8 +158,8 @@ export function link(P, A, B, o = {}) {
   // the doorways: where it leaves A, and where it comes into B
   if (!o.hidden) {
     const d0 = best[k0], d1 = best[k1];
-    if (d0 && !A.has(d0[0], d0[1])) P.doors.push({ x: d0[0], z: d0[1], axis: d0[2], w: hw, a: A.id, b: B.id });
-    if (d1 && k1 !== k0 && !B.has(d1[0], d1[1])) P.doors.push({ x: d1[0], z: d1[1], axis: d1[2], w: hw, a: B.id, b: A.id });
+    if (d0 && !A.has(d0[0], d0[1]) && P.occ[c.I(d0[0], d0[1])] < 0) P.doors.push({ x: d0[0], z: d0[1], axis: d0[2], w: hw, a: A.id, b: B.id });
+    if (d1 && k1 !== k0 && !B.has(d1[0], d1[1]) && P.occ[c.I(d1[0], d1[1])] < 0) P.doors.push({ x: d1[0], z: d1[1], axis: d1[2], w: hw, a: B.id, b: A.id });
   }
   A.links.push(B.id); B.links.push(A.id);
   P.links.push({ a: A.id, b: B.id, line: best, hidden: !!o.hidden, hw });
@@ -195,4 +195,22 @@ export function rim(P, R) {
     }
   }
   return out;
+}
+
+/** The way in at the south: a passage from (x, z) down to the zone's edge, its trigger tiles at the end, the mark of
+ *  the way; returns the exit (whoever comes in stands at (x, z - 1)). */
+export function wayIn(c, def, x, z, t = T.FLOOR) {
+  const len = c.z1 - 1 - z, hh = c.h[c.I(x, z - 1)];
+  rect(x - 1, z, x + 1, z + len, (X, Z) => floor(c, X, Z, t, hh));
+  kit(c, 'exit_' + def.via, x, z + len, { solid: false, face: [0, 1], back: true });
+  return addExit(c, def, [-1, 0, 1].map((a) => ({ x: x + a, z: z + len })), { x, z: z - 1 }, [0, -1]);
+}
+/** The way on at the north, out of room R at column x (from the room's topmost tile there up to the zone's edge). */
+export function wayOut(c, def, R, x, t = T.FLOOR) {
+  let z = R.z0;
+  while (z <= R.z1 && !R.has(x, z)) z++;
+  const hh = c.h[c.I(x, z)], len = z - 1 - (c.z0 + 1);
+  rect(x - 1, z - 1 - len, x + 1, z - 1, (X, Z) => floor(c, X, Z, t, hh));
+  kit(c, 'exit_' + def.via, x, z - 1 - len, { solid: false, face: [0, -1] });
+  return addExit(c, def, [-1, 0, 1].map((a) => ({ x: x + a, z: z - 1 - len })), { x, z: z + 1 }, [0, 1]);
 }

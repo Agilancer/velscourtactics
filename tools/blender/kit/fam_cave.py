@@ -48,8 +48,15 @@ def _(p):
 
 @piece('cave_column', 'cave', T + ['column', 'rock'], foot=[1, 1])
 def _(p):
-    p.lathe(R, (0, 0, 0), [(0, 0), (0.5, 0), (0.36, 0.4), (0.22, 1.0), (0.17, 1.6), (0.22, 2.2), (0.36, 2.8), (0.5, 3.2), (0, 3.2)], n=7, smooth=False)
-    spike(p, R, (0.32, 0.1, 0), 0.16, 0.7, 3)
+    prof = [(0, 0), (0.6, 0), (0.5, 0.2), (0.38, 0.6), (0.3, 1.05), (0.23, 1.5), (0.27, 1.72), (0.22, 1.95), (0.29, 2.45), (0.41, 2.85), (0.58, 3.15), (0.62, 3.25), (0, 3.25)]
+    p.lathe(R, (0, 0, 0), prof, n=18, smooth=True, sharp=75, flute=(7, 0.3), wobble=0.14)
+    p.rock(R, (0, 0, 3.05), (1.25, 1.15, 0.5), seed=4, sub=2, rough=0.3, flat=0.3)
+    for i in range(5):
+        a = TAU * i / 5 + 0.3
+        spike(p, R, (0.5 * math.cos(a), 0.5 * math.sin(a), 0), 0.15, 0.35 + 0.12 * (i % 3), i + 3, lean=((i % 3 - 1) * 8, (i % 2) * 6))
+    for i in range(4):
+        a = TAU * i / 4 + 1.0
+        spike(p, R, (0.5 * math.cos(a), 0.5 * math.sin(a), 3.1), 0.12, 0.45 + 0.1 * (i % 2), i + 11, down=True)
 
 
 @piece('cave_rock_arch', 'cave', T + ['arch', 'rock', 'passage'], foot=[3, 1])

@@ -555,7 +555,7 @@ export class FX {
   // Fork lightning from a to b, as Velscour draws it: a trunk with branches peeling off it, the whole of it struck
   // afresh on a two-one-three frame hold; the branches fade before the trunk, which then breaks up into motes. A dark
   // underlay sits under the glow so it reads against a bright ground.
-  fork(a, b, { el = 'storm', color, dur = 0.38, width = 0.08, branches = 3, rough = 0.3, dark = true, motes = true } = {}) {
+  fork(a, b, { el = 'storm', color, dur = 0.38, width = 0.08, branches = 3, rough = 0.3, dark = true, motes = true, flare = true } = {}) {
     a = V(a); b = V(b);
     const P = palOf(el), c = color ?? P.mid, len = a.distanceTo(b);
     const mk = (cc, blending, order, tex = this.tex.soft) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: tex, color: cc, transparent: true, depthWrite: false, depthTest: false, blending, side: THREE.DoubleSide })); m.renderOrder = order; m.frustumCulled = false; this.group.add(m); return m; };
@@ -588,7 +588,8 @@ export class FX {
         for (let i = 0; i < trunk.length; i += Math.max(1, Math.round(3 / this.budget))) { const p = trunk[i]; this.add.add({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.4, 0.4), vy: rnd(-0.6, 0.2), vz: rnd(-0.4, 0.4), life: rnd(0.25, 0.5), size: 0.07, size1: 0.01, color: 0xffffff, color1: c, cell: CELL.glow, flicker: 0.6 }); }
       }
     }, () => { for (const m of [under, glow, core, bGlow, bCore]) if (m) this.drop(m); });
-    this.shapeBurst('flare', el, b, 0.5, 1.3 + width * 6, dur * 0.8);
+    // where it lands: a small star, not a sun (a burst throws several forks at once, and white adds up)
+    if (flare) this.shapeBurst('flare', el, b, 0.4, 0.7 + width * 6, dur * 0.7, { alpha: 0.7 });
     this.light(b, c, 3.5, dur);
   }
 
@@ -737,8 +738,10 @@ export class FX {
   // at: where it lands (a body's middle); s: how big
   burst(el, at, s = 1) {
     const P = palOf(el), p = V(at), B = (kind, s0, s1, life, o) => this.shapeBurst(kind, el, p, s0, s1, life, o);
-    B('flare', 0.5 * s, 1.5 * s, 0.22);
-    this.light(p, P.mid, 3.2 * s, 0.45);
+    // storm and holy are white at the core: their flare is smaller and thinner so a crowd of hits doesn't blow out
+    const pale = el === 'storm' || el === 'holy' || el === 'light';
+    B('flare', 0.5 * s, (pale ? 1.0 : 1.5) * s, 0.22, pale ? { alpha: 0.6 } : undefined);
+    this.light(p, P.mid, (pale ? 2.2 : 3.2) * s, 0.45);
     switch (el) {
       case 'fire':
         // flash, fireball, a shock ring a beat later, sparks, late smoke
@@ -757,8 +760,8 @@ export class FX {
         this.debris({ x: p.x, y: p.y, z: p.z }, 3 * s, { mesh: 'shard', speed: 2.4, up: 3.5, scale: 0.13 * s, tint: 0xbfe6ff, glow: P.core, glowK: 0.6, ground: p.y - 0.75, rest: 0.25, bounce: 0.3, dust: false });
         break;
       case 'storm':
-        this.flash('#bcd8ff', 0.14 * s);
-        for (let i = 0; i < this.n(2 + s * 2); i++) { const e = p.clone().add(new THREE.Vector3(rnd(-1, 1), rnd(-0.6, 0.9), rnd(-1, 1)).multiplyScalar(0.9 * s)); this.fork(p, e, { el, dur: 0.22, width: 0.035, branches: 1, dark: false, motes: false }); }
+        this.flash('#bcd8ff', 0.07 * s);
+        for (let i = 0; i < this.n(2 + s * 2); i++) { const e = p.clone().add(new THREE.Vector3(rnd(-1, 1), rnd(-0.6, 0.9), rnd(-1, 1)).multiplyScalar(0.9 * s)); this.fork(p, e, { el, dur: 0.22, width: 0.035, branches: 1, dark: false, motes: false, flare: false }); }
         B('shock', 0.2 * s, 1.3 * s, 0.3, { lay: 'bill', delay: 0.06 });
         this.sparks(p, 22 * s, P.mid, 7 * s, 5);
         break;

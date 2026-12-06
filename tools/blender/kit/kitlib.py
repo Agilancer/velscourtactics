@@ -234,8 +234,8 @@ class Piece:
             a = math.pi * (1 - i / seg)
             x = ow / 2 * math.cos(a)
             if pointed:
-                R = ow * 0.8; cx = ow / 2 - R if x < 0 else R - ow / 2   # two arcs that meet in a point
-                z = math.sqrt(max(0.0, R * R - (x - cx) ** 2)); z = z / math.sqrt(R * R - (ow / 2 - R) ** 2 + 1e-9) * rise
+                R = ow * 0.8; cx = R - ow / 2 if x < 0 else ow / 2 - R   # two arcs that meet in a point (each centred across the middle)
+                z = math.sqrt(max(0.0, R * R - (x - cx) ** 2)); z = z / math.sqrt(R * R - (R - ow / 2) ** 2 + 1e-9) * rise
             else: z = ow / 2 * math.sin(a)
             arc.append((x, sh + z))
         cache = {}

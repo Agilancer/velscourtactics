@@ -55,11 +55,12 @@ export const STAT_NAMES = { hp: 'Life', mp: 'Mana', atk: 'Attack', mag: 'Magic',
 const SCALED = { hp: 1, mp: 1, atk: 1, mag: 1, def: 1, res: 1 };
 const flat = (tier) => 1 + Math.min(20, tier) * 0.12;
 
-// [name, isPrefix, stat, amount at the first tier]
+// [name, isPrefix, stat, amount at the first tier]. Kept small against a piece's own numbers, so a Common piece of the
+// level is not far behind a Rare one: a find's worth is mostly its tier, its rarity a little more, its affixes flavour.
 export const AFFIXES = [
-  ['Vicious', true, 'atk', 2], ['Sage’s', true, 'mag', 2], ['Stalwart', true, 'def', 1.5], ['Warding', true, 'res', 1.5],
-  ['Swift', true, 'spd', 0.6], ['Keen', true, 'crit', 3], ['of the Bear', false, 'hp', 9], ['of the Well', false, 'mp', 6],
-  ['of the Leech', false, 'leech', 3], ['of the Hollow', false, 'res', 2], ['of the Anvil', false, 'def', 2], ['of the Pines', false, 'spd', 0.5],
+  ['Vicious', true, 'atk', 1.2], ['Sage’s', true, 'mag', 1.2], ['Stalwart', true, 'def', 0.9], ['Warding', true, 'res', 0.9],
+  ['Swift', true, 'spd', 0.4], ['Keen', true, 'crit', 2], ['of the Bear', false, 'hp', 5.5], ['of the Well', false, 'mp', 6],
+  ['of the Leech', false, 'leech', 2], ['of the Hollow', false, 'res', 1.2], ['of the Anvil', false, 'def', 1.2], ['of the Pines', false, 'spd', 0.35],
 ];
 
 // Eight grades of gem. The first three are the old ones; the rest are cut from them at the camp's bench (three make
@@ -199,7 +200,7 @@ export const itemLevel = (it) => it.req || TIERS[it.tier]?.lvl || 1;
 
 export function itemStats(it) {
   const s = {};
-  const mul = 1 + 0.05 * it.plus;      // (+5 is a quarter more: the forge tops a piece up, it does not make it another)
+  const mul = 1 + 0.04 * it.plus;      // (+5 is a fifth more: the forge tops a piece up, it does not make it another)
   for (const k in it.base) s[k] = Math.round(it.base[k] * mul);
   for (const a of it.affixes) s[a[2]] = (s[a[2]] || 0) + a[3];
   for (const g of it.gems) if (g) { const gi = gemInfo(g); s[gi.stat] = (s[gi.stat] || 0) + gi.val; }

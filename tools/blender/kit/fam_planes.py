@@ -81,15 +81,35 @@ def _(p):
     p.ring('bronze', (0, 0, 1.58), 0.12, 0.04, n=8, m=4, r=(90, 0, 0)); p.cyl('bronze', (0, 0, 1.45), 0.1, 0.08, n=6)
 
 
-@piece('plane_cathedral_arch', 'planes', T + ['arch', 'cathedral', 'ruin', 'passage'], foot=[4, 1])
+def _intrados(ow, oh, x):
+    # the inner curve of kitlib's pointed arch at x (the same two arcs it draws)
+    rise = ow / 2 * 1.25; sh = oh - rise; R = ow * 0.8; cx = R - ow / 2 if x < 0 else ow / 2 - R
+    z = math.sqrt(max(0.0, R * R - (x - cx) ** 2)) / math.sqrt(R * R - (R - ow / 2) ** 2 + 1e-9) * rise
+    return sh + z
+
+
+def cusps(p, mat, ow, oh, y=0.0, size=0.34):
+    """Points on an arch's inner curve, so its head reads as cusped (a trefoil, as the old churches have)."""
+    for fx in (-0.62, -0.22, 0.22, 0.62):
+        x = fx * ow / 2; z = _intrados(ow, oh, x)
+        d = Vector((-x * 0.9, 0, (oh - ow * 0.62) - z)).normalized()
+        R = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
+        p.lathe(mat, (x, y, z), [(size * 0.32, 0), (size * 0.2, size * 0.5), (0, size)], n=4, smooth=False, r=R)
+
+
+@piece('plane_cathedral_arch', 'planes', T + ['arch', 'cathedral', 'ruin', 'passage'], foot=[6, 1])
 def _(p):
-    p.arch(Mb, (0, 0, 0), 3.6, 5.6, 0.8, 2.2, 4.8, pointed=True, seg=10)
+    W, H, OW, OH = 5.4, 8.0, 3.4, 6.4
+    p.arch(Mb, (0, 0, 0), W, H, 0.9, OW, OH, pointed=True, seg=14)
+    cusps(p, Mb, OW, OH, y=0.0, size=0.55)
     for sx in (-1, 1):
-        p.box(Mb, (sx * 1.5, 0, 0), (1.0, 1.1, 0.5), bevel=0.03)
-        for dy in (-0.42, 0.42): p.cyl(Mb, (sx * 1.2, dy, 0.5), 0.1, 2.9, n=6)
-        p.box(Mb, (sx * 1.45, 0, 3.4), (0.8, 1.0, 0.16))
-    p.box(Mb, (-1.5, 0, 5.6), (0.7, 0.8, 1.2), taper=(0.5, 0.6)); p.box(Mb, (0.3, 0, 5.6), (1.6, 0.8, 0.5), taper=(0.6, 0.8), lean=(-0.3, 0))
-    p.rock(Mb, (1.6, -0.75, 0), (0.6, 0.5, 0.35), seed=3, sub=1)
+        p.box(Mb, (sx * 2.15, 0, 0), (1.3, 1.25, 0.55))
+        for dy in (-0.5, 0.5): p.cyl(Mb, (sx * 1.8, dy, 0.55), 0.13, 3.6, n=8)
+        p.box(Mb, (sx * 2.1, 0, 4.15), (1.25, 1.2, 0.2))
+        p.box(Mb, (sx * 2.45, -0.15, 0.55), (0.55, 1.1, 6.3), taper=(0.8, 0.7))
+    # the gable it carried, broken off
+    p.box(Mb, (-1.6, 0, H), (1.6, 0.9, 1.0), taper=(0.4, 0.8)); p.box(Mb, (1.3, 0, H), (1.2, 0.9, 0.45), taper=(0.6, 0.8), lean=(-0.3, 0))
+    p.rock(Mb, (2.2, -0.9, 0), (0.7, 0.55, 0.35), seed=3, sub=1); p.rock(Mb, (-2.0, -1.0, 0), (0.5, 0.4, 0.25), seed=4, sub=1)
 
 
 @piece('plane_mirror_pool', 'planes', T + ['pool', 'mirror', 'poi'], blocks=False, foot=[3, 3])
@@ -134,3 +154,32 @@ def _(p):
     p.box(Mb, (0, 0, 0), (0.9, 0.9, 0.25), bevel=0.03); p.lathe(Mb, (0, 0, 0.25), [(0.32, 0), (0.28, 0.1), (0.27, 1.0), (0.2, 1.15), (0, 1.05)], n=10, sharp=30)
     p.lathe(Mb, (0.06, 0.03, 1.75), [(0, 0.1), (0.2, 0), (0.27, 0.15), (0.27, 0.8), (0, 0.85)], n=10, sharp=30, r=(6, -8, 0))
     p.lathe(Mb, (-0.05, 0.05, 2.95), [(0, 0.08), (0.24, 0), (0.27, 0.5), (0.36, 0.7), (0.36, 0.82), (0, 0.82)], n=10, sharp=30, r=(-5, 10, 20))
+
+
+
+@piece('plane_rose_gable', 'planes', T + ['gable', 'rose', 'cathedral', 'front'], foot=[6, 1])
+def _(p):
+    W, th, E, G = 6.0, 0.9, 7.2, 3.4
+    p.arch(Mb, (0, 0, 0), W, 3.9, th, 2.0, 3.3, pointed=True, seg=12)
+    cusps(p, Mb, 2.0, 3.3, y=-0.1, size=0.26)
+    for sx in (-1, 1): p.box('wood_dark', (sx * 0.5, 0.15, 0), (1.0, 0.12, 2.6))
+    p.box('iron', (0, -0.0, 1.5), (1.9, 0.06, 0.1)); p.box('dark', (0, 0.22, 2.55), (1.9, 0.1, 0.8))
+    p.box(Mb, (0, 0, 3.9), (W, th, E - 3.9))
+    p.roof(Mb, (0, 0, E), th, W, G, r=90)
+    p.box(Mb, (0, -0.48, 3.85), (W, 0.18, 0.2))
+    # the rose: a dark round of glass, a moulded rim, a hub, and spokes between
+    C = Vector((0, -th / 2 - 0.02, 5.6)); Rr = 1.25
+    p.cyl('dark', C, Rr, 0.06, n=24, r=(90, 0, 0))
+    p.ring(Mb, C + Vector((0, -0.06, 0)), Rr, 0.14, n=24, m=6, r=(90, 0, 0))
+    p.ring(Mb, C + Vector((0, -0.08, 0)), 0.42, 0.09, n=14, m=5, r=(90, 0, 0))
+    for i in range(12):
+        a = TAU * i / 12
+        p.beam(Mb, C + Vector((0.42 * math.cos(a), -0.08, 0.42 * math.sin(a))), C + Vector((Rr * math.cos(a), -0.08, Rr * math.sin(a))), 0.08)
+        p.ring(Mb, C + Vector((0.86 * math.cos(a + TAU / 24), -0.07, 0.86 * math.sin(a + TAU / 24))), 0.17, 0.035, n=8, m=4, r=(90, 0, 0))
+    for sx in (-1, 1):
+        p.box(Mb, (sx * (W / 2 + 0.05), 0, 0), (0.7, th + 0.4, E + 0.6), taper=(0.75, 0.8))
+        p.lathe(Mb, (sx * (W / 2 + 0.05), 0, E + 0.6), [(0.3, 0), (0.2, 0.3), (0, 1.3)], n=4, smooth=False, phase=math.pi / 4)
+    p.lathe(Mb, (0, 0, E + G - 0.1), [(0.25, 0), (0.15, 0.3), (0, 1.0)], n=4, smooth=False, phase=math.pi / 4)
+    for k in range(7):
+        u = (k + 0.5) / 7; x = (u - 0.5) * W; z = E + G * (1 - abs(u - 0.5) * 2) + 0.05
+        p.box(Mb, (x, 0, z - 0.1), (0.3, th + 0.1, 0.32), r=(0, 0, 0))

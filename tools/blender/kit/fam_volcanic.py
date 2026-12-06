@@ -49,13 +49,20 @@ def _(p):
     lava_rock(p, (0, 0.1, 0), (1.6, 1.4, 1.3), 5); lava_rock(p, (0.6, -0.55, 0), (0.7, 0.6, 0.5), 7); p.rock('basalt', (-0.65, -0.5, 0), (0.5, 0.45, 0.35), seed=9, sub=1)
 
 
-@piece('volc_vent', 'volcanic', T + ['vent', 'lava', 'hazard', 'light'], light=dict(color='#ff7a20', intensity=1.6, y=0.9), foot=[2, 2])
+@piece('volc_vent', 'volcanic', T + ['vent', 'lava', 'hazard', 'light'], light=dict(color='#ff7a20', intensity=1.6, y=0.5), foot=[3, 2])
 def _(p):
-    p.lathe('basalt', (0, 0, 0), [(0, 0), (1.0, 0), (0.8, 0.3), (0.5, 0.75), (0.36, 0.9), (0.26, 0.82), (0.24, 0.6), (0, 0.6)], n=9, smooth=False)
-    p.cyl('lava', (0, 0, 0.6), 0.25, 0.04, n=9, uvscale=0.4)
-    for i in range(5):
-        a = TAU * i / 5 + 0.4; p.rock('basalt', (0.85 * math.cos(a), 0.85 * math.sin(a), 0), (0.45, 0.4, 0.3), seed=i, sub=1)
-    p.lathe('lava', (0.3, -0.5, 0.02), [(0, 0), (0.3, 0), (0, 0.05)], n=6, squash=2.2, r=(0, 0, 60))
+    pts = [(-1.45, -0.25), (-1.0, -0.05), (-0.62, -0.22), (-0.2, 0.05), (0.18, -0.08), (0.55, 0.2), (0.95, 0.1), (1.4, 0.32)]
+    for k, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        L = math.hypot(x1 - x0, y1 - y0); a = math.degrees(math.atan2(y1 - y0, x1 - x0)); m = ((x0 + x1) / 2, (y0 + y1) / 2)
+        wide = 0.2 * math.sin((k + 0.5) / 7 * math.pi) + 0.05
+        p.box('lava', (m[0], m[1], 0.0), (L + 0.08, wide, 0.03), r=a, bevel=0)
+        for sd in (-1, 1):
+            nx, ny = -math.sin(math.radians(a)) * sd, math.cos(math.radians(a)) * sd
+            off = wide / 2 + 0.16
+            p.crag('basalt', (m[0] + nx * off, m[1] + ny * off, -0.02), (L + 0.15, 0.32, 0.2 + 0.06 * ((k + sd) % 3)), seed=k * 2 + (sd > 0), rough=0.18, r=a, top=0.6)
+    for i in range(6):
+        a = i * 1.9 + 0.4; d = 0.75 + 0.2 * (i % 3)
+        p.rock('basalt', (d * math.cos(a) * 1.3, d * math.sin(a) * 0.8, 0), (0.22, 0.2, 0.12), seed=i + 20, sub=1)
 
 
 @piece('volc_charred_frame', 'volcanic', T + ['ruin', 'burnt', 'building'], foot=[3, 2])

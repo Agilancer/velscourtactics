@@ -50,7 +50,7 @@ export const KEYSTONES = {
   linger: 'Statuses this hero lays on the other side last a turn longer. A tenth less harm done.',
   summoner: 'Summons have half as much again of everything. The hero’s own blows do a quarter less.',
   undying: 'Once a fight, a blow that would kill leaves one life instead. Their own mending is two fifths weaker.',
-  deadeye: 'Blows from four tiles off or more do 25% more harm. A third less Armor, and one less Move.',
+  deadeye: 'Blows from four tiles off or more do 15% more harm. A third less Armor, and one less Move.',
   echo: 'A skill that costs mana or rage has one chance in four to land a second time at half strength. Skills cost a third more.',
   overcharge: 'A critical blow shocks what it strikes. Crits do a third less extra harm.',
   swift: 'Two more Speed and one more Move. A quarter less life and a fifth less Armor.',

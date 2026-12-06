@@ -99,6 +99,35 @@ export function drawZones(b) {
     for (const t of z.tiles) by[(t.x * 3 + t.z * 5) & 3].push(t);
     by.forEach((ts, v) => { if (ts.length) b.r.highlight(ts, zoneKind(b.r, el, z.heal, v), '!zone'); });
   }
+  drawEdges(b);
+}
+// A thin border round each patch in its layer's colour (the party's blue, the dead's red), just inside the tiles, so
+// whose ground it is reads at a glance and it never looks like the cursor's highlight.
+const EDGE = { party: 0x6aa8ff, foe: 0xff4a3a };
+let edgeMat = null;
+function drawEdges(b) {
+  if (b.zoneEdge) { b.zoneEdge.parent?.remove(b.zoneEdge); b.zoneEdge.geometry.dispose(); b.zoneEdge = null; }
+  const pos = [], col = [], W = 0.06, IN = 0.47;
+  for (const z of b.zones) {
+    const set = new Set(z.tiles.map((t) => K(t.x, t.z))), c = new THREE.Color(EDGE[z.side] || 0xffffff);
+    for (const t of z.tiles) {
+      const y = b.w.y(t.x, t.z) + 0.05;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (set.has(K(t.x + dx, t.z + dz))) continue;
+        // a strip along that side: from IN-W to IN out from the middle, the tile's length (a little short at open ends)
+        const a = IN - W, o = IN, l = 0.5, q = (u, v) => dx ? [t.x + dx * u, y, t.z + v] : [t.x + v, y, t.z + dz * u];
+        const p1 = q(a, -l), p2 = q(o, -l), p3 = q(o, l), p4 = q(a, l);
+        pos.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4);
+        for (let i = 0; i < 6; i++) col.push(c.r, c.g, c.b);
+      }
+    }
+  }
+  if (!pos.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  edgeMat ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(g, edgeMat); m.renderOrder = 3; m.frustumCulled = false;
+  b.r.scene.add(m); b.zoneEdge = m;
 }
 export function addZone(b, u, sk, tiles) {
   const Z = sk.zone, raw = Math.max(u.s.atk, u.s.mag);
@@ -158,4 +187,5 @@ export function clear(b) {
   b.sinking = [];
   b.walls = []; b.zones = []; b.wallSet = new Set();
   b.r.clearHighlights('!zone'); b.r.clearHighlights('!held');
+  drawEdges(b);
 }

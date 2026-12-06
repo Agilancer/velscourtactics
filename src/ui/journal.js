@@ -141,7 +141,7 @@ export function drawSettings(ui, b) {
   b.append(row('Sound', 'Music, the world and everything in it.', sound.muted ? 'Off' : 'On', () => setMuted(!sound.muted), !sound.muted));
   b.append(row('Speech bubbles', 'What the party says to itself on the road and in a fight, over their heads.', opts.quiet ? 'Off' : 'On', () => { opts.quiet = !opts.quiet; ui.bubbles.on = !opts.quiet; }, !opts.quiet));
   b.append(row('The camera in a fight', 'Leans in on a killing blow, a crit, a body through a wall. Always under auto-play; your own fights too if you like.', opts.director === 'off' ? 'Never' : opts.director === 'all' ? 'Always' : 'Auto-play', () => { opts.director = opts.director === 'off' ? 'auto' : opts.director === 'all' ? 'off' : 'all'; }, opts.director !== 'off'));
-  b.append(row('Fight speed', 'How fast a fight plays out (F).', `${g.fightSpeed}x`, () => g.toggleSpeed(), g.fightSpeed === 2));
+  b.append(row('Fight speed', 'How fast a fight plays out (F).', `${g.fightSpeed}x`, () => g.toggleSpeed(), g.fightSpeed > 1));
   b.append(row('D-pad', `The grid’s four ways are the screen’s four diagonals. ${st.dpad}: ${DPAD_HINT[st.dpad]}.`, `D-pad ${st.dpad}`, () => { st.dpad = st.dpad === 'A' ? 'B' : 'A'; }));
   b.append(el('h4', '', 'Keys'));
   b.append(el('div', 'keys', [['Arrows / WASD', 'Walk'], ['Space', 'Jump'], ['Enter / E', 'Talk, open, confirm'], ['Tab', 'Party'], ['P', 'Auto-play'], ['F', 'Fight speed'], ['C', 'Call it (in a fight under auto-play)'], ['Esc', 'Back']].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('')));

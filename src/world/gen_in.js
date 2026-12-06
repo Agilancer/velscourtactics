@@ -173,59 +173,8 @@ function dress(c, R, role) {
 }
 
 // ---------------------------------------------------------------- dungeons ----
-export function genDungeon(zone, seed) {
-  const c = grid(zone, seed), { r, look } = c, I = c.I, cx = c.cx;
-  const rooms = [];
-  const R = (x, z, hw, hd, role) => { const q = carveRoom(c, { x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd, role }); rooms.push(q); return q; };
-  const door = (x, z, axis) => kit(c, 'door', x, z, { solid: false, axis });
-  // the spine: the way in, then tiers of a middle room with a wing either side, the antechamber, the boss's hall
-  const entry = R(cx, c.z1 - 9, 5, 3, 'entry');
-  const boss = R(cx, c.z0 + 14, look.stage ? 9 : 8, 8, 'boss');
-  const ante = R(cx, c.z0 + 30, 4, 3, 'ante');
-  const span = (entry.z0 - 4) - (ante.z1 + 4), tiers = Math.max(2, Math.floor(span / 18)), stepZ = span / tiers;
-  const roles = look.stage ? ['shelves', 'stores', 'pillars', 'treasure', 'pool', 'stores'] : look.flood ? ['pool', 'pillars', 'pool', 'stores', 'treasure', 'pool'] : ['tombs', 'pillars', 'pool', 'stores', 'treasure', 'tombs'];
-  let below = entry, n = 0, pool = null, treasure = null;
-  const wingsAt = [];
-  for (let t = 0; t < tiers; t++) {
-    const z = Math.round(entry.z0 - 4 - stepZ * (t + 0.5)), hw = c.int(3, 5), hd = c.int(3, 4);
-    const centre = R(cx, z, hw, hd, 'pillars');
-    passage(c, { x: cx, z: below.z0 }, { x: cx, z: centre.z1 }, 1);
-    door(cx, below.z0 - 1, 'x'); door(cx, centre.z1 + 1, 'x');
-    const ww = c.int(4, 6), wd = c.int(3, 5), off = hw + 8 + ww + c.int(0, 4);
-    const wings = [-1, 1].map((s) => {
-      const role = roles[(n + (s > 0 ? 1 : 0) * 0) % roles.length];
-      const q = R(cx + s * off, z, ww, wd, role);
-      passage(c, { x: cx + s * hw, z }, { x: q.x0 * (s > 0 ? 1 : 0) + q.x1 * (s > 0 ? 0 : 1), z }, 1);
-      door(cx + s * (hw + 1), z, 'z'); door(s > 0 ? q.x0 - 1 : q.x1 + 1, z, 'z');
-      return q;
-    });
-    n++;
-    // an outer cell beyond one wing: a dead end with something in it
-    if (t % 2 === 0) { const s = t % 4 === 0 ? 1 : -1, wq = wings[s > 0 ? 1 : 0], ox = (s > 0 ? wq.x1 : wq.x0) + s * 7; if (c.inside(ox + s * 3, z, 3)) { const cell = R(ox, z, 2, 2, 'treasure'); passage(c, { x: s > 0 ? wq.x1 : wq.x0, z }, { x: s > 0 ? cell.x0 : cell.x1, z }, 0); door(s > 0 ? cell.x0 - 1 : cell.x1 + 1, z, 'z'); treasure ||= cell; } }
-    if (wingsAt.length) for (const k of [0, 1]) { const a = wingsAt[wingsAt.length - 1][k], b = wings[k], x = Math.max(a.x0 + 1, Math.min(a.x1 - 1, mid(b).x)); if (x >= b.x0 + 1 && x <= b.x1 - 1) { passage(c, { x, z: a.z0 }, { x, z: b.z1 }, 0); door(x, a.z0 - 1, 'x'); door(x, b.z1 + 1, 'x'); } }
-    wingsAt.push(wings);
-    for (const q of wings) if (q.role === 'pool') pool ||= q;
-    for (const q of wings) if (q.role === 'treasure') treasure ||= q;
-    below = centre;
-  }
-  passage(c, { x: cx, z: below.z0 }, { x: cx, z: ante.z1 }, 1); door(cx, below.z0 - 1, 'x'); door(cx, ante.z1 + 1, 'x');
-  passage(c, { x: cx, z: ante.z0 }, { x: cx, z: boss.z1 }, 1); door(cx, boss.z1 + 1, 'x');
-  for (const q of rooms) if (!['entry', 'boss', 'ante'].includes(q.role)) dress(c, q, q.role);
-  corners(c, entry, 'brazier'); carpet(c, entry, 1); corners(c, ante, 'statue'); carpet(c, ante, 1);
-  pair(ante, 2, (x) => fire(c, x, ante.z0 + 1, 'brazier'));
-  if (look.stage) dress(c, boss, 'stage'); else throneHall(c, boss, look.bones ? 'sarcophagus_great' : look.flood ? 'altar' : 'throne');
-  // the waystone, in a niche off the way in
-  { const x = entry.x1 + 3, z = mid(entry).z; rect(entry.x1 + 1, z - 1, entry.x1 + 4, z + 1, (X, Z) => floor(c, X, Z, T.FLOOR2, 0)); c.waystone = { x, z }; c.block[I(x, z)] = 1; }
-  const back = southDoor(c, backOf(zone), cx, entry.z1 + 1, c.z1 - 1 - (entry.z1 + 1));
-  if (onOf(zone)) { const m = mid(boss); rect(m.x + 5, boss.z0 - 1, m.x + 7, boss.z0 - 1, (x, z) => floor(c, x, z, T.FLOOR, 1)); northDoor(c, onOf(zone), m.x + 6, boss.z0 - 2, boss.z0 - 2 - (c.z0 + 2)); for (const e of c.exits) if (!e.back) e.spawn = { x: m.x + 6, z: boss.z0 + 1 }; }
-  // a drowned place: water lying in the low corners of its plain rooms
-  if (look.flood) for (const q of rooms) if (q.role === 'pillars' || q.role === 'stores') rect(q.x0, q.z0, q.x1, q.z1, (x, z) => { const i = I(x, z); if (!c.block[i] && !c.noStand?.has(i) && Math.abs(x - mid(q).x) > 1 && vnoise(x * 0.3, z * 0.3, seed + 7) > 1 - look.flood * 0.7) { c.type[i] = T.WATER; c.block[i] = 1; } });
-  wallUp(c, 1, 60);
-  c.pois.pool = pool ? mid(pool) : mid(rooms[3]); c.pois.treasure = treasure ? mid(treasure) : mid(rooms[4]);
-  flood(c, back.spawn);
-  populate(c, { packs: zone.packs || 15, gap: 10, clear: 14, where: (x, z) => rooms.some((q) => q.role !== 'entry' && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) });
-  return seal(c);
-}
+// (world/gen_dungeon.js: a room graph, each dungeon in its own words)
+export { genDungeon } from './gen_dungeon.js';
 
 // ---------------------------------------------------------------- fortresses ----
 export function genFortress(zone, seed) {

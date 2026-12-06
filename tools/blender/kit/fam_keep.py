@@ -256,3 +256,48 @@ def _(p):
         p.tube('iron', [(0.25 + 0.3 * c, 0.3 * s, 0.95), (0.25 + 0.3 * c, 0.3 * s, 1.55), (0.25 + 0.2 * c, 0.2 * s, 2.15)], 0.016, n=3)
     p.cyl('iron', (0.25, 0, 0.92), 0.3, 0.04, n=8)
     p.rock('bone', (0.25, 0, 0.96), (0.3, 0.26, 0.14), seed=9, sub=1, rough=0.3)
+
+
+
+@piece('keep_bench', 'keep', T + ['bench', 'furniture'], foot=[1, 1])
+def _(p):
+    p.planks('wood', (0, 0, 0.4), 0.96, 0.38, 0.06, 2, along='x')
+    for sx in (-1, 1):
+        p.box('wood_dark', (sx * 0.37, 0, 0), (0.08, 0.34, 0.4)); p.box('wood_dark', (sx * 0.37, 0, 0), (0.12, 0.4, 0.06))
+    p.box('beam', (0, 0, 0.15), (0.74, 0.06, 0.06), grain=(1, 0, 0))
+
+
+@piece('keep_curtain', 'keep', T + ['curtain', 'drape', 'neutral'], blocks=False, foot=[1, 1])
+def _(p):
+    p.tube('wood_dark', [(-0.58, 0.1, 3.35), (0.58, 0.1, 3.35)], 0.045, n=6)
+    for sx in (-1, 1): p.lathe('bronze', (sx * 0.6, 0.1, 3.35), [(0, -0.06), (0.07, 0), (0, 0.06)], n=6, r=(0, 90, 0))
+    p.cloth('cloth_wine', (0, 0.1, 3.3), 1.12, 3.25, wave=0.13, nx=9, nz=9, sag=0.03)
+    p.tube('rope', [(0.48, 0.0, 1.5), (0.3, -0.08, 1.38), (0.56, 0.02, 1.25)], 0.025, n=4)
+    p.lathe('cloth_wine', (0.56, 0.02, 1.0), [(0, 0), (0.05, 0.02), (0.035, 0.25), (0, 0.27)], n=5)
+
+
+@piece('keep_shelf', 'keep', T + ['shelf', 'furniture', 'books', 'store'], foot=[1, 1])
+def _(p):
+    W, D, H = 0.96, 0.42, 2.05
+    for sx in (-1, 1): p.box('wood_dark', (sx * (W / 2 - 0.03), 0, 0), (0.06, D, H))
+    p.box('wood_dark', (0, D / 2 - 0.02, 0), (W, 0.04, H))
+    for z in (0.04, 0.52, 1.02, 1.52, 2.0): p.box('wood', (0, 0, z), (W, D, 0.05), grain=(1, 0, 0))
+    mats = ['canvas', 'cloth_plain', 'beam', 'wood_char', 'cloth_wine', 'plate']
+    for k, z in enumerate((0.09, 0.57, 1.07)):
+        x = -W / 2 + 0.08
+        while x < W / 2 - 0.12:
+            bw = 0.05 + 0.04 * p.rng.random(); bh = 0.24 + 0.14 * p.rng.random(); lean = (p.rng.random() - 0.5) * 8 if p.rng.random() < 0.2 else 0
+            p.box(mats[int(p.rng.random() * len(mats))], (x + bw / 2, -0.02, z), (bw, 0.28, bh), r=(0, lean, 0), bevel=0.008)
+            x += bw + 0.01
+            if p.rng.random() < 0.12: x += 0.1
+    for i, x in enumerate((-0.28, 0.0, 0.25)):
+        p.lathe('bronze' if i % 2 else 'bone', (x, -0.02, 1.57), [(0, 0), (0.08, 0), (0.1, 0.12), (0.05, 0.24), (0.06, 0.28), (0, 0.28)], n=7)
+
+
+@piece('keep_sconce', 'keep', T + ['sconce', 'torch', 'light', 'wall-dressing'], blocks=False, light=dict(color='#ffa040', intensity=1.1, y=2.2), foot=[1, 1])
+def _(p):
+    p.box('iron', (0, 0.47, 1.45), (0.18, 0.06, 0.55))
+    p.tube('iron', [(0, 0.46, 1.62), (0, 0.3, 1.7), (0, 0.24, 1.86)], 0.028, n=4)
+    p.lathe('iron', (0, 0.24, 1.82), [(0, 0), (0.05, 0), (0.11, 0.15), (0.12, 0.2), (0.1, 0.2)], n=6)
+    p.cyl('wood_dark', (0, 0.24, 1.86), 0.035, 0.3, n=5)
+    p.lathe('fire', (0, 0.24, 2.08), [(0.08, 0), (0.06, 0.13), (0, 0.34)], n=5, smooth=False)

@@ -49,7 +49,7 @@ class Game {
     this.hudT = 0;
     // the fight's speed button: 2x is the pace the fights were built at, 1x half that (remembered, like Sound)
     this.fightSpeed = 1;
-    try { if (localStorage.getItem('vt.pace') === '2') this.fightSpeed = 2; } catch { /* no storage: 1x */ }
+    try { const v = +localStorage.getItem('vt.pace'); if (v === 2 || v === 3) this.fightSpeed = v; } catch { /* no storage: 1x */ }
     // a slow look round the Hollow behind the title
     this.r.follow(this.world.well.x, 0, this.world.well.z, 0, true);
 
@@ -94,7 +94,7 @@ class Game {
    * outside a fight. Every wait, tween, animation and effect in a fight goes by it (Battle.wait and Battle.later). */
   get pace() { return this.battle ? this.fightSpeed : 1; }
   toggleSpeed() {
-    this.fightSpeed = this.fightSpeed === 2 ? 1 : 2; sfx.ui();
+    this.fightSpeed = this.fightSpeed >= 3 ? 1 : this.fightSpeed + 1; sfx.ui();          // (1x, 2x, 3x and round)
     try { localStorage.setItem('vt.pace', String(this.fightSpeed)); } catch { /* no storage */ }
     this.ui.refresh();
   }

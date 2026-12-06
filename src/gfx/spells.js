@@ -23,7 +23,7 @@ export const SPELLS = {
   // a fork of lightning from one point to another, with what it does where it lands
   fork(fx, { from, to, el = 'storm', s = 1, ground = false }) {
     fx.fork(from, to, { el, width: 0.07 * s, branches: 2 + Math.round(s), dur: 0.36 });
-    fx.shapeBurst('flare', el, from, 0.3, 0.9 * s, 0.2);
+    fx.shapeBurst('flare', el, from, 0.3, 0.7 * s, 0.2, { alpha: 0.7 });
     fx.sparks(to, 16 * s, palOf(el).mid, 6, 6);
     if (ground) { fx.shapeBurst('disc', 'ash', to, 0.5 * s, 0.6 * s, 2.5, { fade: 'late', ease: 1, alpha: 0.7 }); fx.shapeBurst('shock', el, to, 0.2, 1.2 * s, 0.35, { delay: 0.07 }); }
   },
@@ -33,8 +33,8 @@ export const SPELLS = {
     for (let i = 0; i < 3; i++) later(fx, i * 0.055, () => { const k = 0.3 + i * 0.22, end = top.clone().lerp(v3(g), k).add(new THREE.Vector3(rnd(-0.5, 0.5), 0, rnd(-0.5, 0.5))); fx.fork(top, end, { el, width: 0.03, branches: 1, dur: 0.12, dark: false, motes: false, rough: 0.36 }); });
     return new Promise((res) => later(fx, 0.2, () => {
       fx.fork(top, g, { el, width: 0.1 * s, branches: 3 + Math.round(s), dur: 0.42, rough: 0.26 });
-      fx.flash(hexs(P.mid), 0.22 * s); fx.light(g, P.mid, 6 * s, 0.5, 9);
-      fx.shapeBurst('flare', el, v3(g, 0.15), 0.6, 2.2 * s, 0.3);
+      fx.flash(hexs(P.mid), 0.1 * s); fx.light(g, P.mid, 4 * s, 0.5, 9);
+      fx.shapeBurst('flare', el, v3(g, 0.15), 0.5, 1.4 * s, 0.26, { alpha: 0.7 });
       fx.shapeBurst('disc', 'ash', g, 0.6 * r, 0.75 * r, 3, { fade: 'late', ease: 1, alpha: 0.75 });
       fx.shapeBurst('shock', el, g, 0.3, (r + 0.9) * s, 0.42, { delay: 0.08 });
       fx.shapeBurst('ring', el, g, 0.2, r * 0.8 + 0.3, 0.3);
@@ -55,7 +55,7 @@ export const SPELLS = {
       const p = hd.pos;
       fx.every(hd, 'arc', 7, dt, () => {
         const w = h * 0.3, a = new THREE.Vector3(p.x + rnd(-w, w), p.y + rnd(0.15, 0.9) * h, p.z + rnd(-w, w)), b = a.clone().add(new THREE.Vector3(rnd(-w, w), rnd(-0.35, 0.35) * h, rnd(-w, w)));
-        fx.fork(a, b, { el, width: 0.025, branches: 0, dur: rnd(0.08, 0.14), dark: false, motes: false, rough: 0.45 });
+        fx.fork(a, b, { el, width: 0.025, branches: 0, dur: rnd(0.08, 0.14), dark: false, motes: false, rough: 0.45, flare: false });
       });
       fx.every(hd, 'sp', 5, dt, () => fx.glow({ x: p.x + rnd(-0.3, 0.3), y: p.y + rnd(0.2, 1) * h, z: p.z + rnd(-0.3, 0.3), vy: -0.6, g: 3, life: 0.3, size: 0.07, color: palOf(el).core, cell: CELL.glow, flicker: 0.7 }));
     });
@@ -328,7 +328,9 @@ export const SPELLS = {
   spikes(fx, { g, r = 1, n = 6, el = 'blood', s = 1, mesh = 'crystal' }) {
     const P = palOf(el), tint = { blood: 0x5a0a12, cold: 0xbfe6ff, earth: 0x6e6052, shadow: 0xd8d0c0, holy: 0xffe8a0 }[el] ?? P.edge;
     for (let i = 0; i < fx.n(n); i++) {
-      const a = (i / n) * TAU + rnd(-0.3, 0.3), d = i ? rnd(0.25, 1) * r : 0, p = { x: g.x + Math.cos(a) * d, y: g.y - 0.02, z: g.z + Math.sin(a) * d }, sc = rnd(0.35, 0.6) * s;
+      const a = (i / n) * TAU + rnd(-0.3, 0.3), d = i ? rnd(0.25, 1) * r : 0, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d, sc = rnd(0.35, 0.6) * s;
+      // each one stands on the ground where it is (the tiles round the middle are not all at its height), a little sunk
+      const W = fx.r?.world, p = { x, y: (W?.y ? W.y(Math.round(x), Math.round(z)) : g.y) - 0.06, z };
       later(fx, (d / Math.max(0.5, r)) * 0.15, () => {
         fx.mesh({ mesh, at: p, scale: 0.03, scale2: sc, life: 0.16, fade: 0.01, tint, glow: P.mid, glowK: 0.9, rot: [0, a, 0], onEnd: () => fx.mesh({ mesh, at: p, scale: sc, scale2: sc * 0.92, life: 1.2, fade: 0.45, tint, glow: P.mid, glowK: 0.9, rot: [0, a, 0] }) });
         fx.spray(v3(p, 0.15), 4, { speed: 2.4, life: 0.5, size: 0.1, size1: 0.04, color: el === 'blood' ? 0xb01020 : P.mid, g: 9, cell: el === 'blood' ? CELL.drop : CELL.glow, dark: el === 'blood', alpha: 0.9, up: 0.9 });

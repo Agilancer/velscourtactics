@@ -74,6 +74,7 @@ MATS = {
     'cloth_plain':  M('G:cloth_oat', (1.75, 1.0), 256, gain=1.0),
     'cloth_red':    M('G:cloth_red', (1.75, 1.0), 256, gain=1.25),
     'cloth_pale':   M('G:cloth_oat', (1.75, 1.0), 256, gain=1.45, sat=0.25),
+    'cloth_wine':   M('G:cloth_red', (1.75, 1.0), 256, gain=0.95, sat=0.5, tint=(0.78, 0.62, 1.0)),
     'canvas':       M('P:p2_hessian', 1.6, 256, gain=1.1),
     'stripes':      M(('gen', 'stripes'), 1.2, 256),
     'rope':         M('P:p2_hessian', 0.5, 128, gain=0.8, tint=(1.0, 0.9, 0.7)),
