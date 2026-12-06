@@ -90,6 +90,19 @@ export const FOE_GEAR = {
   plague_knight: [['spiked_longsword', 'sawback_sword'], ['kite_palewyrm']],
   necromancer: [['bonelantern_staff', 'death_staff']],
   bone_golem: [['iron_greataxe']],
+  kobold: [['iron_spear', 'crescent_dagger', 'hatchet', 'pennon_spear']],
+  kobold_armored: [['winged_spear', 'red_pike'], ['kite_chevron']],
+  goatman: [['horned_axe', 'butcher_axe', 'iron_maul']],
+  bone_knight: [['black_greataxe', 'bonecrown_mace']],
+  red_knight: [['bloodfire_sword'], ['kite_palewyrm']],
+  dread_knight: [['dusk_sword', 'sawback_sword', 'spiked_longsword'], ['kite_palewyrm']],
+  dread_lancer: [['silver_lance', 'violet_lance'], ['kite_palewyrm']],
+  possessed_knight: [['spiked_longsword', 'skull_mace', 'sawback_sword']],
+  necro_lord: [['lichs_lantern', 'death_staff']],
+  witch: [['gravecaller', 'bonelantern_staff']],
+  evil_wizard: [['gravecaller', 'death_staff', 'bonelantern_staff']],
+  armored_giant: [['great_morning_star', 'iron_maul']],
+  ogre: [['iron_maul', 'bone_axe']],
 };
 export function foeGear(id, seed = 0) {
   const g = FOE_GEAR[id];

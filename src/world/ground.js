@@ -32,7 +32,11 @@ export const GROUND_TEX = {
   [T.RUIN]: DESERT + '12_ruined_flagstones.png',
   [T.CRYPT]: 'tex/crypt/cata_floor_c.webp', [T.DAIS]: 'tex/crypt/cata_floor4_c.webp', [T.GRAVE]: 'tex/crypt/cata_earth_c.webp',
   [CRYPT_SIDE]: 'tex/crypt/cata_block_c.webp',
+  // the zones' own (a zone's look, world/looks.js, says what each is painted with there; these when it does not)
+  [T.FLOOR]: 'tex/zone/market_flags_c.webp', [T.FLOOR2]: 'tex/zone/rich_flags_c.webp', [T.CAVE]: 'tex/zone/scree_c.webp',
+  [T.PLANK]: 'tex/zone/road_plank_c.webp', [T.GLOW]: 'tex/zone/obsidian_c.webp',
 };
+const NONE = (t) => t === T.VOID || t === T.LAVA;     // never drawn here: nothing at all, and the fire (world/structures.js)
 // How many tiles one repeat of a top's texture covers, down the z axis (across x it follows the picture's own shape).
 // bm's catacomb textures are about three tiles across; the rest four.
 const SQUARE = new Set([T.CRYPT, T.DAIS, T.GRAVE, CRYPT_SIDE]);
@@ -46,13 +50,14 @@ export const faceOf = (t, reg) => SIDE[t] ?? LAND_FACE[reg] ?? T.ROCK;
 export const FAM = {};
 for (const [f, ts] of Object.entries({
   grass: [T.GRASS1, T.GRASS2, T.GRASS3, T.OASIS, T.MOSS], needles: [T.PINE], dirt: [T.DIRT, T.ROAD, T.GRAVE],
-  paved: [T.FLAGS, T.RUIN, T.CRYPT, T.DAIS], rock: [T.ROCK, T.SNOWROCK, T.REDROCK, T.BASALT], snow: [T.SNOW, T.ICE],
+  paved: [T.FLAGS, T.RUIN, T.CRYPT, T.DAIS, T.FLOOR, T.FLOOR2, T.PLANK], rock: [T.ROCK, T.SNOWROCK, T.REDROCK, T.BASALT, T.CAVE, T.GLOW], snow: [T.SNOW, T.ICE],
   sand: [T.SAND, T.CLAY], fen: [T.FEN], ash: [T.ASH], rail: [T.RUST], water: [T.WATER],
 })) for (const t of ts) FAM[t] = f;
-const PAVED = new Set([T.FLAGS, T.RUIN, T.CRYPT, T.DAIS, T.RUST]);
+const PAVED = new Set([T.FLAGS, T.RUIN, T.CRYPT, T.DAIS, T.RUST, T.FLOOR, T.FLOOR2, T.PLANK]);
 // how soft the line between two kinds is (the wider of the two's): snow and sand drift, paving keeps an edge
 const SOFT = { [T.SNOW]: 0.2, [T.ICE]: 0.2, [T.SAND]: 0.3, [T.CLAY]: 0.28, [T.ASH]: 0.12, [T.BASALT]: 0.1, [T.FEN]: 0.1, [T.MOSS]: 0.1,
-  [T.OASIS]: 0.3, [T.DIRT]: 0.14, [T.ROAD]: 0.12, [T.GRAVE]: 0.12, [T.FLAGS]: 0.025, [T.RUIN]: 0.03, [T.CRYPT]: 0.025, [T.DAIS]: 0.025, [T.RUST]: 0.04 };
+  [T.OASIS]: 0.3, [T.DIRT]: 0.14, [T.ROAD]: 0.12, [T.GRAVE]: 0.12, [T.FLAGS]: 0.025, [T.RUIN]: 0.03, [T.CRYPT]: 0.025, [T.DAIS]: 0.025, [T.RUST]: 0.04,
+  [T.FLOOR]: 0.025, [T.FLOOR2]: 0.025, [T.PLANK]: 0.03, [T.CAVE]: 0.14, [T.GLOW]: 0.14 };
 
 // The grit along a join or a crumbling edge: [texture, tiles a repeat covers].
 const GRIT = {
@@ -357,6 +362,12 @@ class Heap {
 function fieldMaps(w, vis) {
   const map = new Uint8Array(N * N * 4), amp = new Uint8Array(N * N);
   for (let i = 0; i < N * N; i++) { map[i * 4] = vis[i]; map[i * 4 + 1] = w.h[i]; map[i * 4 + 2] = w.region[i]; }
+  // where there is nothing (a zone's void, its walls, its fire) the field reads the ground beside it, so no floor's edge is torn
+  if (w.zone && w.zone.id !== 'hollow') for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+    const i = w.I(x, z);
+    if (!NONE(vis[i])) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const j = w.I(x + dx, z + dz); if (!NONE(vis[j]) && vis[j] !== T.WATER) { map[i * 4] = vis[j]; map[i * 4 + 1] = w.h[j]; break; } }
+  }
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     let near = false;
     for (let dz = -1; dz <= 1 && !near; dz++) for (let dx = -1; dx <= 1; dx++) if (w.inMap(x + dx, z + dz) && PAVED.has(vis[w.I(x + dx, z + dz)])) { near = true; break; }
@@ -375,7 +386,7 @@ function fieldMaps(w, vis) {
     let tot = 0;
     for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
       if (!w.inMap(x + dx, z + dz)) continue;
-      const j = w.I(x + dx, z + dz), c = WATER_COL[Math.min(w.region[j], 4)], k = (vis[j] === T.WATER ? 1 : 0.02) / (1 + dx * dx + dz * dz);
+      const j = w.I(x + dx, z + dz), c = w.look?.water || WATER_COL[Math.min(w.region[j], 4)], k = (vis[j] === T.WATER ? 1 : 0.02) / (1 + dx * dx + dz * dz);
       for (let q = 0; q < 7; q++) sum[q] += c[q] * k;
       tot += k;
     }
@@ -419,8 +430,12 @@ export function buildGround(r, shared) {
     }
     return reps.get(key);
   };
-  const mats = {};
-  const matFor = (key, path, span, mode, extra) => (mats[key] ||= groundMaterial(r.tex(path), mode, fshared, repOf(path, span), gradeOf(path), extra));
+  const mats = {}, look = w.look || {};
+  // a zone's look may paint a kind of ground with a picture of its own, graded its own way
+  const texOf = (t) => look.tex?.[t] || GROUND_TEX[t] || GROUND_TEX[T.ROCK];
+  const gradeFor = (t, path) => { const g = look.tone?.[t]; return g ? G(g[0], g[1], 0, 0.2, g[2] || [1, 1, 1]) : gradeOf(path); };
+  const matFor = (key, t, span, mode, extra) => { const path = typeof t === 'string' ? t : texOf(t); return (mats[key] ||= groundMaterial(r.tex(path), mode, fshared, repOf(path, span), typeof t === 'string' ? gradeOf(path) : gradeFor(t, path), extra)); };
+  const walls = w.wall;
 
   // a corner's shade: darker under anything that rises over it
   const corner = (x, z, cx, cz) => {
@@ -429,6 +444,7 @@ export function buildGround(r, shared) {
     for (const [dx, dz] of [[cx, 0], [0, cz], [cx, cz]]) {
       const j = at(x + dx, z + dz);
       if (j < 0) continue;
+      if (walls && walls[j]) { k = Math.min(k, 0.74); continue; }
       const dh = top(j) - y;
       if (dh > 0.1) k = Math.min(k, 1 - Math.min(dh, 1.6) * 0.2);
     }
@@ -441,6 +457,7 @@ export function buildGround(r, shared) {
   const flat = (x, z, y) => [[x - 0.5, y, z - 0.5, x - 0.5, z - 0.5], [x - 0.5, y, z + 0.5, x - 0.5, z + 0.5], [x + 0.5, y, z + 0.5, x + 0.5, z + 0.5], [x + 0.5, y, z - 0.5, x + 0.5, z - 0.5]];
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const i = w.I(x, z), t = vis[i], y = top(i), lvl = H[i], reg = w.region[i];
+    if (NONE(t)) continue;
     const x0 = x - 0.5, x1 = x + 0.5, z0 = z - 0.5, z1 = z + 0.5;
     // the faint checker that lets you count tiles, and raised ground a shade lighter so its height reads
     const s = 0.93 * (((x + z) & 1) ? 0.965 : 1) * (1 + 0.05 * Math.min(lvl, 4));
@@ -450,7 +467,7 @@ export function buildGround(r, shared) {
     let water = false;
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
       const j = at(x + dx, z + dz);
-      if (j < 0 || H[j] !== lvl) continue;
+      if (j < 0 || H[j] !== lvl || NONE(vis[j])) continue;
       if (wet(j)) { water = true; continue; }
       land.set(vis[j], (land.get(vis[j]) || 0) + (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 ? 3 : 1));
     }
@@ -458,7 +475,7 @@ export function buildGround(r, shared) {
     let edge = 0;
     for (const [bit, dx, dz] of [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]]) {
       const j = at(x + dx, z + dz);
-      if (j >= 0 && H[j] < lvl) edge |= bit;
+      if (j >= 0 && H[j] < lvl && !NONE(vis[j])) edge |= bit;
     }
     const gnd = [x, z, lvl, edge];
 
@@ -476,11 +493,13 @@ export function buildGround(r, shared) {
     }
 
     // the cliff faces the camera sees: rock, darker toward their feet, with a lit edge along the top
-    const side = faceOf(t, reg);
+    const side = look.face != null && !SIDE[t] ? look.face : faceOf(t, reg);
     const jx = at(x + 1, z), jz = at(x, z + 1);
-    const lower = (j) => (j >= 0 && !(wet(j) && H[j] === lvl) ? Math.min(top(j), y) : y);   // no wall down to a pool on the level
+    // (no wall down to a pool on the level; a drop into a zone's void falls away into the dark: a bridge's deck is thin)
+    const gone = (j) => j >= 0 && vis[j] === T.VOID && !(walls && walls[j]);
+    const lower = (j) => (j < 0 ? y : gone(j) ? y - (t === T.PLANK ? 0.3 : 5) : vis[j] === T.VOID ? y : !(wet(j) && H[j] === lvl) ? Math.min(top(j), y) : y);
     const hx = lower(jx), hz = lower(jz);
-    const foot = (hh) => (y - hh > 0.6 ? 0.62 : 0.76), fk = side === T.BASALT ? 0.7 : 1;   // basalt's faces a step under its tops
+    const foot = (hh) => (y - hh > 4.4 ? 0.04 : y - hh > 0.6 ? 0.62 : 0.76), fk = side === T.BASALT ? 0.7 : 1;   // basalt's faces a step under its tops
     const face = (hh, k, vs) => {
       const yb = Math.max(hh, y - 0.11);
       // the top's own ground turned down over the edge (turf, sand, snow), then the face proper
@@ -503,19 +522,20 @@ export function buildGround(r, shared) {
     if (water) heap(lips, reg === 3 ? 'litter' : 'pebbles').quad(flat(x, z, lvl * STEP), sh, NRM_UP, [x, z, lvl, 0]);
   }
 
-  for (const t in tops) r.scene.add(tops[t].mesh(matFor('top' + t, GROUND_TEX[t], SPAN(+t), -1, { kind: +t })));
-  r.scene.add(waters.mesh(matFor('water', GROUND_TEX[T.WATER], SPAN(T.WATER), 3)));
-  for (const t in sides) r.scene.add(sides[t].mesh(matFor('side' + t, GROUND_TEX[t], 2.5, 4)));
+  const land = r.land || r.scene;
+  for (const t in tops) land.add(tops[t].mesh(matFor('top' + t, +t, SPAN(+t), -1, { kind: +t })));
+  land.add(waters.mesh(matFor('water', T.WATER, SPAN(T.WATER), 3)));
+  for (const t in sides) land.add(sides[t].mesh(matFor('side' + t, +t, 2.5, 4)));
   // the layers go down after everything solid, the kinds in their order, then the grit, then the crumbling edges
-  for (const t in blends) r.scene.add(blends[t].mesh(matFor('blend' + t, GROUND_TEX[t], SPAN(+t), 0, { kind: +t }), -60 + +t));
-  for (const g in grits) r.scene.add(grits[g].mesh(matFor('grit' + g, GRIT[g][0], GRIT[g][1], 1, { grit: GRIT_ID[g] }), -30));
-  for (const g in lips) r.scene.add(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
+  for (const t in blends) land.add(blends[t].mesh(matFor('blend' + t, +t, SPAN(+t), 0, { kind: +t }), -60 + +t));
+  for (const g in grits) land.add(grits[g].mesh(matFor('grit' + g, GRIT[g][0], GRIT[g][1], 1, { grit: GRIT_ID[g] }), -30));
+  for (const g in lips) land.add(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
 
   // the dark beyond the map's edge
-  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: 0x07060a }));
-  skirt.rotation.x = -Math.PI / 2; skirt.position.set(N / 2, -1, N / 2);   // below the pools
-  r.scene.add(skirt);
-  return { vis, pending };
+  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: look.fog ? look.fog[0] : look.sky ?? 0x07060a, fog: false }));
+  skirt.rotation.x = -Math.PI / 2; skirt.position.set(N / 2, w.zone && w.zone.id !== 'hollow' ? -9 : -1, N / 2);   // below the pools
+  land.add(skirt);
+  return { vis, pending, maps: fshared };
 }
 
 // Each frame until they're all in: a texture whose picture has come gets its repeat from its shape.

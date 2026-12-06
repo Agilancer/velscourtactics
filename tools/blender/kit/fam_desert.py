@@ -22,7 +22,7 @@ def column(p, pos, h, rad=0.3, r=None, cap=True, broken=False):
 @piece('desert_column_buried', 'desert', T + ['column', 'ruin'], foot=[2, 1])
 def _(p):
     dune(p, (0, 0, 0), (2.1, 1.3, 0.45), 3)
-    column(p, (-0.6, 0.05, 0.02), 2.2, r=(0, 62, 8), cap=True)
+    column(p, (-0.75, 0.05, 0.32), 2.2, r=(0, 66, 8), cap=True)
 
 
 @piece('desert_column_standing', 'desert', T + ['column', 'ruin'], foot=[1, 1])
@@ -118,9 +118,11 @@ def _(p):
 @piece('desert_statue_feet', 'desert', T + ['statue', 'ruin', 'poi', 'colossal'], foot=[3, 2])
 def _(p):
     p.box(S, (0, 0.1, 0), (2.8, 1.8, 0.5), bevel=0.03)
-    for sx, h in ((-1, 2.3), (1, 1.5)):
-        p.box(S, (sx * 0.62, -0.2, 0.5), (0.72, 1.2, 0.3), bevel=0.08, taper=(0.9, 0.86))            # the foot
-        p.lathe(S, (sx * 0.62, 0.3, 0.6), [(0.36, 0), (0.3, 0.3), (0.38, h * 0.55), (0.34, h * 0.9), (0.2, h + 0.1 * sx), (0, h - 0.1)], n=8, sharp=30, squash=1.1)
+    for sx, h in ((-1, 2.4), (1, 1.4)):
+        p.box(S, (sx * 0.62, -0.25, 0.5), (0.66, 1.25, 0.34), bevel=0.07, taper=(0.85, 0.8), lean=(0, 0.1))     # the foot, toes forward
+        p.box(S, (sx * 0.62, 0.3, 0.5), (0.5, 0.56, h * 0.62), bevel=0.06, taper=(1.25, 1.2))                  # shin, widening to the calf
+        p.box(S, (sx * 0.62, 0.3, 0.5 + h * 0.62), (0.62, 0.66, h * 0.38), bevel=0.06, taper=(0.9, 0.9))       # the knee
+        p.crag(S, (sx * 0.62, 0.3, 0.45 + h), (0.5, 0.52, 0.22), seed=sx + 3, rough=0.3, taper=(0.5, 0.5), top=1)
     p.box(S, (0, 0.72, 0.5), (1.9, 0.3, 1.0), taper=(0.9, 1))
     p.rock(S, (1.2, -0.95, 0), (0.7, 0.6, 0.5), seed=3, sub=2, rough=0.2); dune(p, (-0.9, -0.85, 0), (1.6, 0.9, 0.5), 2)
 

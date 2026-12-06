@@ -10,37 +10,38 @@ T = ['travel', 'marker']
 @piece('travel_waystone', 'travel', T + ['waystone', 'rest', 'fast-travel', 'light'], light=dict(color='#8fe6ff', intensity=1.0, y=1.5), foot=[1, 1])
 def _(p):
     p.lathe('rock', (0, 0, 0), [(0, 0), (0.62, 0), (0.56, 0.14), (0.4, 0.2), (0, 0.2)], n=9, smooth=False)
-    p.crag('rock', (0, 0.02, 0.15), (0.62, 0.34, 2.1), seed=4, rough=0.1, taper=(0.72, 0.8), cuts=2, top=0.6)
-    p.ring('glow_ring', (0, -0.165, 1.5), 0.19, 0.03, n=14, m=4, r=(90, 0, 0)); p.ring('glow_ring', (0, 0.19, 1.5), 0.19, 0.03, n=14, m=4, r=(90, 0, 0))
+    p.box('rock', (0, 0, 0.15), (0.7, 0.4, 2.15), taper=(0.7, 1.0), bevel=0.06, lean=(0.03, 0))
+    p.ring('glow_ring', (0.02, -0.2, 1.6), 0.19, 0.035, n=14, m=4, r=(90, 0, 0)); p.ring('glow_ring', (0.02, 0.2, 1.6), 0.19, 0.035, n=14, m=4, r=(90, 0, 0))
     for i in range(3): p.rock('rock', (0.45 * math.cos(i * 2.2), 0.45 * math.sin(i * 2.2), 0.1), (0.22, 0.2, 0.16), seed=i, sub=1)
 
 
-def board(p, z, turn, length=0.75, mat='wood'):
+def board(p, z, turn, length=0.95, mat='wood'):
     """A pointing board with nothing on it."""
-    M = rot(0, 0, turn)
-    p.box(mat, M @ Vector((length / 2 - 0.05, -0.06, z)), (length, 0.035, 0.2), r=M, grain=(1, 0, 0))
-    p.lathe(mat, M @ Vector((length - 0.05, -0.06, z + 0.1)), [(0, -0.0175), (0.142, -0.0175), (0.142, 0.0175), (0, 0.0175)], n=4, smooth=False, r=M @ rot(90, 0, 0))
+    M = rot(0, 0, turn); h = 0.28; q = h / math.sqrt(2)
+    p.box(mat, M @ Vector((length / 2 - 0.1, -0.09, z)), (length, 0.05, h), r=M, grain=(1, 0, 0))
+    p.box(mat, M @ Vector((length - 0.1 - q / 2 * 0.7071, -0.09, z + h / 2 - q / 2 * 0.7071)), (q, 0.05, q), r=M @ rot(0, 45, 0))
+    for dx in (0.0, 0.14): p.box('iron', M @ Vector((dx - 0.02, -0.12, z + 0.1)), (0.03, 0.02, 0.03), r=M)
 
 
 @piece('travel_signpost_a', 'travel', T + ['signpost', 'road'], foot=[1, 1])
 def _(p):
-    p.box('wood_dark', (0, 0, 0), (0.1, 0.1, 2.1), r=4); board(p, 1.7, 8); p.rock('rock', (0, 0, 0), (0.4, 0.4, 0.18), seed=1, sub=1)
+    p.box('wood_dark', (0, 0, 0), (0.14, 0.14, 2.2), r=4); board(p, 1.75, 8, mat='wood_grey'); p.rock('rock', (0, 0, 0), (0.4, 0.4, 0.18), seed=1, sub=1)
 
 
 @piece('travel_signpost_b', 'travel', T + ['signpost', 'road', 'fork'], foot=[1, 1])
 def _(p):
-    p.box('wood_dark', (0, 0, 0), (0.1, 0.1, 2.3)); board(p, 1.9, 5); board(p, 1.6, 172, 0.65, 'wood_grey'); p.rock('rock', (0, 0, 0), (0.4, 0.4, 0.18), seed=2, sub=1)
+    p.box('wood_dark', (0, 0, 0), (0.14, 0.14, 2.4)); board(p, 1.95, 5, mat='wood_grey'); board(p, 1.6, 172, 0.8, 'wood'); p.rock('rock', (0, 0, 0), (0.4, 0.4, 0.18), seed=2, sub=1)
 
 
 @piece('travel_signpost_c', 'travel', T + ['signpost', 'road', 'crossroads'], foot=[1, 1])
 def _(p):
-    p.box('wood_dark', (0, 0, 0), (0.12, 0.12, 2.6)); board(p, 2.2, 0); board(p, 1.9, 95, 0.7, 'wood_grey'); board(p, 1.6, 200, 0.6)
-    p.lathe('wood_dark', (0, 0, 2.6), [(0.085, 0), (0, 0.16)], n=4, smooth=False, phase=math.pi / 4); p.rock('rock', (0, 0, 0), (0.45, 0.45, 0.2), seed=3, sub=1)
+    p.box('wood_dark', (0, 0, 0), (0.15, 0.15, 2.7)); board(p, 2.25, 0, mat='wood_grey'); board(p, 1.9, 95, 0.85, 'wood'); board(p, 1.55, 200, 0.8, 'wood_grey')
+    p.lathe('wood_dark', (0, 0, 2.7), [(0.106, 0), (0, 0.18)], n=4, smooth=False, phase=math.pi / 4); p.rock('rock', (0, 0, 0), (0.45, 0.45, 0.2), seed=3, sub=1)
 
 
 @piece('travel_milestone', 'travel', T + ['milestone', 'road'], foot=[1, 1])
 def _(p):
-    p.box('rock', (0, 0, 0), (0.42, 0.3, 0.7), bevel=0.04, lean=(0.04, 0.03)); p.lathe('rock', (0.04, 0.03, 0.7), [(0.21, -0.15), (0.21, 0.15)], n=8, arc=180, r=(90, 0, 0), smooth=False) if False else None
+    p.box('rock', (0, 0, 0), (0.42, 0.3, 0.7), bevel=0.04, lean=(0.04, 0.03))
     p.rock('moss', (0.1, -0.12, 0), (0.4, 0.3, 0.12), seed=2, sub=1)
 
 

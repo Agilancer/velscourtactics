@@ -210,7 +210,7 @@ export function plan(b, u) {
             score += statusWorth(o, sk.st, true) * 0.5;
           } else if (sk.kind === 'cleanse') {
             score += o.st.filter((s) => STATUS[s.id]?.bad).length * 5 + (o.st.some((s) => STATUS[s.id]?.cc) ? 8 : 0);
-            if (sk.pow) { const miss = o.maxhp - o.hp; if (miss > o.maxhp * 0.25) score += Math.min(miss, b.healing(u, sk, o)) / N * 0.8 * S.heal; }
+            if (sk.pow || sk.healPct) { const miss = o.maxhp - o.hp; if (miss > o.maxhp * 0.25) score += Math.min(miss, b.healing(u, sk, o)) / N * 0.8 * S.heal; }
           } else if (sk.kind === 'revive') { score += 40; need = true; }
           else if (sk.kind === 'item') {
             // a draught: the red one for a hero at half their life or less, the bell tonic for one who is down

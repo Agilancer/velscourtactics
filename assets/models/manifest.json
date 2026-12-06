@@ -9291,41 +9291,6 @@
       "slam": 1.4
     }
   },
-  "zombie_necromancer_2": {
-    "file": "foes/necromancer_3.glb",
-    "from": "bm assets/monsters/tripo/necromancer_3.glb",
-    "height": 1.9,
-    "inPlace": true,
-    "lift": 0.12,
-    "anims": {
-      "idle": "idle",
-      "walk": "walk",
-      "run": "run",
-      "attack": "atk4",
-      "cast": "atk1",
-      "hit": "hit",
-      "dead": "death",
-      "cheer": "roar",
-      "taunt": "roar",
-      "jump": "jump",
-      "pounce": "atk3",
-      "sweep": "atk5",
-      "slam": "atk5",
-      "throw": "atk3"
-    },
-    "speed": {
-      "walk": 1.6,
-      "run": 1.2,
-      "attack": 1.5,
-      "cast": 1.5,
-      "hit": 1.6,
-      "dead": 1.4,
-      "pounce": 1.4,
-      "sweep": 1.4,
-      "slam": 1.4,
-      "throw": 1.4
-    }
-  },
   "zombie_kobold": {
     "file": "foes/kobold_1.glb",
     "from": "bm assets/monsters/tripo/kobold_1.glb",
@@ -11599,6 +11564,41 @@
       "pounce": 1.4,
       "cast": 1.5,
       "cheer": 1.2
+    }
+  },
+  "zombie_witch_2": {
+    "file": "foes/necromancer_3.glb",
+    "from": "bm assets/monsters/tripo/necromancer_3.glb",
+    "height": 1.9,
+    "inPlace": true,
+    "lift": 0.12,
+    "anims": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "attack": "atk4",
+      "cast": "atk1",
+      "hit": "hit",
+      "dead": "death",
+      "cheer": "roar",
+      "taunt": "roar",
+      "jump": "jump",
+      "pounce": "atk3",
+      "sweep": "atk5",
+      "slam": "atk5",
+      "throw": "atk3"
+    },
+    "speed": {
+      "walk": 1.6,
+      "run": 1.2,
+      "attack": 1.5,
+      "cast": 1.5,
+      "hit": 1.6,
+      "dead": 1.4,
+      "pounce": 1.4,
+      "sweep": 1.4,
+      "slam": 1.4,
+      "throw": 1.4
     }
   }
 }

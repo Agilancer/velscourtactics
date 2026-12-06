@@ -207,7 +207,7 @@ export function buildScatter(r, vis, shared) {
   const clumpAt = (x, z) => 0.25 + 1.6 * Math.max(0, vnoise(x * 0.19, z * 0.19, w.seed + 71) * 1.3 - 0.2);
   for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
     const i = w.I(x, z), t = vis[i];
-    if (w.block[i] === 1) continue;
+    if (w.block[i] === 1 || t === T.VOID || t === T.LAVA) continue;
     const fam = FAM[t], reg = w.region[i], y = w.h[i] * STEP, town = w.inTown(x, z), road = w.road[i], under = w.block[i] === 2;
     const any = (m = 0.46) => [x + (rr() - 0.5) * 2 * m, z + (rr() - 0.5) * 2 * m];
     // lily pads on the Fen's pools, out from the banks
@@ -215,7 +215,7 @@ export function buildScatter(r, vis, shared) {
       if (reg === 3) for (let k = many(0.7); k-- > 0;) { const [px, pz] = any(0.4); put('pad', px, y - SUNK + 0.006, pz, 0.14 + rr() * 0.14, rr() < 0.5 ? 0x3a5a24 : 0x4e6a2a, { vary: 0.3 }); }
       continue;
     }
-    const stone = LAND_STONE[reg], green = GREEN[t] ?? 0x5d7a30, clump = clumpAt(x, z);
+    const stone = LAND_STONE[reg] || LAND_STONE[0], green = w.look?.noGreen ? 0x8a8c7c : GREEN[t] ?? 0x5d7a30, clump = clumpAt(x, z);
     // out toward its rim (where nobody stands)
     const rim = () => { const a = rr() * Math.PI * 2, d = 0.28 + rr() * 0.18; return [x + Math.cos(a) * d, z + Math.sin(a) * d]; };
     // toward one edge (dx, dz), d0..d1 from the middle, spread along it
@@ -352,7 +352,7 @@ export function buildScatter(r, vis, shared) {
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.c), 3);
     im.computeBoundingSphere();
     im.matrixAutoUpdate = false;
-    r.scene.add(im);
+    (r.land || r.scene).add(im);
   }
 }
 
@@ -392,7 +392,7 @@ diffuseColor.rgb = mix(vec3(0.0), vec3(0.03, 0.04, 0.12), vColor.b);
   const set = (k, a, s) => { const [px, py, pz, sx, sz, , snow] = list[k]; m4.makeScale(sx * s, 1, sz * s).setPosition(px, py + 0.01, pz); im.setMatrixAt(k, m4); im.setColorAt(k, col.setRGB(a, 0, snow ? 1 : 0)); };
   list.forEach((e, k) => set(k, e[5], 1));
   im.frustumCulled = false; im.renderOrder = -20;
-  r.scene.add(im);
+  (r.land || r.scene).add(im);
   // a tree's dark (by its index in w.trees) at a share of its strength and size: a fight's stump keeps a small one
   return (k, f, s = 1) => { set(k, list[k][5] * f, s); im.instanceColor.needsUpdate = true; im.instanceMatrix.needsUpdate = true; };
 }

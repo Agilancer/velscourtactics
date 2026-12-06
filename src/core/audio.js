@@ -343,7 +343,12 @@ const CAST = {
   shadow: { bolt: ['rock_meteor_throw', 0.9, 0.78], wave: ['wave_attack', 0.9, 0.7], sky: ['rock_meteor_throw', 1, 0.7], spray: ['rock_meteor_throw', 0.9, 0.78] },
   arcane: { bolt: ['wave_attack', 0.9, 1.15], wave: ['wave_attack', 1, 0.6], sky: ['rock_meteor_throw', 1, 1.1], spray: ['wave_attack', 0.9, 1.15] },
   poison: { bolt: ['waterspray', 0.9, 0.8], wave: ['waterspray', 1, 0.7], sky: ['waterspray', 1, 0.75], spray: ['waterspray', 1, 0.8] },
-  acid: { bolt: ['waterspray', 0.9, 0.95], wave: ['waterspray', 1, 0.85], sky: ['waterspray', 1, 0.9], spray: ['waterspray', 1, 0.95] },
+  acid: { bolt: ['waterspray', 0.9, 0.95], wave: ['waterspray', 1, 0.85], sky: ['waterspray', 1, 0.9], spray: ['waterspray', 1, 0.95] },  // the schools the deeper trees brought: each from the nearest take there is, pitched to sit apart from its neighbour
+  blood: { bolt: ['waterspray', 0.8, 0.6], wave: ['wave_attack', 0.9, 0.55], sky: ['rock_meteor_throw', 0.9, 0.6], spray: ['waterspray', 0.9, 0.62] },
+  earth: { bolt: ['rock_meteor_throw', 0.9, 1], wave: ['rock_wall', 1, 0.9], sky: ['rock_meteor_swarm', 0.8, 1], spray: ['rock_wall', 0.9, 1.1] },
+  wind: { bolt: ['wave_attack', 0.7, 1.7], wave: ['wave_attack', 0.9, 1.3], sky: ['wave_attack', 0.9, 1], spray: ['wave_attack', 0.75, 1.55] },
+  sound: { bolt: ['light_torch', 0.7, 1.5], wave: ['wave_attack', 0.8, 1.1], sky: ['light_torch', 0.8, 1.3], spray: ['wave_attack', 0.7, 1.25] },
+  phys: { wave: ['wave_attack', 0.7, 1.45], sky: ['rock_meteor_throw', 0.8, 1.2] },
 };
 const howGoes = (sk) => (sk.anim === 'meteor' ? 'sky' : sk.anim === 'wave' || sk.at === 'self' ? 'wave' : sk.anim === 'breath' || sk.aoe ? 'spray' : 'bolt');
 

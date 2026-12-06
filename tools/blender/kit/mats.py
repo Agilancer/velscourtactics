@@ -43,7 +43,7 @@ MATS = {
     'snow':         M('G:snow_1', 2.4, 256, gain=1.45),
     'ice':          M('G:frost_1', 2.0, 256, gain=1.25, tint=(0.9, 0.98, 1.08), sat=0.7),
     'salt':         M('G:limestone_1', 2.0, 256, gain=1.3, sat=0.35),
-    'sand':         M('G:dirt_1', 2.4, 256, gain=1.6, tint=(1.0, 0.92, 0.72), sat=0.6),
+    'sand':         M('G:limestone_1', 2.4, 256, gain=1.12, tint=(1.0, 0.9, 0.68)),
     'ash':          M('G:ash_1', 2.4, 256, gain=0.9),
     'slag':         M('H:rust_iron', 2.0, 256, gain=0.8, sat=0.5),
     # timber

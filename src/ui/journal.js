@@ -4,7 +4,8 @@ import { el, esc } from '../core/util.js';
 import { QUESTS, ZOMBIES, KIND } from '../data/enemies.js';
 import { DPAD_HINT } from '../core/input.js';
 import { questProgress, questNeed, questReady, lead } from '../game/party.js';
-import { ERRANDS, DESTS, PURSES, NERVES, RETREATS, ordersOf, boonById } from '../game/doctrine.js';
+import { ERRANDS, DESTS, PURSES, NERVES, RETREATS, LOOTS, ordersOf, boonById } from '../game/doctrine.js';
+import { DIFFS, diffOf } from '../data/scale.js';
 import { fresh, unread, readAll } from '../game/chronicle.js';
 import { sound, sfx, setMuted } from '../core/audio.js';
 import { goodsPic, ic } from './art.js';
@@ -115,7 +116,8 @@ export function drawOrders(ui, b) {
   c.append(choice(ui, 'How bold', NERVES, o.nerve, (v) => { o.nerve = v; g.auto.reset(); }));
   c.append(choice(ui, 'When to turn back', RETREATS, o.retreat, (v) => { o.retreat = v; g.auto.reset(); }));
   c.append(choice(ui, 'What the gold is for', PURSES, o.purse, (v) => { o.purse = v; g.auto.reset(); }));
-  c.append(el('div', 'note', `In a fight under auto-play you have one call to make: <b>Call it</b> (focus one of the dead, go all out, or hold the line), and it comes back after a while. How each of yours fights is their Stance, on the Party screen. ${esc(lead(st).name.split(' ')[0])} leads.`));
+  c.append(choice(ui, 'What is picked up', LOOTS, o.loot, (v) => { o.loot = v; }));
+  c.append(el('div', 'note', `Auto-play walks, fights, rests and keeps draughts in the bag. It does not spend points on the tree, put on what it finds, choose skills, or use the forge: that is yours, on the Party and Camp screens, which stay open while it plays. In a fight you have one call to make: <b>Call it</b> (focus one of the dead, go all out, or hold the line). How each of yours fights is their stance and gambits, under Tactics on the Party screen. ${esc(lead(st).name.split(' ')[0])} leads.`));
   cols.append(a, c); b.append(cols);
 }
 
@@ -128,6 +130,10 @@ export function drawSettings(ui, b) {
     x.onclick = () => { fn(); sfx.ui(); ui.refresh(); ui.draw(); };
     r.append(x); return r;
   };
+  { const d = diffOf(st), box = el('div', 'obox'), seg = el('div', 'seg');
+    box.append(el('h4', '', 'How hard'));
+    for (const o of DIFFS) { const x = el('button', o.id === d.id ? 'on' : '', o.name); x.onclick = () => { opts.diff = o.id; sfx.ui(); ui.draw(); }; seg.append(x); }
+    box.append(seg, el('p', 'odesc', d.desc + ' Takes hold from the next fight.')); b.append(box); }
   b.append(row('Sound', 'Music, the world and everything in it.', sound.muted ? 'Off' : 'On', () => setMuted(!sound.muted), !sound.muted));
   b.append(row('Speech bubbles', 'What the party says to itself on the road and in a fight, over their heads.', opts.quiet ? 'Off' : 'On', () => { opts.quiet = !opts.quiet; ui.bubbles.on = !opts.quiet; }, !opts.quiet));
   b.append(row('The camera in a fight', 'Leans in on a killing blow, a crit, a body through a wall. Always under auto-play; your own fights too if you like.', opts.director === 'off' ? 'Never' : opts.director === 'all' ? 'Always' : 'Auto-play', () => { opts.director = opts.director === 'off' ? 'auto' : opts.director === 'all' ? 'off' : 'all'; }, opts.director !== 'off'));

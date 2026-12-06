@@ -4,10 +4,13 @@
 // looked wears a red dot; what would be better than what's on wears a green arrow.
 import * as THREE from 'three';
 import { el, esc } from '../core/util.js';
-import { CLASSES, SPELLS } from '../data/classes.js';
-import { RARITY, TIERS, CONSUMABLES, STAT_NAMES, gemInfo, itemName, itemStats, itemLines, sellValue } from '../data/items.js';
-import { PARTY_MAX, SLOTS, SLOT_NAMES, heroStats, canEquip, slotsFor, xpNeed, partyHeroes, itemWorth, upgradeSlot } from '../game/party.js';
-import { STANCES, stanceOf } from '../game/doctrine.js';
+import { CLASSES, SPELLS, BAR_SIZE, STATUS } from '../data/classes.js';
+import { RARITY, TIERS, CONSUMABLES, STAT_NAMES, gemInfo, itemName, itemStats, itemLines, sellValue, itemLevel, enhanceCost, enchantCost, socketCost, maxSockets, addAffix, dustFor } from '../data/items.js';
+import { PARTY_MAX, SLOTS, SLOT_NAMES, MAX_LEVEL, heroStats, canEquip, fitsClass, slotsFor, xpNeed, partyHeroes, itemWorth, upgradeSlot, knownSkills, heroSkills, fillBar } from '../game/party.js';
+import { STANCES, stanceOf, WHENS, DOS, GAMBIT_MAX } from '../game/doctrine.js';
+import { courierRate, salvage } from '../game/camp.js';
+import { pointsLeft } from '../data/tree.js';
+import { TreeView } from './treeui.js';
 import { fresh, itemIsNew, heroIsNew, newSkills, skillsOpen } from '../game/chronicle.js';
 import { animate, sleep } from '../gfx/models.js';
 import { heroModel } from '../game/explore.js';
@@ -78,15 +81,15 @@ export function drawParty(ui, b) {
   if (!st.heroes[ui.sel]) ui.sel = st.party[0];
   const h = st.heroes[ui.sel], C = CLASSES[h.cls], s = heroStats(h), f = fresh(st);
   const inParty = st.party.includes(h.id);
-  b.className = 'body party2';
+  b.className = 'body party2' + (P.sub === 'tree' ? ' wide' : '');
 
   // ---- everyone, along the top: the line first, then whoever is waiting at the inn ----
   const rail = el('div', 'herorail');
   const chip = (id, i) => {
     const o = st.heroes[id], OC = CLASSES[o.cls], os = heroStats(o);
-    const up = st.party.includes(id) && st.bag.some((it) => upgradeSlot(o, it));
+    const up = st.party.includes(id) && st.bag.some((it) => upgradeSlot(o, it)), pts = pointsLeft(o);
     const c = el('button', 'hchip' + (id === ui.sel ? ' on' : '') + (i < 0 ? ' res' : '') + (o.hp <= 0 ? ' down' : ''),
-      `<span class="medal" style="--c:${OC.color}">${roleIcons(OC)}</span><span class="hn"><b>${esc(first(o))}</b><small>Lv ${o.lvl} ${esc(OC.name)}</small><i class="hpbar"><u style="width:${100 * Math.max(0, o.hp) / os.hp}%"></u></i></span>${up ? '<i class="upmark" title="Something in the bag is better"></i>' : ''}${dot(heroIsNew(st, o) ? 1 : 0)}`);
+      `<span class="medal" style="--c:${OC.color}">${roleIcons(OC)}</span><span class="hn"><b>${esc(first(o))}</b><small>Lv ${o.lvl} ${esc(OC.name)}</small><i class="hpbar"><u style="width:${100 * Math.max(0, o.hp) / os.hp}%"></u></i></span>${up ? '<i class="upmark" title="Something in the bag is better"></i>' : ''}${pts ? `<i class="ptsmark" title="Points to spend on the tree">${pts}</i>` : ''}${dot(heroIsNew(st, o) ? 1 : 0)}`);
     c.onclick = () => { sfx.ui(); ui.sel = id; P.pick = null; delete f.heroes[id]; ui.draw(); };
     return c;
   };
@@ -104,7 +107,7 @@ export function drawParty(ui, b) {
   const pickSlots = pick && canEquip(h, pick) ? slotsFor(pick) : [];
   const left = el('div', 'dollcol');
   const head = el('div', 'dollhead', `<div><h3 style="color:${C.color}">${esc(h.name)}</h3><p>Level ${h.lvl} ${esc(C.name)} · ${esc(C.role)}</p>
-    <i class="xpbar" title="${h.xp}/${xpNeed(h.lvl)} experience"><u style="width:${Math.min(100, 100 * h.xp / xpNeed(h.lvl))}%"></u></i></div><span class="roles">${roleIcons(C, true)}</span>`);
+    <i class="xpbar" title="${h.xp}/${xpNeed(h.lvl)} experience"><u style="width:${h.lvl >= MAX_LEVEL ? 100 : Math.min(100, 100 * h.xp / xpNeed(h.lvl))}%"></u></i><small class="xpn">${h.lvl >= MAX_LEVEL ? 'As far as anyone goes' : `${h.xp} / ${xpNeed(h.lvl)} to level ${h.lvl + 1}`}</small></div><span class="roles">${roleIcons(C, true)}</span>`);
   left.append(head);
   const doll = el('div', 'doll');
   const col = (slots) => {
@@ -135,23 +138,31 @@ export function drawParty(ui, b) {
     const d = dl[k];
     stats.append(el('div', 'dstat' + (d ? (d > 0 ? ' up' : ' dn') : ''), `<span>${k === 'mp' && C.resource === 'rage' ? 'Rage' : name}</span><b>${v}</b>${d ? `<em>${d > 0 ? '+' : ''}${d}</em>` : ''}`));
   }
+  // the rest of what they are: what a tree, a camp and good kit add beyond the plain ten
+  const more = [['critDmg', 'Crit harm', '%', 50], ['leech', 'Leech', '%', 0], ['dodge', 'Dodge', '%', 0], ['block', 'Block', '%', 0], ['counter', 'Riposte', '%', 0], ['mpRegen', 'Mana a turn', '%', 4], ['hpRegen', 'Life a turn', '%', 0], ['healPct', 'Mending', '%', 0], ['summonPct', 'Summons', '%', 0], ['statusPct', 'Statuses', '%', 0], ['xpPct', 'Experience', '%', 0]]
+    .filter(([k, , , base]) => (s[k] || 0) !== base).map(([k, name, u]) => `<span>${name} <b>${k === 'critDmg' ? '+' : s[k] > 0 ? '+' : ''}${+(+s[k]).toFixed(1)}${u}</b></span>`);
+  for (const k in s.el) more.push(`<span>${k} <b>+${s.el[k]}%</b></span>`);
+  for (const k in s.ks) more.push(`<span class="ks">${k.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>`);
+  if (more.length) left.append(el('div', 'dmore', more.join('')));
   left.append(stats);
 
   // ---- the right-hand side: gear, skills, stance, the line ----
   const right = el('div', 'bagcol');
   const seg = el('div', 'seg subtabs');
   const nBag = st.bag.filter((it) => f.items[it.uid]).length;
-  for (const [id, name, n] of [['gear', 'Bag', nBag], ['skills', 'Skills', newSkills(h)], ['stance', 'Stance', 0], ['line', 'The line', 0]]) {
-    const x = el('button', P.sub === id ? 'on' : '', name + dot(n));
+  for (const [id, name, n] of [['gear', 'Bag', nBag], ['tree', 'Tree', pointsLeft(h)], ['skills', 'Skills', newSkills(h)], ['stance', 'Tactics', 0], ['line', 'The line', 0]]) {
+    const x = el('button', P.sub === id ? 'on' : '', name + (id === 'tree' && n ? `<i class="ptsmark in">${n}</i>` : dot(n)));
     x.onclick = () => { sfx.ui(); P.sub = id; P.pick = null; ui.draw(); };
     seg.append(x);
   }
   right.append(seg);
+  if (P.sub !== 'tree' && ui.tree) { ui.tree.dispose(); ui.tree = null; }
   if (P.sub === 'gear') gearTab(ui, right, h, pick);
+  else if (P.sub === 'tree') treeTab(ui, right, h);
   else if (P.sub === 'skills') skillsTab(ui, right, h);
   else if (P.sub === 'stance') stanceTab(ui, right, h);
   else lineTab(ui, right);
-  b.append(left, right);
+  if (P.sub === 'tree') b.append(right); else b.append(left, right);
   if (!inParty && P.sub !== 'line') right.prepend(el('div', 'note', `${esc(first(h))} is waiting at The Last Toll. “The line” brings them along.`));
 }
 
@@ -239,7 +250,7 @@ function itemCard(ui, h) {
     card.innerHTML = `<div class="ichead">${itemPic(it, worn ? p.slot : undefined)}<div><b style="color:${R.color}">${esc(itemName(it))}</b><small>${TIERS[it.tier].name} · ${R.name}${worn ? ' · worn' : ''}</small></div></div>
       <ul class="iclines">${itemLines(it).map((l) => `<li>${l}</li>`).join('')}</ul>
       ${dl ? `<div class="icdelta"><small>On ${esc(first(h))}${h.equip[slot] ? ', instead of the ' + esc(itemName(h.equip[slot])) : ''}</small>${dl}</div>` : !worn && fits && slot ? `<div class="icdelta"><small>No better and no worse than what ${esc(first(h))} has on.</small></div>` : ''}
-      ${!worn ? `<small class="fits">${fits ? '' : `<span class="dn">${esc(first(h))} can’t use this.</span> `}${who ? 'Fits ' + esc(who) : 'Fits nobody in the line'} · sells for ${sellValue(it)}</small>` : ''}`;
+      ${!worn ? `<small class="fits">${fits ? '' : `<span class="dn">${fitsClass(h, it) ? `${esc(first(h))} needs level ${itemLevel(it)} for this.` : `${esc(first(h))} can’t use this.`}</span> `}${who ? 'Fits ' + esc(who) : 'Fits nobody in the line'} · sells for ${sellValue(it)}</small>` : ''}`;
     if (it.sockets) {
       const sk = el('div', 'socks');
       for (let i = 0; i < it.sockets; i++) {
@@ -257,28 +268,84 @@ function itemCard(ui, h) {
         card.append(gl);
       }
     }
+    // the forge's work, from the book: at the Hollow's price in the Hollow, by courier (dearer) from the road
+    const rate = ui.inTown() ? 1 : courierRate(st), by = rate > 1 ? ' by courier' : '', gp = (n) => `<i class="ic ic-gold"></i>${n}`;
+    const cost = (n) => Math.round(n * rate), forge = el('div', 'acts forge');
+    const fb = (label, title, fn, off) => { const x = el('button', 'btn sm' + (off ? ' off' : ''), label); x.title = title; if (!off) x.onclick = () => { fn(); ui.g.fixAll(); ui.draw?.(); }; forge.append(x); };
+    fb(it.plus >= 10 ? 'Hammered +10' : `Hammer +${it.plus + 1} ${gp(cost(enhanceCost(it)))}`, 'Each + adds a tenth to what the piece does', () => { if (ui.pay(cost(enhanceCost(it)))) { it.plus++; sfx.forge(); } }, it.plus >= 10);
+    fb(it.affixes.length >= 4 ? 'Enchanted' : `Enchant ${gp(cost(enchantCost(it)))}`, 'Adds a property', () => { if (ui.pay(cost(enchantCost(it)))) { addAffix(it); it.rarity = Math.max(it.rarity, Math.min(4, it.affixes.length)); sfx.enchant(); } }, it.affixes.length >= 4);
+    if (it.sockets < maxSockets(it)) fb(`Socket ${gp(cost(socketCost(it)))}`, 'Drills a socket for a gem', () => { if (ui.pay(cost(socketCost(it)))) { it.sockets++; sfx.forge(true); } });
+    card.append(el('small', 'forgenote', rate > 1 ? `Forge work${by}: ${Math.round((rate - 1) * 100)}% over the Hollow’s price out here.` : 'Forge work, at the Hollow’s price.'), forge);
     if (worn) btn('Take off', () => { if (ui.room()) { st.bag.push(it); h.equip[p.slot] = null; ui.g.fixHp(h); if (p.slot === 'weapon') sfx.sheath(); else sfx.ui(); P.pick = { kind: 'bag', uid: it.uid }; } });
     else {
       btn(slot && h.equip[slot] ? 'Swap in' : 'Wear', () => wear(ui, h, it, slot), !slot, 'go');
-      btn('Drop', () => { st.bag.splice(st.bag.indexOf(it), 1); P.pick = null; sfx.ui(); });
+      btn(`Break down · ${dustFor(it)} dust`, () => { salvage(st, it); P.pick = null; sfx.forge(true); });
     }
   }
   card.prepend(close); card.append(acts);
   return card;
 }
 
+// The tree: the whole width of the book (treeui.js draws it and spends the points).
+function treeTab(ui, right, h) {
+  const host = el('div', 'treewrap');
+  right.append(host);
+  const V = (ui.tt ||= {});
+  ui.onTree = (o) => { fillBar(o); };
+  // (made once it is in the page, so it knows its size; kept while the tab is open so a redraw does not lose the view)
+  queueMicrotask(() => { ui.tree?.dispose(); ui.tree = new TreeView(ui, host, h, V); });
+}
+
+// What a skill does beyond its words, in a few marks.
+function skillMeta(k, C) {
+  const out = [k.cost ? `${k.cost} ${C.resource === 'rage' ? 'rage' : 'mp'}` : 'free', k.r[1] ? `reach ${k.r[1]}` : 'self'];
+  if (k.aoe) out.push(`blast ${k.aoe}`);
+  if (k.shape) out.push(k.beam ? 'beam' : k.shape);
+  if (k.hits > 1) out.push(`${k.hits} hits`);
+  if (k.chain) out.push(`chains ${k.chain}`);
+  if (k.charge) out.push('held a turn');
+  if (k.cd) out.push(`${k.cd} turns to return`);
+  if (k.zone) out.push(`ground ${k.zone.turns} turns`);
+  if (k.spend) out.push('spends points');
+  for (const st of [k.st, k.st2, k.self]) if (st && STATUS[st[0]]) out.push(`<i style="color:${STATUS[st[0]].color}">${STATUS[st[0]].name.toLowerCase()}</i>`);
+  return out.join(' · ');
+}
+// Skills: the eight taken into a fight (the bar: the AI uses these, in a fight of your own they are the menu), and
+// under it everything known, then what is still to come.
 function skillsTab(ui, right, h) {
-  const C = CLASSES[h.cls], seenN = h.seenSkills ?? 0;
+  const C = CLASSES[h.cls], known = knownSkills(h), bar = heroSkills(h), onBar = new Set(bar.map((k) => k.id));
+  h.bar = bar.map((k) => k.id);
+  right.append(el('div', 'note', `${esc(first(h))} takes eight skills into a fight. Tap one on the bar to take it off; tap one below to put it on.${C.points ? ` ${C.points === 'combo' ? 'Combo points' : 'Cadence'}: every other skill builds a point, up to five; a skill that spends them hits a quarter harder for each.` : ''}`));
+  const row = el('div', 'skbar');
+  for (let i = 0; i < BAR_SIZE; i++) {
+    const k = bar[i], x = el('button', 'skslot' + (k ? '' : ' empty'), k ? `${skillPic(k, true)}<small>${esc(k.name)}</small>` : '<span class="pic round"></span><small>empty</small>');
+    if (k) { x.title = k.desc; x.onclick = () => { sfx.ui(); h.bar = h.bar.filter((id) => id !== k.id); ui.draw(); }; }
+    row.append(x);
+  }
+  right.append(row);
   const ul = el('ul', 'skl');
-  C.skills.forEach((k, i) => {
-    const open = h.lvl >= k.lvl, isNew = open && i >= seenN;
-    ul.append(el('li', (open ? '' : 'locked') + (isNew ? ' new' : ''), `${skillPic(k, open)}<div><b>${esc(k.name)}</b>${isNew ? '<i class="newtag">new</i>' : ''} <small>${open ? k.cost + (C.resource === 'rage' ? ' rage' : ' mp') + ` · reach ${k.r[1]}${k.aoe ? ' · blast ' + k.aoe : ''}` : '<i class="ic ic-locked"></i>opens at level ' + k.lvl}</small><br>${esc(k.desc)}</div>`));
-  });
-  for (const id of h.spells) ul.append(el('li', '', `${skillPic(SPELLS[id])}<div><b>${esc(SPELLS[id].name)}</b> <small>scroll · ${SPELLS[id].cost} mp</small><br>${esc(SPELLS[id].desc)}</div>`));
+  const seenN = h.seenSkills ?? 0;
+  const li = (k, i, tag) => {
+    const on = onBar.has(k.id), isNew = i >= 0 && i >= seenN;
+    const x = el('li', (on ? 'onbar' : 'offbar') + (isNew ? ' new' : ''), `${skillPic(k, true)}<div><b>${esc(k.name)}</b>${isNew ? '<i class="newtag">new</i>' : ''}${tag ? ` <i class="newtag src">${tag}</i>` : ''} <small>${skillMeta(k, C)}</small><br>${esc(k.desc)}</div>`);
+    const b = el('button', 'btn sm' + (on ? '' : ' go'), on ? 'On the bar' : 'Add');
+    b.onclick = () => {
+      if (on) h.bar = h.bar.filter((id) => id !== k.id);
+      else if (h.bar.length >= BAR_SIZE) { sfx.deny(); ui.toast('The bar is full. Take one off first.'); return; }
+      else h.bar.push(k.id);
+      sfx.ui(); ui.draw();
+    };
+    x.append(b); ul.append(x);
+  };
+  const cls = C.skills.filter((k) => h.lvl >= k.lvl);
+  cls.forEach((k, i) => li(k, i));
+  for (const k of known) if (!cls.includes(k)) li(k, -1, h.spells.includes(k.id) ? 'scroll' : 'tree');
+  for (const k of C.skills.filter((k) => h.lvl < k.lvl)) ul.append(el('li', 'locked', `${skillPic(k, false)}<div><b>${esc(k.name)}</b> <small><i class="ic ic-locked"></i>opens at level ${k.lvl}</small><br>${esc(k.desc)}</div>`));
   right.append(ul);
   h.seenSkills = skillsOpen(h);         // looked at: the dot goes the next time the screen is drawn
 }
 
+// Tactics: the stance, and up to three gambits (standing instructions the AI leans on when their condition holds).
 function stanceTab(ui, right, h) {
   const cur = stanceOf(h);
   right.append(el('div', 'note', `How ${esc(first(h))} fights when auto-play has the party. (Your own hand in a fight is always your own.)`));
@@ -293,6 +360,18 @@ function stanceTab(ui, right, h) {
   const all = el('button', 'btn sm', `Everyone fights ${STANCES[cur].name.toLowerCase()}`);
   all.onclick = () => { sfx.ui(); for (const o of Object.values(ui.g.st.heroes)) o.stance = cur; ui.toast(`Everyone: ${STANCES[cur].name}.`); ui.draw(); };
   right.append(all);
+  right.append(el('h4', '', `Gambits <small>${(h.gambits || []).length}/${GAMBIT_MAX}</small>`));
+  right.append(el('div', 'note', 'A gambit is a standing instruction: when its condition holds, auto-play leans hard toward that kind of move. The first that fits a move counts.'));
+  h.gambits ||= [];
+  const sel = (opts, cur2, set) => { const x = el('select', 'gsel'); for (const k in opts) { const o = el('option', '', esc(opts[k].name)); o.value = k; if (k === cur2) o.selected = true; x.append(o); } x.onchange = () => { set(x.value); sfx.ui(); ui.draw(); }; x.onfocus = () => { ui.busy = true; }; x.onblur = () => { ui.busy = false; }; return x; };
+  h.gambits.forEach((gm, i) => {
+    const r = el('div', 'gambit');
+    r.append(sel(WHENS, gm.when, (v) => { gm.when = v; }), el('span', '', '→'), sel(DOS, gm.do, (v) => { gm.do = v; }));
+    const x = el('button', 'btn sm', 'Remove'); x.onclick = () => { h.gambits.splice(i, 1); sfx.ui(); ui.draw(); };
+    r.append(x, el('small', '', esc(DOS[gm.do]?.desc || '')));
+    right.append(r);
+  });
+  if (h.gambits.length < GAMBIT_MAX) { const add = el('button', 'btn sm go', 'Add a gambit'); add.onclick = () => { h.gambits.push({ when: 'hurt', do: 'heal' }); sfx.ui(); ui.draw(); }; right.append(add); }
 }
 
 // Who walks, in what order, and who waits at the inn.
@@ -304,7 +383,7 @@ function lineTab(ui, right) {
     const r = el('div', 'hrow2' + (ui.sel === id ? ' on' : ''), `<span class="medal" style="--c:${OC.color}">${roleIcons(OC)}</span><div><b style="color:${OC.color}">${i >= 0 ? i + 1 + '. ' : ''}${esc(o.name)}</b><small>Lv ${o.lvl} ${esc(OC.name)}${i === 0 ? ' · leads' : ''} · ${STANCES[stanceOf(o)].name}</small></div>`);
     r.onclick = () => { ui.sel = id; ui.draw(); };
     const a = el('span', 'acts');
-    const mk = (t, fn, off, title) => { const x = el('button', 'btn sm' + (off ? ' off' : ''), t); x.title = title; if (!off) x.onclick = (e) => { e.stopPropagation(); sfx.ui(); fn(); ui.g.partyChanged(); ui.draw(); }; a.append(x); };
+    const mk = (t, fn, off0, title) => { const off = off0 || !!ui.g.battle; const x = el('button', 'btn sm' + (off ? ' off' : ''), t); x.title = ui.g.battle ? 'Not in the middle of a fight' : title; if (!off) x.onclick = (e) => { e.stopPropagation(); sfx.ui(); fn(); ui.g.partyChanged(); ui.draw(); }; a.append(x); };
     if (i >= 0) {
       mk('▲', () => { [st.party[i - 1], st.party[i]] = [st.party[i], st.party[i - 1]]; }, i <= 1, 'Up the line');
       mk('▼', () => { [st.party[i + 1], st.party[i]] = [st.party[i], st.party[i + 1]]; }, i === 0 || i === st.party.length - 1, 'Down the line');

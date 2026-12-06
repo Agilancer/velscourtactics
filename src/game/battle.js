@@ -603,7 +603,7 @@ export class Battle {
           if (sk.kind === 'heal') { const was = t.hp; this.mend(t, Math.round(this.healing(u, sk, t) * mult), L, u); this.addStatus(t, sk.st, u); if (sk.shield) this.addStatus(t, ['shield', 3, 1, sk.shield], u); if (t.hero && t !== u && was < t.maxhp * 0.4) this.g.banter.say('healed', { who: t.hero, chance: 0.5 }); }
           else if (sk.kind === 'buff') { this.addStatus(t, sk.st, u); this.addStatus(t, sk.st2, u); if (sk.shield) this.addStatus(t, ['shield', 3, 1, sk.shield], u); if (sk.tempo) this.tempo(t, sk.tempo); }
           else if (sk.kind === 'debuff') { this.addStatus(t, sk.st, u, true); this.addStatus(t, sk.st2, u, true); if (sk.mark) this.addStatus(t, ['mark', sk.mark[0], 1, sk.mark[1]], u); if (sk.delay) this.tempo(t, -sk.delay); }
-          else if (sk.kind === 'cleanse') { const n = this.cleanse(t); if (sk.pow) this.mend(t, Math.round(this.healing(u, sk, t) * mult), L); else if (!n) this.float(t, 'Clear', 'good'); }
+          else if (sk.kind === 'cleanse') { const n = this.cleanse(t); if (sk.pow || sk.healPct) this.mend(t, Math.round(this.healing(u, sk, t) * mult), L); else if (!n) this.float(t, 'Clear', 'good'); }
           else if (sk.kind === 'revive') this.revive(t, sk.pow || 0.4);
           else if (sk.kind === 'tempo') this.tempo(t, sk.tempo || 60);
           else {

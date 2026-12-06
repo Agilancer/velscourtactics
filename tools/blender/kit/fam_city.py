@@ -111,7 +111,8 @@ def wheel(p, pos, rad, r=None, mat='wood_dark'):
 
 @piece('city_cart', 'city', T + ['cart', 'clutter', 'street'], foot=[2, 1])
 def _(p):
-    M = rot(0, -9, 0)
+    from mathutils import Matrix
+    M = Matrix.Translation((0.5, 0, 0)) @ rot(0, -9, 0)
     p.box('wood', M @ Vector((0, 0, 0.5)), (1.7, 0.9, 0.07), r=M, grain=(1, 0, 0))
     for sy in (-1, 1): p.box('wood', M @ Vector((0, sy * 0.45, 0.57)), (1.7, 0.05, 0.32), r=M, grain=(1, 0, 0))
     p.box('wood', M @ Vector((0.83, 0, 0.57)), (0.05, 0.9, 0.32), r=M)

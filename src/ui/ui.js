@@ -8,9 +8,10 @@
 import * as THREE from 'three';
 import { el, esc, $ } from '../core/util.js';
 import { CLASSES, CLASS_IDS, SPELLS } from '../data/classes.js';
-import { RARITY, TIERS, WEAPONS, ARMORS, GEMS, GEM_GRADES, GEM_PRICE, CONSUMABLES, STAT_NAMES, gemInfo, makeItem, addAffix, itemName, itemLines, itemValue, sellValue, enhanceCost, enchantCost, socketCost, maxSockets, tierForLevel } from '../data/items.js';
+import { RARITY, TIERS, WEAPONS, ARMORS, GEMS, GEM_GRADES, GEM_PRICE, CONSUMABLES, STAT_NAMES, gemInfo, makeItem, addAffix, itemName, itemLines, itemValue, sellValue, enhanceCost, enchantCost, socketCost, maxSockets, tierForLevel, consumPrice, gemGradeFor, rollRarity } from '../data/items.js';
 import { QUESTS } from '../data/enemies.js';
-import { SLOTS, heroStats, canEquip, lead, partyHeroes, questProgress, questNeed, questReady, save, upgradeSlot } from '../game/party.js';
+import { SLOTS, heroStats, canEquip, lead, partyHeroes, questProgress, questNeed, questReady, save, upgradeSlot, addToBag } from '../game/party.js';
+import { pointsLeft } from '../data/tree.js';
 import { dotCounts, heroIsNew } from '../game/chronicle.js';
 import { animate, sleep } from '../gfx/models.js';
 import { heroModel } from '../game/explore.js';
@@ -20,6 +21,7 @@ import { Bubbles } from './speech.js';
 import { ChatLog } from './chatlog.js';
 import { drawParty } from './partyui.js';
 import { drawJournal, drawOrders, drawSettings, questRow, dreadWord } from './journal.js';
+import { drawCamp, campDots } from './campui.js';
 
 const itemHtml = (it, extra = '') => `<b style="color:${RARITY[it.rarity].color}">${esc(itemName(it))}</b><small>${TIERS[it.tier].name} ${RARITY[it.rarity].name}${extra}</small><span>${itemLines(it).join(' · ')}</span>`;
 // a sum of gold, with the coins in front of it
@@ -32,8 +34,8 @@ const SVG = {
   pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
 };
-const LEAVES = [['party', 'Party'], ['journal', 'Journal'], ['orders', 'Orders'], ['settings', 'Settings']];
-const leafIcon = (id) => (id === 'party' ? `<i class="ni" style="background-image:url(${ic('guard')})"></i>` : id === 'journal' ? `<i class="ni" style="background-image:url(${ic('journal')})"></i>` : `<i class="ni svg">${SVG[id === 'orders' ? 'orders' : 'gear']}</i>`);
+const LEAVES = [['party', 'Party'], ['camp', 'Camp'], ['journal', 'Journal'], ['orders', 'Orders'], ['settings', 'Settings']];
+const leafIcon = (id) => (id === 'camp' ? `<i class="ni" style="background-image:url(${ic('pack')})"></i>` : id === 'party' ? `<i class="ni" style="background-image:url(${ic('guard')})"></i>` : id === 'journal' ? `<i class="ni" style="background-image:url(${ic('journal')})"></i>` : `<i class="ni svg">${SVG[id === 'orders' ? 'orders' : 'gear']}</i>`);
 
 export class UI {
   constructor(g) {
@@ -44,7 +46,7 @@ export class UI {
         <div id="roster"></div>
         <div id="status"><div id="purse"><span id="day" title="The day"></span><button id="dread" title="How bold the dead have grown"></button><span id="gold" title="Gold"></span></div><div id="tracker"></div></div>
         <nav id="nav">
-          ${LEAVES.slice(0, 3).map(([id, name]) => `<button data-open="${id}" title="${name}">${leafIcon(id)}<span>${name}</span><b class="dotbox"></b></button>`).join('')}
+          ${LEAVES.slice(0, 4).map(([id, name]) => `<button data-open="${id}" title="${name}">${leafIcon(id)}<span>${name}</span><b class="dotbox"></b></button>`).join('')}
           <button id="b-auto" title="Auto-play (P)"><i class="ni svg"></i><span>Auto</span></button>
           <button id="b-pace" title="Fight speed (F)"><i class="ni txt"></i><span>Speed</span></button>
           <button data-open="settings" title="Settings">${leafIcon('settings')}<span>Settings</span></button>
@@ -70,7 +72,7 @@ export class UI {
     $('#autobar').onclick = () => this.openPanel('orders');
     $('#dread').onclick = () => { this.jj = { sub: 'rivals' }; this.openPanel('journal'); };
     $('#tracker').onclick = () => { this.jj = { sub: 'quests' }; this.openPanel('journal'); };
-    $('#roster').onclick = (e) => { const c = e.target.closest('[data-hero]'); if (c && g.mode === 'explore') { this.sel = c.dataset.hero; this.openPanel('party'); } };
+    $('#roster').onclick = (e) => { const c = e.target.closest('[data-hero]'); if (c && (g.mode === 'explore' || g.st?.auto)) { this.sel = c.dataset.hero; this.openPanel('party'); } };
     $('#modal .x').onclick = () => this.close();
     $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') this.close(); });
     // a tap on the world goes on to the next line of a conversation
@@ -142,8 +144,8 @@ export class UI {
     const g = this.g, st = g.st; if (!st) return;
     const roster = partyHeroes(st).map((h, i) => {
       const s = heroStats(h), C = CLASSES[h.cls];
-      const up = st.bag.some((it) => upgradeSlot(h, it));
-      return `<button class="pm${i === 0 ? ' lead' : ''}${h.hp <= 0 ? ' down' : ''}" data-hero="${h.id}"><span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="pmn"><b style="color:${C.color}">${esc(h.name.split(' ')[0])}</b><small>Lv ${h.lvl} ${esc(C.name)}</small>
+      const up = st.bag.some((it) => upgradeSlot(h, it)), pts = pointsLeft(h);
+      return `<button class="pm${i === 0 ? ' lead' : ''}${h.hp <= 0 ? ' down' : ''}" data-hero="${h.id}">${pts ? `<i class="ptsmark" title="Points to spend on the tree">${pts > 99 ? '99+' : pts}</i>` : ''}<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="pmn"><b style="color:${C.color}">${esc(h.name.split(' ')[0])}</b><small>Lv ${h.lvl} ${esc(C.name)}</small>
         <span class="bars"><i class="hp"><u style="width:${100 * Math.max(0, h.hp) / s.hp}%"></u></i><i class="mp${C.resource === 'rage' ? ' rage' : ''}"><u style="width:${100 * h.mp / s.mp}%"></u></i></span></span>${up ? '<i class="upmark"></i>' : ''}${dot(heroIsNew(st, h) ? 1 : 0)}</button>`;
     }).join('');
     // (refresh runs four times a second: only touch the DOM when something has changed, or a tap can go astray)
@@ -159,8 +161,14 @@ export class UI {
     const lines = act.map((q) => { const r = questReady(st, q); return `<div class="${r ? 'ready' : ''}"><i class="ic ic-${r ? 'qready' : 'qbusy'}"></i>${esc(q.name)} <b>${questProgress(st, q)}/${questNeed(q)}</b></div>`; }).join('');
     if (lines !== this.lines) { this.lines = lines; $('#tracker').innerHTML = lines; }
     // the red dots: what's new behind each button
-    const n = dotCounts(st), dots = { party: n.party, journal: n.journal, orders: n.boon };
+    const n = dotCounts(st), dots = { party: n.party, journal: n.journal, orders: n.boon, camp: campDots(st) };
     const key = JSON.stringify(dots) + st.auto + g.fightSpeed;
+    $('#hud').classList.toggle('auto', !!st.auto);
+    // the book open over the game (auto-play on): what it shows changes under it, so it is drawn again when it does
+    if (this.overlay && this.draw && !this.busy) {
+      const live = `${st.bag.length}|${st.gold}|${st.relics}|${st.dust}|${Object.values(st.heroes).map((h) => h.lvl).join()}|${campDots(st)}|${!!g.battle}`;
+      if (this.liveKey !== undefined && live !== this.liveKey) { this.liveKey = live; this.draw(); } else this.liveKey = live;
+    }
     if (key !== this.navKey) {
       this.navKey = key;
       for (const b of this.root.querySelectorAll('#nav [data-open]')) { const box = b.querySelector('.dotbox'); if (box) box.innerHTML = dot(dots[b.dataset.open] || 0); }
@@ -278,9 +286,14 @@ export class UI {
   // A window: the book's leaves along its top (tabs: true), or a shop's or the board's own name.
   open(title, draw, tabs = false) {
     const g = this.g;
-    if (g.mode !== 'explore' && g.mode !== 'menu') return;
+    // The book opens over the game while auto-play has the party (in a fight too): nothing stops for it. Otherwise a
+    // window is the game's whole attention.
+    const over = tabs && !!g.st?.auto && g.mode !== 'title';
+    if (!over && g.mode !== 'explore' && g.mode !== 'menu') return;
     this.inShop = false;
-    g.mode = 'menu';
+    this.overlay = over; this.liveKey = undefined;
+    $('#modal').classList.toggle('over', over);
+    if (!over) g.mode = 'menu';
     this.bubbles.clear();
     $('#modal').classList.remove('hide');
     $('#modal .panel').classList.toggle('book', tabs);
@@ -292,7 +305,7 @@ export class UI {
     this.draw();
   }
   drawLeaves() {
-    const n = dotCounts(this.g.st), dots = { party: n.party, journal: n.journal, orders: n.boon };
+    const n = dotCounts(this.g.st), dots = { party: n.party, journal: n.journal, orders: n.boon, camp: campDots(this.g.st) };
     const box = $('#modal .leaves'); box.innerHTML = '';
     for (const [id, name] of LEAVES) {
       const b = el('button', 'leaf' + (this.leaf === id ? ' on' : ''), `${leafIcon(id)}<span>${name}</span>${dot(dots[id] || 0)}`);
@@ -304,21 +317,29 @@ export class UI {
     if ($('#modal').classList.contains('hide')) return false;
     $('#modal').classList.add('hide');
     if (this.inShop) { this.inShop = false; sfx.door(false); }
-    this.draw = null; this.leafEls = false;
+    this.draw = null; this.leafEls = false; this.overlay = false;
     if (this.doll) { this.doll.dispose(); this.doll = null; }
+    this.tree?.dispose(); this.tree = null;
     if (this.pp) this.pp.pick = null;
     if (this.g.mode === 'menu') this.g.mode = 'explore';
     save(this.g.st); this.refresh();
     return true;
   }
   isOpen() { return !$('#modal').classList.contains('hide'); }
+  // Auto-play came on with the book open: it stays open, over the game. And went off: it is a window again (or, in the
+  // middle of a fight that is now the player's, it shuts).
+  float() { if (!this.isOpen()) return; if (!this.leafEls) return void this.close(); this.overlay = true; $('#modal').classList.add('over'); this.g.mode = 'explore'; }
+  land() { if (!this.isOpen() || !this.overlay) return; if (this.g.mode === 'explore') { this.overlay = false; $('#modal').classList.remove('over'); this.g.mode = 'menu'; } else this.close(); }
+  /** Is the party somewhere the Hollow's trades can be had in person? (Else the book sends for them: camp.js courierRate.) */
+  inTown() { const L = this.g.explore?.leader; return !!L && !this.g.battle && this.g.world.inTown(L.x, L.z); }
   openPanel(which) {
     if (which === 'bag') { which = 'party'; this.pp = { sub: 'gear', filter: 'all', pick: null }; }
     if (which === 'quests') { which = 'journal'; this.jj = { sub: 'quests' }; }
-    const draws = { party: drawParty, journal: drawJournal, orders: drawOrders, settings: drawSettings };
+    const draws = { party: drawParty, camp: drawCamp, journal: drawJournal, orders: drawOrders, settings: drawSettings };
     if (!draws[which]) return;
     sfx.ui();
     if (this.doll && which !== 'party') { this.doll.dispose(); this.doll = null; }
+    if (this.tree && which !== 'party') { this.tree.dispose(); this.tree = null; }
     this.leaf = which;
     this.open('', (b) => draws[which](this, b), true);
   }
@@ -349,13 +370,17 @@ export class UI {
 
   // ---------- shops ----------
   stock(shop) {
-    const st = this.g.st, tier = tierForLevel(lead(st).lvl), key = st.day + '-' + tier;
+    const st = this.g.st, lvl = lead(st).lvl, tier = tierForLevel(lvl), key = st.day + '-' + tier;
     if (st.stock[shop]?.key === key) return st.stock[shop].items;
     const items = [], tiers = tier ? [tier - 1, tier] : [0];
     const add = (kind, t, rar = 0) => items.push(makeItem(kind, t, rar));
-    if (shop === 'weapons') { for (const k in WEAPONS) for (const t of tiers) add(k, t); for (let i = 0; i < 3; i++) add(Object.keys(WEAPONS)[Math.floor(Math.random() * 10)], tier, 1); }
-    if (shop === 'armor') { for (const k of [...Object.keys(ARMORS), 'helm']) for (const t of tiers) add(k, t); for (let i = 0; i < 2; i++) add(Object.keys(ARMORS)[Math.floor(Math.random() * 3)], tier, 1); }
-    if (shop === 'rings') { for (let i = 0; i < 5; i++) add('ring', tier, Math.random() < 0.4 ? 1 : 0); add('amulet', tier); add('amulet', tier, 1); }
+    // the shelf: every kind plain at this tier and the one under it, and a few better pieces that change by the day
+    // (finer the further the party has come, but never the best there is: that is found, or made at the forge)
+    const fine = () => Math.max(1, Math.min(3, rollRarity(lvl, 0.5)));
+    const any = (list) => list[Math.floor(Math.random() * list.length)];
+    if (shop === 'weapons') { for (const k in WEAPONS) for (const t of tiers) add(k, t); for (let i = 0; i < 4; i++) add(any(Object.keys(WEAPONS)), tier, fine()); }
+    if (shop === 'armor') { for (const k of [...Object.keys(ARMORS), 'helm']) for (const t of tiers) add(k, t); for (let i = 0; i < 3; i++) add(any([...Object.keys(ARMORS), 'helm']), tier, fine()); }
+    if (shop === 'rings') { for (let i = 0; i < 5; i++) add('ring', tier, Math.random() < 0.4 ? fine() : 0); add('amulet', tier); add('amulet', tier, fine()); }
     st.stock[shop] = { key, items };
     return items;
   }
@@ -365,7 +390,7 @@ export class UI {
       b.append(el('h4', '', 'For sale'));
       for (const it of this.stock(shopId)) {
         const who = partyHeroes(st).filter((h) => canEquip(h, it)).map((h) => h.name.split(' ')[0]).join(', ');
-        b.append(this.row(itemHtml(it, who ? ' · fits ' + esc(who) : ''), [[`Buy ${gp(itemValue(it))}`, () => { if (this.room() && this.pay(itemValue(it))) { const L = this.stock(shopId); L.splice(L.indexOf(it), 1); st.bag.push(it); } }]], itemPic(it)));
+        b.append(this.row(itemHtml(it, who ? ' · fits ' + esc(who) : ''), [[`Buy ${gp(itemValue(it))}`, () => { if (this.room() && this.pay(itemValue(it))) { const L = this.stock(shopId); L.splice(L.indexOf(it), 1); addToBag(st, it, false); } }]], itemPic(it)));
       }
       b.append(el('h4', '', 'Your bag'));
       if (!st.bag.length) b.append(el('div', 'note', 'Nothing to sell.'));
@@ -387,14 +412,14 @@ export class UI {
             [[known ? 'Known' : low ? `Level ${sp.lvl}` : full ? 'Full' : `Learn ${gp(sp.price)}`, () => { if (this.pay(sp.price)) { h.spells.push(sp.id); sfx.chime(); } }, known || low || full]], skillPic(sp, known || !low)));
         }
       },
-      gems: (b) => { for (const k in GEMS) for (let gr = 0; gr < 3; gr++) { if (gr > tierForLevel(lead(st).lvl)) continue; const id = k + gr, gi = gemInfo(id); b.append(this.row(`<b style="color:${gi.color}">${GEM_GRADES[gr]} ${gi.name}</b><small>you have ${st.gems[id] || 0}</small><span>+${gi.val} ${STAT_NAMES[gi.stat]}</span>`, [[`Buy ${gp(GEM_PRICE[gr])}`, () => { if (this.pay(GEM_PRICE[gr])) st.gems[id] = (st.gems[id] || 0) + 1; }]], gemPic(id))); } },
+      gems: (b) => { b.append(el('div', 'note', 'Three of a grade can be cut into one of the next at the camp’s bench (Camp).')); for (const k in GEMS) for (let gr = Math.max(0, gemGradeFor(lead(st).lvl) - 2); gr <= gemGradeFor(lead(st).lvl); gr++) { const id = k + gr, gi = gemInfo(id); b.append(this.row(`<b style="color:${gi.color}">${GEM_GRADES[gr]} ${gi.name}</b><small>you have ${st.gems[id] || 0}</small><span>+${gi.val} ${STAT_NAMES[gi.stat]}</span>`, [[`Buy ${gp(GEM_PRICE[gr])}`, () => { if (this.pay(GEM_PRICE[gr])) st.gems[id] = (st.gems[id] || 0) + 1; }]], gemPic(id))); } },
       bags: (b) => {
         const n = (st.bagSize - 24) / 6, price = 150 * (n + 1), max = st.bagSize >= 60;
         b.append(this.row(`<b>More room</b><small>your bag holds ${st.bagSize}</small><span>Tamsin lets out the seams: six more places.</span>`, [[max ? 'No more seams' : `Sew ${gp(price)}`, () => { if (this.pay(price)) st.bagSize += 6; }, max]], goodsPic(ic('pack'))));
       },
       inn: (b) => {
         b.append(this.row('<b>A bed</b><small>four copper, paid before</small><span>Everyone wakes whole. So does everything in the pines.</span>', [[`Rest ${gp(4)}`, () => { if (this.pay(4)) { this.close(); g.rest(); } }]], goodsPic(goods('bed'))));
-        for (const k in CONSUMABLES) b.append(this.row(`<b>${CONSUMABLES[k].name}</b><small>you have ${st.consum[k] || 0}</small><span>${CONSUMABLES[k].desc}</span>`, [[`Buy ${gp(CONSUMABLES[k].price)}`, () => { if (this.pay(CONSUMABLES[k].price)) st.consum[k] = (st.consum[k] || 0) + 1; }]], consumablePic(k)));
+        for (const k in CONSUMABLES) b.append(this.row(`<b>${CONSUMABLES[k].name}</b><small>you have ${st.consum[k] || 0}</small><span>${CONSUMABLES[k].desc}</span>`, [[`Buy ${gp(consumPrice(k, lead(st).lvl))}`, () => { if (this.pay(consumPrice(k, lead(st).lvl))) st.consum[k] = (st.consum[k] || 0) + 1; }]], consumablePic(k)));
       },
       enhance: (b) => { b.append(el('div', 'note', 'Hammer and faith: each + adds a tenth to what the piece does. Ten at most.')); gearList(b, (it) => [[it.plus >= 10 ? 'Finished' : `+${it.plus + 1} for ${gp(enhanceCost(it))}`, () => { if (this.pay(enhanceCost(it))) { it.plus++; g.fixAll(); sfx.forge(); } }, it.plus >= 10]]); },
       enchant: (b) => { b.append(el('div', 'note', 'Adds a new property, or renegotiates the ones already there.')); gearList(b, (it) => [

@@ -415,7 +415,7 @@ def build(entries, catalog):
         foot = e['foot'] or [max(1, math.ceil(w - 0.3)), max(1, math.ceil(d - 0.3))]
         c = dict(key=e['key'], file=e['key'] + '.glb', family=e['family'], size=[round(w, 2), round(h, 2), round(d, 2)],
                  footprint=list(foot), blocks=bool(e['blocks']), tags=e['tags'])
-        if lo.z < -0.03: c['below'] = round(-lo.z, 2)
+        if e['hang']: c['below'] = round(-lo.z, 2)
         if e['light']: c['light'] = e['light']
         c['tris'] = tris; c['bytes'] = size
         catalog[e['key']] = c
