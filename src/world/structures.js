@@ -22,6 +22,10 @@ const WHITE = new THREE.Color(0xffffff);
 // ---- the prop kit ----
 let catalog = null;
 const kitCache = new Map();
+// The kit's pieces carry their pictures inside each file (557 of them, 71 different): one texture per picture name,
+// however many pieces bring it (backdrop.js does the same for its own).
+const kitMaps = new Map();
+const oneMap = (t) => { if (!t?.name) return t; const k = kitMaps.get(t.name); if (k && k !== t) { t.dispose(); t.image?.close?.(); return k; } kitMaps.set(t.name, t); return t; };
 function loadCatalog() {
   return (catalog ||= fetch('assets/props/kit/catalog.json').then((r) => (r.ok ? r.json() : [])).then((list) => new Map(list.map((e) => [e.key, e]))).catch(() => new Map()));
 }
@@ -37,8 +41,8 @@ function loadKit(key) {
     if (!geo.groups.length) geo.addGroup(0, (geo.index || geo.attributes.position).count, 0);
     geo.computeBoundingBox(); geo.computeBoundingSphere(); geo.userData.keep = true;
     const mats = parts.map((o) => {
-      const glow = /glow/.test(o.material.name || '');
-      const m = glow ? new THREE.MeshBasicMaterial({ map: o.material.map, name: o.material.name, fog: false }) : new THREE.MeshLambertMaterial({ map: o.material.map, name: o.material.name, vertexColors: col });
+      const glow = /glow/.test(o.material.name || ''), map = oneMap(o.material.map);
+      const m = glow ? new THREE.MeshBasicMaterial({ map, name: o.material.name, fog: false }) : new THREE.MeshLambertMaterial({ map, name: o.material.name, vertexColors: col });
       m.userData.keep = true; m.userData.glow = glow;
       return m;
     });
