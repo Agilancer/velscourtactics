@@ -599,10 +599,11 @@ export function zombieStats(kind, level, d = DIFFS[1]) {
   // the dead differ by less than their weights say (a giant has more life than a goblin, not six times as much), so
   // that one land's packs are not twice another's at the same level; lords and keepers keep more of theirs
   // and more of their life than of their harm: its court, its ground and its great blow are the rest of its threat
-  // (and past level 100 a lord or keeper takes a third longer to put down by 200 and hits a fifth harder, as the
-  // party's tree and kit run away: without it a kept party walked through the last lords at four fifths of its life)
+  // (and from level 80 a lord or keeper takes longer to put down and hits harder, by 200 three fifths
+  // and a third again, as the party's tree and kit run away: without it a kept party walked through the last lords at four fifths
+  // of its life)
   // (and under level 70 one hits softer, as the party under it is young and its great blow would take half of them)
-  const lateK = Math.max(0, Math.min(1, (level - 100) / 100)), late = big > 1 ? 1 + 0.35 * lateK : 1, lateA = big > 1 ? 1 + 0.2 * lateK : 1;
+  const lateK = Math.max(0, Math.min(1, (level - 80) / 120)), late = big > 1 ? 1 + 0.6 * lateK : 1, lateA = big > 1 ? 1 + 0.3 * lateK : 1;
   const young = big > 1 ? 0.6 + 0.4 * Math.min(1, (level - 1) / 69) : 1;
   const k = (v, e = big > 1 ? 0.7 : 0.6) => v ** e, hpW = k(z.hp) * late, hp = hpW * Math.sqrt(young), atk = k(z.atk, big > 1 ? 0.55 : 0.6) * young * lateA, def = k(z.def);
   const rs = {};
