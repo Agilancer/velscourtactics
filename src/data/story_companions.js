@@ -146,9 +146,9 @@ export const COMPANIONS = [
         ['', 'Ismene kneels in the white grass for a long time, with her palms flat on it.', 'lily=veil'],
         ['Ismene', 'Nothing. It’s been drawn up, all of it. Lily has what was here, in that veil of hers. I’ve asked her to let me hold it for an evening. She said I might. I haven’t asked yet.', 'lily=veil'],
       ], note: 'On the Field of Standards Ismene looked for what the art was like before it was taken.' },
-    { t: 'find', zone: 'seat', poi: 'seat.cells', say: 'Ismene wants to see the Counting Room at the Seat.',
+    { t: 'find', zone: 'redcourt', poi: 'redcourt.cells', say: 'The king’s accounts are kept in the Withdrawing Rooms of the Red Court. Ismene wants to read them.',
       scene: [
-        ['', 'In a room off the great hall there are shelves, and on them, in the king’s own hand, an account. Every acre he drank, and the yield. Against each is written what it was spent on. It is the same entry down every page: the door.'],
+        ['', 'In the Withdrawing Rooms there are shelves, and on them an account in the king’s own hand: the early volumes in a firm clerk’s script, the later ones cramped, as if written on a board across the knees. Every acre he drank, and the yield. Against each is written what it was spent on. It is the same entry down every page: the door.'],
         ['Ismene', 'I came to present a bill. I had the sum worked out. My eyes, the years it took me, and every child since who should have had it for nothing.'],
         ['Ismene', 'There’s nothing to collect. He didn’t keep a grain of it. He poured the lot into holding a door shut with his back.'],
         [L, 'He never spent a thing on himself. Not then either. It made him very hard to refuse.'],
@@ -158,7 +158,7 @@ export const COMPANIONS = [
           { id: 'present', name: 'Present it anyway', desc: 'He kept nothing, and he still took it. Let him read what it cost, to the bottom of the page.',
             scene: [
               ['Ismene', 'Yes. I won’t ask him to pay. I’ll ask him to read it through, standing where I can see him do it.', '!done:v2'],
-              ['Ismene', 'There’s nobody on the door to read it now. I’ll leave it on the chair. Somebody ought to find it there.', 'done:v2'],
+              ['Ismene', 'There’s nobody on the door to read it now. I’ll take it up and leave it on his chair. Somebody ought to find it there.', 'done:v2'],
               ['', 'She folds the bill along its old creases and puts it inside her coat, against the register page.'],
             ] },
           { id: 'drop', name: 'Leave it with his accounts', desc: 'His account and her bill are the same sum from either end. Put them together and let it rest.',

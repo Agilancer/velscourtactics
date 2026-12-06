@@ -430,7 +430,7 @@ export class UI {
       gems: (b) => { b.append(el('div', 'note', 'Three of a grade can be cut into one of the next at the camp’s bench (Camp).')); for (const k in GEMS) for (let gr = Math.max(0, gemGradeFor(lead(st).lvl) - 2); gr <= gemGradeFor(lead(st).lvl); gr++) { const id = k + gr, gi = gemInfo(id); b.append(this.row(`<b style="color:${gi.color}">${GEM_GRADES[gr]} ${gi.name}</b><small>you have ${st.gems[id] || 0}</small><span>+${gi.val} ${STAT_NAMES[gi.stat]}</span>`, [[`Buy ${gp(GEM_PRICE[gr])}`, () => { if (this.pay(GEM_PRICE[gr])) st.gems[id] = (st.gems[id] || 0) + 1; }]], gemPic(id))); } },
       bags: (b) => {
         const n = (st.bagSize - 24) / 6, price = 150 * (n + 1), max = st.bagSize >= 60;
-        b.append(this.row(`<b>More room</b><small>your bag holds ${st.bagSize}</small><span>Tamsin lets out the seams: six more places.</span>`, [[max ? 'No more seams' : `Sew ${gp(price)}`, () => { if (this.pay(price)) st.bagSize += 6; }, max]], goodsPic(ic('pack'))));
+        b.append(this.row(`<b>More room</b><small>your bag holds ${st.bagSize}</small><span>Tilda lets out the seams: six more places.</span>`, [[max ? 'No more seams' : `Sew ${gp(price)}`, () => { if (this.pay(price)) st.bagSize += 6; }, max]], goodsPic(ic('pack'))));
       },
       inn: (b) => {
         b.append(this.row('<b>A bed</b><small>four copper, paid before</small><span>Everyone wakes whole. So does everything in the pines.</span>', [[`Rest ${gp(4)}`, () => { if (this.pay(4)) { this.close(); g.rest(); } }]], goodsPic(goods('bed'))));

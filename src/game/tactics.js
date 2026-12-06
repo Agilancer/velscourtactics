@@ -41,6 +41,15 @@ function worthIt(b, u, foes, friends) {
   const heroes = friends.filter((f) => f.hero);
   return heroes.reduce((a, f) => a + f.hp / f.maxhp, 0) / Math.max(1, heroes.length) < 0.55;
 }
+// Is it a fight for the great skills (a class's last ones, or anything that takes five turns to come back)? A lord, a
+// keeper or an elite among them, a crowd, or the party in trouble. Otherwise they are kept, whatever the stance.
+function heavy(b, foes, friends) {
+  if (foes.some((f) => f.lord || f.elite || f.zdef?.boss) || foes.length >= 5) return true;
+  const heroes = friends.filter((f) => f.hero);
+  return heroes.reduce((a, f) => a + f.hp / f.maxhp, 0) / Math.max(1, heroes.length) < 0.5;
+}
+/** A class's great skill: one of its last (level 70 on), or one that takes five turns or more to come back. */
+export const isGreat = (u, sk) => !!(u.hero && sk && !sk.basic && !sk.item && ((sk.lvl || 0) >= 70 || (sk.cd || 0) >= 5));
 // What knocking `o` n tiles along `dir` would be worth: into a wall or a body, or onto one of our traps.
 function shoveGain(b, u, o, dir, n) {
   if (b.unmoved(o)) return 0;
@@ -90,7 +99,7 @@ export function plan(b, u) {
   let S = weights(b, u);
   if (lean.includes('finish')) S = { ...S, kill: S.kill * 2 };
   if (lean.includes('guard')) S = { ...S, safe: S.safe + 2 };
-  const big = worthIt(b, u, foes, friends);
+  const big = worthIt(b, u, foes, friends), weighty = heavy(b, foes, friends);
   const usable = b.usable(u), skills = u.acted ? [] : usable;
   // how far it is, walking, to somewhere it could strike from (Battle.strikeSteps); and while there is a way, never a
   // tile with none, whatever it would do there (a hollow it couldn't climb out of, to guard the friends in it)
@@ -104,6 +113,29 @@ export function plan(b, u) {
   const arm = new Map(foes.map((f) => [f, b.moveRange(f) + Math.max(1, ...[f.basic, ...f.skills].filter(hurts).map((s) => s.r[1]))]));
   const exposed = (x, z) => { let n = 0; for (const f of foes) if (manhattan(x, z, f.x, f.z) <= arm.get(f)) n++; return n; };
   const bad = b.badTiles(u);
+  // What each of ours stands to take next turn, and to deal, in the fight's measure: a blessing is worth what it saves
+  // or adds of these, so a shield on someone nobody can reach is worth nothing, and a blow is never outweighed by
+  // a song sung to an empty field. (A plain probe of a blow, through the real sums: Battle.damage, sure of it.)
+  const probe = (a) => ({ id: 'probe', kind: a.s.mag > a.s.atk ? 'magic' : 'phys', pow: 1.15, r: [1, 1], aoe: 0, shape: 'probe' });
+  const reachOf = new Map(foes.map((f) => [f, Math.max(1, friends.filter((o) => manhattan(o.x, o.z, f.x, f.z) <= arm.get(f)).length)]));
+  const longArm = (o) => Math.max(1, ...[o.basic, ...o.skills].filter((q) => hurts(q)).map((q) => q.r[1]));
+  const measured = new Map();
+  const meas = (o) => {
+    const key = o === u ? 'u' + u.x + ',' + u.z : o;
+    if (measured.has(key)) return measured.get(key);
+    let inc = 0, near = null, nd = 99;
+    for (const f of foes) {
+      const d = manhattan(o.x, o.z, f.x, f.z);
+      if (d <= arm.get(f)) inc += b.damage(f, o, probe(f), true).n / reachOf.get(f);
+      if (d < nd) { nd = d; near = f; }
+    }
+    const out = near ? Math.min(near.hp, b.damage(o, near, probe(o), true).n) : 0;
+    const m = { inc: inc / N, out: out / N, eng: near && nd <= b.moveRange(o) + longArm(o) ? 1 : 0.35 };
+    measured.set(key, m);
+    return m;
+  };
+  // what keeping harm off o is worth (a shield's soak), the harm a turn ahead being a guess: less than a heal is
+  const ward = (o, amt) => Math.min(amt / N, meas(o).inc * 3) * (o.hp < o.maxhp * 0.6 ? 0.9 : 0.6);
   // the worst hurt friend (for a Shield to stand by), and whoever is at their throat
   const weak = S.ward ? friends.filter((f) => f !== u && !f.summon && f.hp < f.maxhp * 0.75).sort((a, c) => a.hp / a.maxhp - c.hp / c.maxhp)[0] : null;
   // which combos somebody else on this side could set off, if this blow left the mark for them
@@ -113,13 +145,30 @@ export function plan(b, u) {
   const focus = u.side === 'party' && !u.turned && b.call?.left > 0 ? b.call.focus : null;
   const priced = (sk) => (sk.cost ? sk.cost * (1 + (u.s.costPct || 0) / 100) : 0);
   const costly = (sk) => (sk.cost || 0) > 0 && !u.rage && u.side === 'party' && !u.summon;
-  const pow = Math.max(u.s.atk, u.s.mag);
-  // what a status is worth laid on one of theirs (or, a blessing, on one of ours)
+  const pow = Math.max(u.s.atk, u.s.mag), power = (o) => Math.max(o.s.atk, o.s.mag);
+  const ours = friends.filter((f) => !f.summon), avgLife = ours.reduce((a, f) => a + f.maxhp, 0) / Math.max(1, ours.length);
+  // what a status is worth laid on one of theirs (or, a blessing, on one of ours: what it saves or adds, from meas)
   const statusWorth = (o, st, friendly) => {
     if (!st || b.has(o, st[0]) || !foes.length) return 0;
     const id = st[0], T = STATUS[id];
     if (!T) return 0;
-    if (friendly) return id === 'undying' ? (o.hp < o.maxhp * 0.4 ? 14 : 2) : id === 'stealth' ? (o.hp < o.maxhp * 0.5 ? 8 : 4) : id === 'taunt' ? (o.hp > o.maxhp * 0.6 ? 7 : 1) : id === 'berserk' ? (o.hp > o.maxhp * 0.5 ? 6 : 0) : T.hot ? (o.hp < o.maxhp * 0.8 ? 6 : 2) : 6;
+    if (friendly) {
+      const m = meas(o), n = Math.min(4, st[1] || 2) * Math.min(1, st[2] ?? 1), low = o.hp / o.maxhp;
+      let v;
+      if (id === 'undying') v = low < 0.4 ? m.inc * 2 + 4 : m.inc * 0.3;
+      else if (id === 'stealth') v = m.inc * (low < 0.5 ? 1.5 : 0.7) + m.out * 0.3 * m.eng;
+      else if (id === 'taunt') v = low > 0.6 ? friends.filter((f) => f !== o && !f.summon).reduce((a, f) => a + meas(f).inc, 0) * 0.35 : 0;
+      else if (id === 'berserk') v = low > 0.5 ? m.out * 0.4 * n * m.eng - m.inc * 0.2 * n : 0;
+      else if (id === 'might' || id === 'wyrm') v = m.out * 0.3 * n * m.eng + (id === 'wyrm' ? m.inc * 0.25 * n : 0);
+      else if (id === 'haste') v = (m.out * m.eng + m.inc * 0.3) * 0.3 * n;
+      else if (id === 'guard') v = m.inc * 0.4 * n * 0.7;
+      else if (id === 'thorns') v = m.inc * 0.2 * n;
+      else if (id === 'counter') v = m.inc > 0 ? m.out * 0.45 * Math.min(n, 2) : 0;
+      else if (T.hot) v = Math.min((o.maxhp - o.hp) / N + m.inc * n * 0.6, T.hot * o.maxhp * n / N) * 0.7;
+      else if (T.soak) v = ward(o, power(u) * (st[3] || 1.5) + o.maxhp * 0.1);
+      else v = (m.inc + m.out * m.eng) * 0.12 * n;
+      return Math.max(0, v);
+    }
     if (T.cc && (o.ccFree > 0 || o.st.some((q) => STATUS[q.id]?.skip))) return 0;
     let v = T.skip || id === 'charm' ? 11 : id === 'root' || id === 'fear' ? 9 : T.doom ? 10 : id === 'silence' ? (o.skills.some((q) => q.kind !== 'phys') ? 8 : 2) : 6;
     if (T.cc && (o.lord || o.zdef?.boss)) v *= 0.5;
@@ -128,7 +177,8 @@ export function plan(b, u) {
   let best = { score: 0 }, spared = false;
   const real = { x: u.x, z: u.z };
   const tileWorth = (t) => {
-    let v = -t.d * 0.05;
+    // (and nearer to where it could strike from: what it does there, it does on the way in)
+    let v = -t.d * 0.05 - Math.min(6, steps.get(K(t.x, t.z)) ?? 0) * 0.35;
     if (bad.has(K(t.x, t.z))) v -= bad.get(K(t.x, t.z));
     if (S.safe) v -= S.safe * exposed(t.x, t.z) * (u.hp < u.maxhp * 0.5 ? 1.8 : 1) * 0.9;
     if (weak && manhattan(t.x, t.z, weak.x, weak.z) <= 1) v += S.ward * 1.5;
@@ -180,6 +230,8 @@ export function plan(b, u) {
       for (const c of centres) {
         u.x = t.x; u.z = t.z;                             // judge it as if already standing there
         let score = 0, need = false;                      // need: a kill, or a friend pulled back from the edge
+        const kind2 = [];                                 // what a blessing is worth on each it reaches (capped below)
+        let foesHit = 0, bigT = false;
         const hit = b.affected(u, sk, c.x, c.z), solid = hit.length;
         // (who a drawing-in would bring under it counts for most of a hit)
         if (sk.pullAll) for (const o of b.pulled(u, sk, c.x, c.z)) if (!hit.includes(o)) hit.push(o);
@@ -201,13 +253,14 @@ export function plan(b, u) {
             if (o.elite || o.calledBy) v += 1;
             if (weak && manhattan(o.x, o.z, weak.x, weak.z) <= 1) v += S.ward * 2;
             if (kills) need = true;
+            foesHit++; if (o.hp >= avgLife * 0.5) bigT = true;
             score += v;
           } else if (sk.kind === 'heal') {
-            const miss = o.maxhp - o.hp;
+            // the mending itself, for whoever is missing a quarter or more; what comes with it only for those who
+            // are hurt or can be reached next turn
+            const miss = o.maxhp - o.hp, needy = miss >= o.maxhp * 0.25 || exposed(o.x, o.z) > 0;
             if (miss > o.maxhp * 0.25) { score += Math.min(miss, b.healing(u, sk, o)) / N * 1.1 * S.heal; if (o.hp < o.maxhp * 0.4) need = true; }
-            if (sk.shield && !b.has(o, 'shield') && foes.length) score += 4;
-            if (sk.zone && foes.length) score += 2;
-            score += statusWorth(o, sk.st, true) * 0.5;
+            if (needy && foes.length) kind2.push((sk.shield && !b.has(o, 'shield') ? ward(o, power(u) * sk.shield + o.maxhp * 0.1) : 0) + (sk.zone ? Math.min(2, meas(o).inc * 0.5 + 0.5) : 0) + statusWorth(o, sk.st, true) * 0.5);
           } else if (sk.kind === 'cleanse') {
             score += o.st.filter((s) => STATUS[s.id]?.bad).length * 5 + (o.st.some((s) => STATUS[s.id]?.cc) ? 8 : 0);
             if (sk.pow || sk.healPct) { const miss = o.maxhp - o.hp; if (miss > o.maxhp * 0.25) score += Math.min(miss, b.healing(u, sk, o)) / N * 0.8 * S.heal; }
@@ -220,10 +273,11 @@ export function plan(b, u) {
           }
           else if (sk.kind === 'tempo') { if (o.ct < 90 && foes.length) score += 8 + (90 - o.ct) * 0.04; }
           else if (friendly) {
-            // a blessing: worth most on whoever is in the thick of it
-            score += statusWorth(o, sk.st, true) + statusWorth(o, sk.st2, true) * 0.6;
-            if (sk.shield && !b.has(o, 'shield') && foes.length) score += 5 + (o.hp < o.maxhp * 0.6 ? 4 : 0) + Math.min(3, exposed(o.x, o.z));
-            if (sk.tempo && o !== u && o.ct < 90 && foes.length) score += 5;
+            // a blessing: worth what it saves or adds on whoever is in the thick of it (nothing on one out of reach)
+            let v = statusWorth(o, sk.st, true) + statusWorth(o, sk.st2, true) * 0.8;
+            if (sk.shield && !b.has(o, 'shield') && foes.length) v += ward(o, power(u) * sk.shield + o.maxhp * 0.1);
+            if (sk.tempo && o !== u && o.ct < 90 && foes.length) v += (meas(o).out * meas(o).eng + 1) * 0.6;
+            kind2.push(v);
           } else {
             score += statusWorth(o, sk.st) + statusWorth(o, sk.st2) * 0.5;
             if (sk.mark && !b.has(o, 'mark') && foes.length) score += 4 + Math.min(o.hp, b.through(pow * sk.mark[1], pow, o)) / N * 0.7;
@@ -231,11 +285,28 @@ export function plan(b, u) {
             if (o === focus) score += 8;
           }
         });
-        if (sk.allyHeal) for (const a of b.aoeTiles(sk, c.x, c.z)) { const o = b.unitAt(a.x, a.z); if (o && o.side === me && o.hp < o.maxhp * 0.7) score += 4 * S.heal; }
-        if (sk.self && !b.has(u, sk.self[0]) && score > 0) score += 3;
-        if (sk.shield && hurts(sk) && !b.has(u, 'shield') && score > 0) score += 3;
+        // a blessing over many counts the best two in full and a quarter of the rest (six friends in a song are not
+        // six times a friend in trouble)
+        if (kind2.length) { kind2.sort((a, c2) => c2 - a); score += kind2.reduce((a, v, i) => a + (i < 2 ? v : v * 0.25), 0); }
+        if (sk.allyHeal) for (const a of b.aoeTiles(sk, c.x, c.z)) { const o = b.unitAt(a.x, a.z); if (o && o.side === me && o.hp < o.maxhp * 0.7) score += Math.min(4, (o.maxhp - o.hp) / N * 0.3) * S.heal; }
+        if (sk.self && !b.has(u, sk.self[0]) && score > 0) score += Math.min(3, statusWorth(u, sk.self, true));
+        if (sk.shield && hurts(sk) && !b.has(u, 'shield') && score > 0) score += Math.min(3, ward(u, power(u) * sk.shield + u.maxhp * 0.1));
+        // ground it leaves that would bite our own (at half) where they stand: they may step off it, but it is weighed
+        if (sk.zone && !sk.zone.heal && hurts(sk)) {
+          const zt = sk.shape ? b.shapeTiles(u, sk, c.x, c.z) : b.aoeTiles({ aoe: sk.zone.r ?? sk.aoe ?? 0 }, sk.at === 'self' ? u.x : c.x, sk.at === 'self' ? u.z : c.z);
+          for (const a of zt) { const o = b.unitAt(a.x, a.z); if (o && o !== u && o.alive && b.sd(o) === me) score -= Math.min(o.hp, b.through(pow * sk.zone.pow, pow, o)) * 0.5 / N * 0.6; }
+        }
         u.x = real.x; u.z = real.z;
         if (score <= 0) continue;
+        // the great skills are kept for a fight that wants them: in a plain one, only on three or more of them, or
+        // on one with half a hero's life still in it, and once is enough
+        if (isGreat(u, sk) && !weighty) {
+          if (!hurts(sk)) score *= 0.4;
+          else if (foesHit < 3 && !bigT) score *= 0.3;
+          if ((b.greatN || 0) >= 1) score *= 0.5;
+        }
+        // the same blessing again within two turns of the last: only if it is worth twice as much as anything else
+        if (!hurts(sk) && sk.kind !== 'heal' && sk.kind !== 'revive' && sk.kind !== 'item' && u.cast?.[sk.id] != null && (u.turnN || 0) - u.cast[sk.id] <= 2) score *= 0.45;
         // what the player's gambits lean to
         if (lean.length) {
           if (lean.includes(kind)) score *= 1.6;
@@ -243,7 +314,7 @@ export function plan(b, u) {
         }
         // mana is held dearly by the Sparing, unless the fight is worth it or the blow is needed
         if (costly(sk) && S.thrift >= 5 && !big && !need) { score *= 0.45; spared = true; }
-        score += (sk.r[1] > 1 && !sk.leap ? Math.min(gap, 4) * 0.4 : 0) + here - priced(sk) * 0.05 * Math.min(2, S.thrift) - (sk.cd ? 0.3 : 0) - (sk.hpCost ? u.maxhp * sk.hpCost * 0.3 / N : 0);
+        score += (hurts(sk) && sk.r[1] > 1 && !sk.leap ? Math.min(gap, 4) * 0.4 : 0) + here - priced(sk) * 0.05 * Math.min(2, S.thrift) - (sk.cd ? 0.3 : 0) - (sk.hpCost ? u.maxhp * sk.hpCost * 0.3 / N : 0);
         if (score > best.score) best = { score, tile: t, sk, x: c.x, z: c.z };
       }
     }
@@ -282,7 +353,9 @@ export function intent(b, u, p) {
   if (sk.charge) return `taking aim: ${sk.name} lands next turn`;
   const was = { x: u.x, z: u.z };
   if (p.tile) { u.x = p.tile.x; u.z = p.tile.z; }
-  const hit = b.affected(u, sk, p.x, p.z), t = b.unitAt(p.x, p.z) || hit[0];
+  // whoever it is aimed at; for a blow, the first of the other side it reaches (never one of ours standing on the
+  // aimed tile, nor whoever happens to be at the end of a line)
+  const hit = b.affected(u, sk, p.x, p.z), at = b.unitAt(p.x, p.z), t = hurts(sk) || sk.kind === 'debuff' ? (hit.includes(at) ? at : hit[0]) : at || hit[0];
   let out = `using ${sk.name}`;
   if (t) {
     const who = t === u ? 'themself' : t.name;
@@ -304,7 +377,8 @@ export function intent(b, u, p) {
       else if (sk.spend && (u.pts || 0) >= 3) out = `spending ${u.pts} points on ${who}`;
       else if (d.weak && !d.combo) out = `${who} is weak to it: ${sk.name}`;
       else if (sk.zone && hit.length >= 2) out = `fouling the ground under ${hit.length} of them`;
-      else if (sk.beam) out = `a line through ${hit.length > 1 ? hit.length + ' of them' : who}`;
+      else if (sk.beam || sk.shape === 'line') out = `a line through ${hit.length > 1 ? hit.length + ' of them' : who}`;
+      else if (sk.shape === 'cone' && hit.length > 1) out = `${sk.name} over ${hit.length} of them`;
       else if (d.combo) out = `${d.combo.name}: ${who}`;
       else if (b.call?.left > 0 && b.call.focus === t && u.side === 'party') out = `on your call: ${who}`;
       else if (slam === 12.5) out = `knocking ${who} onto a trap`;
