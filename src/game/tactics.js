@@ -328,10 +328,10 @@ export function plan(b, u) {
         // the great skills are kept for a fight that wants them: in a plain one, only on three or more of them, or
         // on one with half a hero's life still in it, and once is enough
         if (isGreat(u, sk) && !weighty) {
-          if (!hurts(sk)) score *= 0.4;
-          else if (foesHit < 3 && !bigT) score *= 0.3;
-          if ((b.greatN || 0) >= 1) score *= 0.5;
-        }
+          if (!hurts(sk)) score *= 0.3;
+          else if (foesHit < 3 && !bigT) score *= 0.25;
+          if ((b.greatN || 0) >= 1) score *= 0.2;
+        } else if (isGreat(u, sk) && (b.greatN || 0) >= 3 && !foes.some((f) => f.lord || f.zdef?.boss)) score *= 0.5;
         // the same blessing again within two turns of the last: only if it is worth twice as much as anything else
         if (!hurts(sk) && sk.kind !== 'heal' && sk.kind !== 'revive' && sk.kind !== 'item' && u.cast?.[sk.id] != null && (u.turnN || 0) - u.cast[sk.id] <= 2) score *= 0.45;
         // what the player's gambits lean to

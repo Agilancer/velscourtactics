@@ -272,7 +272,9 @@ export class Show {
     // an ultimate's band says the name first; the box along the top follows it. Only a class's last skill, or a great
     // one catching three or more, and each the first time in a fight: a band every turn is not an occasion, it is a wait
     const seen = (this.cutSeen ||= new Set());
-    const cut = L.big >= 2 && u.hero && !seen.has(sk.id) && (L.big >= 3 || (tx != null && this.safe(() => this.b.affected(u, sk, tx, tz).length) >= 3));
+    // (and one a fight at most; against a lord, a keeper or an elite, three)
+    const grand = this.b.units.some((o) => o.side === 'foe' && (o.lord || o.zdef?.boss || o.elite));
+    const cut = L.big >= 2 && u.hero && !seen.has(sk.id) && seen.size < (grand ? 3 : 1) && (L.big >= 3 || (tx != null && this.safe(() => this.b.affected(u, sk, tx, tz).length) >= 3));
     if (cut) { seen.add(sk.id); fx.dim(0.62); this.b.camAt = this.at(u, 0.5); fx.zoom(0.8, 5); say('cutin'); await this.cutin(u, sk, L); }
     else if (L.big) { fx.dim(L.big >= 2 ? 0.45 : 0.38); fx.zoom(0.9, 5); }
     this.banner(u, sk, L);
