@@ -12,6 +12,7 @@ import { Cells, CELL, cellInstances, twin, drop } from '../gfx/cells.js';
 import { buildGround, settleRepeats, noiseTexture } from './ground.js';
 import { buildScatter, buildShadows, treeKind } from './scatter.js';
 import { buildStructures } from './structures.js';
+import { buildBackdrop } from './backdrop.js';
 
 const CAM = new THREE.Vector3(20, 16.5, 20), UP = new THREE.Vector3(), GREY = new THREE.Color(0xa0a4b0);  // the camera's offset from what it looks at
 const EXPOSURE = 1.3;     // the film's exposure under every look (a look's own `exposure` scales it)
@@ -347,6 +348,7 @@ export class Renderer {
     this.buildCrypt();
     this.buildChests();
     this.built = buildStructures(this, this.shared);
+    this.backdrop = buildBackdrop(this);
     this.evictTextures(world);
     this.ambient.first = true;
     if (this.fx) this.fx.world = null;               // (the effects keep the day's light to dim it: it has changed)
@@ -802,7 +804,7 @@ export class Renderer {
           : (p, s) => { const t = 0.92 * (0.55 + 0.45 * clamp((p.h - 1.2) / 2.4, 0, 1)) / side; s.set(t, p.h / z.y, t); });
       });
     }
-    for (const p of w.places) { const l = label(p.name, { size: 40, color: '#ffe2a0' }); l.position.set(p.cx, 4.6, p.cz); land.add(l); }
+    for (const p of w.places) { const l = label(p.name, { size: 40, color: '#ffe2a0' }); l.position.set(p.cx, w.y(Math.round(p.cx), Math.round(p.cz)) + 3.4, p.cz); land.add(l); }
   }
 
   // ---- the old crypt: catacomb stone and bone from bm, built in simple shapes ----
@@ -1076,6 +1078,7 @@ export class Renderer {
     if (this.ground.pending.length) settleRepeats(this.ground.pending);
     this.ambient.update(dt);
     this.built?.tick(dt);
+    this.backdrop?.tick(dt);
     if (this.scene.fog && this.fogBase) { const far = CAM.length(), k = this.zoom / 11; this.scene.fog.near = far + this.fogBase[1] * k; this.scene.fog.far = far + this.fogBase[2] * k; }
     for (const id in this.chests) {
       const ch = this.chests[id];
@@ -1177,6 +1180,8 @@ export class Renderer {
         else for (const p of points) {
           const dx = f.x - p.x, dz = f.z - p.z;
           const along = (dx + dz) / 2;                    // how far toward the camera the thing is
+          // a crown right over or beside the one watched goes too, whichever side it stands (it would hide their head)
+          if (f.tree && along > -1.2 && dx * dx + dz * dz < (f.r + 1.4) * (f.r + 1.4)) { want = field ? 2 : 1; break; }
           if (along < 0.3) continue;
           const side = Math.abs(dx - dz) / 2;             // how far off the line of sight
           if (side > f.r + 0.9) continue;
@@ -1267,6 +1272,7 @@ export class Renderer {
     // shift: slide the view so what it looks at sits that fraction of the screen below the middle
     if (this.shift) { this.cam.updateMatrixWorld(); this.cam.position.addScaledVector(UP.setFromMatrixColumn(this.cam.matrixWorld, 1), this.shift * (this.cam.top - this.cam.bottom)); }
     this.cam.updateMatrixWorld();
+    this.backdrop?.frame();
     VIEW.frustum.setFromProjectionMatrix(this._vp.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
     VIEW.units = this.units;
     this.cells.cull(VIEW.frustum);

@@ -36,7 +36,7 @@ OVERRIDES = {
     'chain_sweep': 'vs:necromancer.3.5',
 }
 # pictures never used: a sign that reads as a modern symbol
-EXCLUDE = {'vs:necromancer.2.7'}
+EXCLUDE = {'vs:necromancer.2.7', 'vs:necromancer.2.festering_hex'}   # (a biohazard sign; a trefoil that reads as one)
 
 DUMP = r'''
 const C = await import(process.argv[1] + '/src/data/classes.js');

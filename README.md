@@ -33,11 +33,16 @@ All of Bellmourn's sound and music, copied whole into `assets/audio` (`music`, `
 - **Music** (`src/core/music.js`): "Frozen Hearts" from the moment the logo comes up, on under the making
   of who came down the road; "Cursed Citadel" over Lisandra's opening; then the Hollow's light tracks,
   the pines' ambient ones and the dark ones far out where the pines go black, a track at a time with a
-  quiet between; the action tracks for a fight; and the three stingers (someone joins you, a fight lost,
-  a fight won or a bounty paid).
+  quiet between; out on the roads a set for each act and kind of place (`SETS`: the four roads' open
+  ground, keeps and forts, the ground under them, the Middle Kingdoms, its city, the planes, the end, the
+  Long Dark; a zone's look names its set); the action tracks for a fight; the three stingers (someone joins
+  you, a fight lost, a fight won or a bounty paid); and the first step into a new act, a few bars of a song
+  that belongs to it (`ACTS`). Four tracks came from Velscour's own (the two stone rooms, "Hymn of the
+  Abyss", "Empty School"), brought down to the pack's loudness.
 - **The world** (`src/core/ambience.js`): wind, birds and, far out, the night's insects; the forge, the
   Last Toll's hearth, Moss Cottage's chimney and the lantern by the bounty board, heard from where they
-  are.
+  are. Every zone's look has a bed of its own (`BEDS`): surf on the Tidewrack, rain in the Drowned Vaults,
+  the wind on the Skyreach, a keep's rooms at night, the Long Dark's deep caves.
 - **Effects** (`src/core/audio.js`): footsteps on earth or stone (and in mail, for plate), jumps and
   landings; blades, axes, maces, bows, pistols and the dead's claws, teeth and chains; hits, blocks on
   mail, crits; each element's spells as they leave the hand and as they land; deaths; a burst bonesack;
@@ -46,8 +51,7 @@ All of Bellmourn's sound and music, copied whole into `assets/audio` (`music`, `
   for a night's sleep; a stone down the well. The interface's tick, coins and the glass bells are made
   in code. The Sound button mutes it all (and remembers).
 
-Not yet placed, for want of anywhere in the world to put them: water and wood footsteps, and the
-caves', rain's, sea's, rivers' and waterfalls' beds.
+Not yet placed, for want of anywhere in the world to put them: water and wood footsteps.
 
 Credits carried over from Bellmourn: the Last Toll's bells are "Orthodox Church Bells Ringing" from Free
 Sounds Library (freesoundslibrary.com, CC BY 4.0), its first 16 s; the townsfolk's gasp is "Crowd Gasp"
@@ -96,8 +100,9 @@ in A, Left goes down-left; in B, Left goes up-left. The other three follow.
   of squares (`src/ui/partyui.js`). Tap a thing in the bag and the slots it could go in light up and the numbers show
   what it would change; tap a lit slot (or Wear, or double-click) and it's on. Tabs: Bag, Skills, Stance, The line
   (marching order and who waits at the inn).
-- **Journal**: Quests; the Chronicle (everything that has happened, day by day, with a line where you had read to);
-  Scores (how bold the dead are, the ones with a price on them, the boons kept).
+- **Journal**: Quests; the Map (the chains of zones and the place you are in, below); the Chronicle (everything that
+  has happened, day by day, with a line where you had read to); Scores (how bold the dead are, the ones with a price
+  on them, the boons kept).
 - **Orders**: what auto-play is about (below).
 - **Settings**: sound, speech bubbles, the camera in a fight, fight speed, the d-pad, the keys.
 
@@ -180,11 +185,52 @@ last line.
   cloth, trim and weave of one of bm's 152 player skins, and the metal toned by the item's rarity (`src/gfx/dye.js`).
 - **Auto-play**: rests, reads the board, fills the party, hunts, fights, wears what is better.
 
+## The world
+
+Herrington Hollow is one map (`src/world/map.js`); past it everything is a zone, a map made from data
+(`src/world/zones.js`) the same way every time:
+
+- **The chains.** Each of the Hollow's four road ends leads down a chain of four zones (Act II): north up through
+  Frostgate Pass, Karn Hold and the Deeps to the Skyreach; east across the Glass Sea, the Warrens and Sunken Asur to
+  the Salt Throne; south through Blackvigil Keep, the Drowned Vaults and Sporehold to the Tidewrack Coast; west down
+  the Ember Road, the Redoubt and the Underforge to the Caldera. A bell hangs at the end of each. The four roads take
+  levels 20 to 50 in the order they are walked, so the first road taken is the gentlest. With the lords of all four bell
+  zones down the stair under the hill opens on the Middle Kingdoms (Act III: the King's Road, Carrowmere and what lies under it, the
+  Greywood, the Barrow Downs, the High March, the Black Marches); past the Marches the door in the hill opens on the planes
+  (Act IV), then the Last Door and the Seat (Act V). The Long Dark (`longdark@1`, `@2`, ...) goes down without end.
+- **Kinds.** A zone is land, mountain, desert, cave, dungeon, keep, fortress, plane, city or delve; the kind picks its
+  generator (`gen_open.js` for open country, `gen_in.js` with `gen_cave.js`, `gen_dungeon.js`, `gen_fort.js`,
+  `gen_plane.js` for what is under the ground or off the world, `gen_built.js` with `gen_keep.js` for keeps and the
+  city, `gen.js` for the steps they share) and each zone of a kind is laid out its own way (`plan` in zones.js).
+  `gen_sets.js` dresses the named places, the arena and the bells from the prop kit (`assets/props/kit`; `kitmap.js`
+  says which piece, `structures.js` draws it). A zone's `biome` is its look (`src/world/looks.js`): ground textures,
+  walls, light and exposure, air, what stands past its edges (`backdrop.js`: mountains, mesas, hills, a skyline, the
+  sea, and on the planes a sky of the void's own colours with islands drifting below), its music set and its bed.
+- **Its edges.** Past a zone's far edges the land climbs away and goes into the haze, dressed with pines or broken
+  rock, the backdrop standing out of it; past the near edges it falls away so nothing stands between the camera and
+  the walk. The Hollow's own edge fades into the dark with the pines going on, a gate where the far roads leave and
+  cairns and a milestone where the near ones do.
+- **Travel.** Walk off a road end, into a cave mouth, down a stair or through a gate, portal or door
+  (`src/game/travel.js`). Each zone has a waystone; once found, rest by it or go to any other found one, and the
+  Journal's Map can send the party by the stones too. A zone opens when the boss before it is down
+  (`canEnter`/`whyShut`). The first step into a new act plays its stinger.
+- **The Map** (Journal, Map; `src/ui/map.js`): the chains as rows of cards off the Hollow (seen or not, its lord down,
+  its waystone, its bell, its levels), and the zone the party is in drawn from its own ground as the camera sees it,
+  dark where nobody has been yet (`st.zones[id].fog`), with its places, ways out, waystone, the party and what is
+  wanted. On the HUD a small arrow points at what is wanted: the quest's place, or the way toward it.
+- **Saved** in `st.zone` and `st.zones[id]` (`seen`, `boss`, `way`, `depth`, `fog`); defaults in `migrate()`.
+- **To jump about**: `?open` in the address opens every zone, and `game.goto('karnhold')` in the console goes there
+  (`game.goto('longdark@5')` for a floor of the Long Dark).
+
 ## Where things are
 
 | | |
 |---|---|
-| `src/world/map.js` | the world as data: tiles, heights, trees, buildings, packs |
+| `src/world/map.js` | the Hollow as data: tiles, heights, trees, buildings, packs, the gates at its road ends |
+| `src/world/zones.js`, `build.js`, `gen*.js` | every zone as data; making one; the generators by kind (see The world) |
+| `src/world/looks.js`, `backdrop.js` | how each zone looks and sounds; what stands past its edges |
+| `src/world/gen_sets.js`, `kitmap.js`, `structures.js` | the named places and arenas from the prop kit; which piece; drawing walls and pieces |
+| `src/game/travel.js`, `src/ui/map.js` | going between zones and waystones; the Journal's Map and the HUD's arrow |
 | `src/world/render.js` | the isometric view, textures, tile highlights; the trees: one light model for every kind (`TREE_LOOK`), wind, the kind by the ground under it, a hole cut round whoever stands behind one, felled to stumps in a fight |
 | `src/world/ground.js` | the ground: tile tops and cliff faces, the ragged blends where two kinds of ground meet, grit along the joins, shores, each land's water |
 | `src/world/scatter.js` | stones, grass, reeds, flowers and the rest strewn over the ground, and the soft dark under trees and houses |

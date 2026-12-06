@@ -10,7 +10,7 @@
 // there. V and T: a Bell or a pale banner only where the zone is T's, a red banner only where it is V's.
 import { T, STEP } from './map.js';
 import { zoneOf } from './zones.js';
-import { familyOf } from './kitmap.js';
+import { familyOf, placeOf } from './kitmap.js';
 
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], D8 = [...D4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 // the pieces that cover more than their middle tile, [width, depth] (assets/props/kit/catalog.json's sizes); an arch
@@ -36,7 +36,7 @@ function setup(w) {
   const keep = new Uint8Array(N * N);
   const mark = (x, z, R = 0) => { for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (w.inMap(x + dx, z + dz)) keep[I(x + dx, z + dz)] = 1; };
   for (const c of w.chests) mark(c.x, c.z, 1);
-  for (const p of w.packs) for (const m of p.members) mark(m.x, m.z, 0);
+  for (const p of w.packs) for (const m of p.members) mark(m.x, m.z, 1);
   for (const e of w.exits) { for (const t of e.tiles) mark(t.x, t.z, 2); mark(e.spawn.x, e.spawn.z, 2); }
   if (w.waystone) mark(w.waystone.x, w.waystone.z, 1);
   if (w.start) mark(w.start.x, w.start.z, 1);
@@ -66,17 +66,26 @@ function setup(w) {
     put(k, x, z, o = {}) {
       const X = Math.round(x), Z = Math.round(z);
       if (!w.inMap(X, Z)) return false;
-      const i = I(X, Z), road = !!o.road;
-      if (o.solid === false) { if (!o.any && keep[i] && walk(X, Z)) return false; if (!o.any && w.type[i] === T.VOID) return false; w.kit.push({ k, x, z, ...o, solid: false }); return true; }
+      const i = I(X, Z), road = !!o.road || S.road, push = (p) => (w.kit.push(p), p);
+      if (o.solid === false) { if (!o.any && keep[i] && walk(X, Z)) return false; if (!o.any && w.type[i] === T.VOID) return false; return push({ k, x, z, ...o, solid: false }); }
       if (walk(X, Z)) {
-        if (!safe(X, Z, road)) { if (!o.soft) return false; w.kit.push({ k, x, z, ...o, solid: false }); return true; }
+        if (!safe(X, Z, road)) { if (!o.soft) return false; return push({ k, x, z, ...o, solid: false }); }
         const tiles = S.under(k, x, z, o);
         for (const [tx, tz] of tiles) if ((tx === X && tz === Z) || safe(tx, tz, road)) w.block[I(tx, tz)] = 1;
-        w.kit.push({ k, x, z, ...o, solid: false });
-        return true;
+        return push({ k, x, z, ...o, solid: false });
       }
-      if (rock(X, Z)) { w.kit.push({ k, x, z, ...o, solid: false }); return true; }
-      if (o.any && w.type[i] !== T.VOID) { w.kit.push({ k, x, z, ...o, solid: false }); return true; }
+      if (rock(X, Z)) { return push({ k, x, z, ...o, solid: false }); }
+      if (o.any && w.type[i] !== T.VOID) { return push({ k, x, z, ...o, solid: false }); }
+      return false;
+    },
+    /** put, or where that cannot be done the nearest spot within a couple of tiles that can */
+    place(k, x, z, o = {}) {
+      const p0 = S._put(k, x, z, o);
+      if (p0) return p0;
+      const c = [];
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (dx || dz) c.push([dx, dz, Math.hypot(dx, dz)]);
+      c.sort((a, b) => a[2] - b[2]);
+      for (const [dx, dz] of c) { const p = S._put(k, x + dx, z + dz, o); if (p) return p; }
       return false;
     },
     /** the tiles a piece covers: its size turned and scaled (an arch only its two posts) */
@@ -127,6 +136,7 @@ function setup(w) {
       return (S._rim = out);
     },
   };
+  S._put = S.put;
   return S;
 }
 
@@ -135,10 +145,39 @@ export function dress(w) {
   const S = setup(w);
   thresholds(S);
   land(S);
-  for (const id in w.pois) { const f = SETS[id]; if (f) f(S, w.pois[id]); }
-  if (w.arena) (ARENAS[w.zone.id] || ARENAS[w.zone.kind] || (() => {}))(S, w.arena);
+  { const put = S.put; S.put = S.place; for (const id in w.pois) { const f = SETS[id]; if (f) f(S, w.pois[id]); } S.put = put; }
+  if (w.arena) {
+    // (round an arena nothing stands on the dead waiting there, and what stands on the camera's side of it is low)
+    const A = w.arena, put = S.put, near = (x, z) => w.packs.some((p) => p.members.some((m) => Math.hypot(m.x - x, m.z - z) < 3.2));
+    S.put = (k, x, z, o = {}) => {
+      if (o.solid !== false && near(x, z)) return false;
+      if (o.solid !== false && x - A.x + z - A.z > 4.5 && !/bell|belfry|bridge|lamp|rail|channel/.test(k)) o = { ...o, s: (o.s || 1) * 0.6, ...(o.sy ? { sy: o.sy * 0.6 } : {}) };
+      return S.place(k, x, z, o);
+    };
+    S.road = true; (ARENAS[w.zone.id] || (() => {}))(S, A); S.put = put; S.road = false;
+  }
   rooms(S);
   landmarks(S);
+  finish(S);
+}
+
+// the last touches over what is laid: a torch by a standing wall is a sconce on it (the back walls stand full height),
+// and the tall pieces of a place go see-through when somebody walks behind them
+const TALL = new Set(['coast_lighthouse_ruin', 'coast_ship_wreck', 'coast_belfry_drowned', 'keep_gatehouse', 'keep_barracks', 'keep_hall_front', 'keep_stable', 'mtn_watchtower_ruin',
+  'desert_arch', 'desert_statue_feet', 'plane_rose_gable', 'plane_cathedral_arch', 'city_house_front_a', 'city_house_ruin_b', 'fort_crucible', 'volc_charred_frame']);
+function finish(S) {
+  const { w, I } = S, walled = ['under', 'built'].includes(placeOf(w)) && w.zone.kind !== 'cave';
+  // (each way out looks like what it is: a gate is a gate, unless the place's own gatehouse stands over it)
+  for (const e of w.exits) {
+    const near = w.kit.filter((p) => Math.hypot(p.x - e.x, p.z - e.z) < 5);
+    for (const p of near) if (/^exit_/.test(p.k) && p.k !== 'exit_' + e.via) { if (near.some((q) => q.k === 'portcullis')) p.hide = true; else { if (p.solid !== false) S.free(Math.round(p.x), Math.round(p.z)); Object.assign(p, { k: 'exit_' + e.via, x: e.x, z: e.z, solid: false, turn: undefined, ...(e.face ? { face: e.face } : {}) }); } }
+  }
+  for (const p of w.kit) {
+    if (TALL.has(p.k)) p.own = 1;
+    if (!walled || (p.k !== 'torch' && p.k !== 'lamp') || p.face || p.wall) continue;
+    const X = Math.round(p.x), Z = Math.round(p.z);
+    for (const [dx, dz] of [[-1, 0], [0, -1]]) { const k = w.wall?.[I(X + dx, Z + dz)]; if (k && k !== 2) { p.wall = [dx, dz]; break; } }
+  }
 }
 
 // ---------------------------------------------------------------- the ways in and on ----
@@ -146,26 +185,43 @@ export function dress(w) {
 // fortress has that place's gate and walls standing over it.
 function thresholds(S) {
   const { w, I } = S;
+  // (from each tile of the way in, the rock toward the camera is cut below the line the camera looks down: a step of
+  // a tile toward it lifts that line RISE / 2 a half-step at a time; whoever stands there is seen whole)
+  const RISE = 16.5 / 20, see = new Map();
   for (const e of w.exits) {
-    const s = e.spawn;
-    for (let dz = -2; dz <= 9; dz++) for (let dx = -2; dx <= 9; dx++) {
-      const x = s.x + dx, z = s.z + dz;
-      if (!w.inMap(x, z) || dx + dz < 1 || Math.hypot(dx, dz) > 9) continue;
-      const i = I(x, z);
-      if (w.block[i] && !w.wall?.[i] && w.type[i] !== T.VOID && w.h[i] > w.h[I(s.x, s.z)] + 1) w.h[i] = w.h[I(s.x, s.z)] + 1;
+    const s = e.spawn, n = Math.max(1, Math.round(Math.hypot(e.x - s.x, e.z - s.z)));
+    for (let k = 0; k <= n; k++) {
+      const cx = Math.round(s.x + (e.x - s.x) * k / n), cz = Math.round(s.z + (e.z - s.z) * k / n);
+      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (S.walk(cx + dx, cz + dz)) see.set(I(cx + dx, cz + dz), [cx + dx, cz + dz]);
     }
+  }
+  for (const [, [x, z]] of see) {
+    const h0 = w.h[I(x, z)];
+    for (let a = 0; a <= 18; a++) for (let b = Math.max(0, a - 4); b <= a + 4; b++) {
+      const X = x + a, Z = z + b;
+      if (!S.rock(X, Z) || (a === 0 && b === 0)) continue;
+      const top = h0 + Math.floor(((a + b) / 2 * RISE + 0.5) / STEP), i = I(X, Z);
+      if (w.h[i] > top) w.h[i] = Math.max(top, h0 + 1);
+    }
+  }
+  for (const e of w.exits) {
     if (w.zone.kind === 'land' || w.zone.kind === 'mountain' || w.zone.kind === 'desert') {
-      const to = zoneOf(e.to), [fx, fz] = e.face || [0, 1], ox = e.x - fx * 2.5, oz = e.z - fz * 2.5, px = Math.abs(fz), pz = Math.abs(fx), rot = Math.atan2(fx, fz);
-      if (['keep', 'city', 'fortress'].includes(to.kind)) {
-        for (const p of w.kit) if (/^exit_/.test(p.k) && Math.hypot(p.x - e.x, p.z - e.z) < 5) p.hide = true;
-        const fort = to.kind === 'fortress';
-        w.kit.push({ k: fort ? 'fort_gate_iron' : 'keep_gatehouse', x: ox, z: oz, rot, s: fort ? 1.1 : 1.6, solid: false });
-        for (const sd of [-1, 1]) {
-          for (let k = 0; k < 3; k++) w.kit.push({ k: fort ? 'fort_wall' : 'keep_wall_straight', x: ox + px * sd * (5.2 + k * 2), z: oz + pz * sd * (5.2 + k * 2), rot, sy: 1.2, solid: false });
-          w.kit.push({ k: fort ? 'fort_pillar_colossal' : sd < 0 ? 'keep_tower_round' : 'keep_tower_square', x: ox + px * sd * 11.4, z: oz + pz * sd * 11.4, s: fort ? 1 : 1.5, sy: fort ? 1 : 1.6, solid: false });
-          if (!fort) w.kit.push({ k: sd < 0 ? 'keep_tower_roof' : 'keep_tower_roof_square', x: ox + px * sd * 11.4, z: oz + pz * sd * 11.4, s: 1.5, y: 5.22 * 1.6 * 0.9, solid: false });
-        }
+      // (face: out of the zone; the next place stands beyond the way's own gate, on the level of the pass)
+      const to = zoneOf(e.to), [fx, fz] = e.face || [0, -1], px = Math.abs(fz), pz = Math.abs(fx), rot = Math.atan2(-fx, -fz);
+      if (!['keep', 'city', 'fortress'].includes(to.kind)) continue;
+      const ox = e.x + fx * 7, oz = e.z + fz * 7, ay = S.y(e.x, e.z) - 0.2, fort = to.kind === 'fortress', city = to.kind === 'city';
+      // (each piece on the rock where it stands, so the place looms over the pass, not sunk in the rim)
+      const top = (x, z) => { let m = ay; for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (w.inMap(Math.round(x) + dx, Math.round(z) + dz)) m = Math.max(m, S.y(x + dx, z + dz) - 0.3); return m; };
+      const add = (k, d, o = {}) => { const x = o.x ?? ox + px * d, z = o.z ?? oz + pz * d, lift = o.ay != null ? o.ay - ay : 0; w.kit.push({ k, x, z, rot, solid: false, own: 1, far: 1, ...o, ay: top(x, z) + lift }); };
+      add(fort ? 'fort_gate_iron' : 'keep_gatehouse', 0, { s: fort ? 1.3 : 1.7 });
+      for (const sd of [-1, 1]) {
+        for (let k = 0; k < 3; k++) add(fort ? 'fort_wall' : 'keep_wall_straight', sd * (5.6 + k * 2), { sy: city ? 1.5 : 1.3 });
+        for (let k = 0; k < 3; k++) if (!fort) add('keep_wall_crenel', sd * (5.6 + k * 2), { ay: ay + 3 * (city ? 1.5 : 1.3) });
+        add(fort ? 'fort_pillar_colossal' : sd < 0 ? 'keep_tower_round' : 'keep_tower_square', sd * 12, { s: fort ? 1 : 1.5, sy: fort ? 1.1 : 1.7 });
+        if (!fort) add(sd < 0 ? 'keep_tower_roof' : 'keep_tower_roof_square', sd * 12, { s: 1.5, ay: ay + 5.0 * 1.7 * 0.9 });
       }
+      // the city's roofs over its wall
+      if (city) for (let k = -2; k <= 2; k++) add(['city_house_front_a', 'city_house_front_b', 'city_house_front_c'][(k + 3) % 3], k * 4.6, { x: ox + px * k * 4.6 + fx * 4, z: oz + pz * k * 4.6 + fz * 4, s: 1.1 });
     }
   }
 }
@@ -225,12 +281,35 @@ function land(S) {
       if (wallN === 1 && v < 0.022) S.put('cave_column', x, z, { rot: r() * 6.28, s: 0.9 + r() * 0.4 });
       else if (wallN >= 1 && v < 0.06) S.put(S.pick(['cave_boulders_a', 'cave_boulders_b', 'cave_boulders_c']), x, z, { rot: r() * 6.28, solid: false });
       else if (webs && wallN === 2 && v < 0.12) { const [dx, dz] = D4.find(([dx, dz]) => w.wall?.[I(x + dx, z + dz)]); S.put(v < 0.08 ? 'cave_web_b' : 'cave_web_a', x + dx * 0.3, z + dz * 0.3, { rot: Math.atan2(-dx, -dz), solid: false }); }
-      // (a narrows: rock either side and floor ahead and behind)
-      if (v > 0.985 && w.wall?.[I(x - 1, z)] && w.wall?.[I(x + 1, z)] && S.walk(x, z - 1) && S.walk(x, z + 1)) S.put('cave_rock_arch', x, z, { rot: 0, sx: 0.95, solid: false });
-      else if (v > 0.985 && w.wall?.[I(x, z - 1)] && w.wall?.[I(x, z + 1)] && S.walk(x - 1, z) && S.walk(x + 1, z)) S.put('cave_rock_arch', x, z, { rot: Math.PI / 2, sx: 0.95, solid: false });
+      // crystals grow out of the foot of the rock, by what the cave is
+      else if (wallN >= 1 && v < 0.085) S.put(S.pick(f === 'ice' ? ['cave_crystal_ice_a', 'cave_crystal_ice_b'] : f === 'sand' ? ['cave_crystal_amber_a', 'cave_crystal_amber_b'] : ['cave_crystal_amethyst_a', 'cave_crystal_amethyst_b']), x, z, { rot: r() * 6.28, s: 0.8 + r() * 0.5 });
     }
-    for (let z = b.z0 + 1; z <= b.z1 - 1; z++) for (let x = b.x0 + 1; x <= b.x1 - 1; x++) if (w.type[I(x, z)] === T.WATER && D4.some(([dx, dz]) => S.walk(x + dx, z + dz)) && r() < 0.05) S.put('cave_pool_rim', x, z, { rot: r() * 6.28, solid: false, any: true });
-    planks(S, 'cave_rope_bridge', 4);
+    // an arch of the rock over a narrows (rock either side, floor ahead and behind), one in a dozen tiles of it
+    const arches = [];
+    for (let z = b.z0 + 1; z <= b.z1 - 1; z++) for (let x = b.x0 + 1; x <= b.x1 - 1; x++) {
+      if (!S.walk(x, z) || S.keep[I(x, z)] || arches.some(([a, c]) => Math.hypot(a - x, c - z) < 12) || arches.length >= 8) continue;
+      const ns = w.wall?.[I(x - 1, z)] && w.wall?.[I(x + 1, z)] && S.walk(x, z - 1) && S.walk(x, z + 1);
+      const ew = w.wall?.[I(x, z - 1)] && w.wall?.[I(x, z + 1)] && S.walk(x - 1, z) && S.walk(x + 1, z);
+      if (!ns && !ew) continue;
+      arches.push([x, z]);
+      w.kit.push({ k: 'cave_rock_arch', x, z, rot: ns ? 0 : Math.PI / 2, sx: 0.9, solid: false });
+    }
+    // a rope bridge over a narrow of the water, where floor stands either side of it: a way across that was not there
+    let bridges = 0;
+    for (let z = b.z0 + 2; z <= b.z1 - 2 && bridges < 2; z++) for (let x = b.x0 + 2; x <= b.x1 - 2 && bridges < 2; x++) {
+      if (!S.walk(x, z)) continue;
+      for (const [dx, dz] of [[1, 0], [0, 1]]) {
+        let n = 0; while (n < 5 && w.type[I(x + dx * (n + 1), z + dz * (n + 1))] === T.WATER) n++;
+        const ex = x + dx * (n + 1), ez = z + dz * (n + 1);
+        if (n < 2 || n > 4 || !S.walk(ex, ez) || Math.abs(w.h[I(ex, ez)] - w.h[I(x, z)]) > 2) continue;
+        if (Object.values(w.pois).some((p) => Math.hypot(p.x - x, p.z - z) < 7) || (w.arena && Math.hypot(w.arena.x - x, w.arena.z - z) < 10)) continue;
+        const hh = Math.max(w.h[I(x, z)], w.h[I(ex, ez)]);
+        for (let k = 1; k <= n; k++) { const i = I(x + dx * k, z + dz * k); w.type[i] = T.PLANK; w.block[i] = 0; w.reach[i] = 1; w.h[i] = hh; if (w.dist) w.dist[i] = w.dist[I(x, z)] + k; }
+        w.kit.push({ k: 'cave_rope_bridge', x: x + dx * (n + 1) / 2, z: z + dz * (n + 1) / 2, rot: dx ? 0 : Math.PI / 2, sx: (n + 1.2) / 4, y: 0.02, solid: false, bridge: true });
+        bridges++;
+        break;
+      }
+    }
   }
   if (kind === 'plane') {
     // each island hung over the void on its rock, tapering away under it; the bridges stepping stones
@@ -244,6 +323,8 @@ function land(S) {
       w.kit.push({ k: S.pick(['plane_island_a', 'plane_island_b', 'plane_island_c', 'plane_island_a']), x: x + out[0] * 0.15, z: z + out[1] * 0.15, rot: r() * 6.28, s: 0.6 + r() * 0.6, ay: S.y(x, z) + 0.02, solid: false });
     }
     planks(S, 'plane_step_stones', 3);
+    // thorns of the void's own stone at the islands' edges, where the plane is not the cathedral's
+    if (w.zone.biome !== 'rift') for (let z = b.z0 + 1; z <= b.z1 - 1; z++) for (let x = b.x0 + 1; x <= b.x1 - 1; x++) if (S.walk(x, z) && D4.some(([dx, dz]) => w.type[I(x + dx, z + dz)] === T.VOID) && r() < 0.007) S.put('plane_thorn_pillar', x, z, { rot: r() * 6.28, s: 0.55 + r() * 0.35 });
     for (let k = 0; k < 18; k++) { const x = Math.round(b.x0 + r() * (b.x1 - b.x0)), z = Math.round(b.z0 + r() * (b.z1 - b.z0)); if (w.type[I(x, z)] === T.VOID) w.kit.push({ k: r() < 0.6 ? 'plane_pillar_floating' : 'plane_stair_broken', x, z, rot: r() * 6.28, s: 0.8 + r() * 0.8, ay: -2 - r() * 6, solid: false }); }
   }
   if (kind === 'fortress') {
@@ -439,9 +520,9 @@ const ring = (S, P, R, n, fn) => { for (let k = 0; k < n; k++) { const a = k / n
 const bell = (S, x, z, dir, o = {}) => {
   // a Bell in its frame (only where the zone is T's), shown until it is taken
   if (S.tag !== 't') return;
-  S.put('plane_bell_frame', x, z, { rot: o.rot || 0, s: o.s || 1.2 });
-  S.w.kit.push({ k: 'plane_great_bell', x, z, rot: o.rot || 0, s: o.s || 1.2, y: (o.s || 1.2) * 1.55, bell: dir, solid: false });
-  S.light(x, z, 3, 0xffe2a8, 8, 1);
+  const f = S.put('plane_bell_frame', x, z, { rot: o.rot || 0, s: o.s || 1.2, own: 1 }) || S.put('plane_bell_frame', x, z, { rot: o.rot || 0, s: o.s || 1.2, own: 1, solid: false, any: true });
+  S.w.kit.push({ k: 'plane_great_bell', x: f.x, z: f.z, rot: o.rot || 0, s: o.s || 1.2, y: (o.s || 1.2) * 1.55, bell: dir, solid: false });
+  S.light(f.x, f.z, 3, 0xffe2a8, 8, 1);
 };
 const SETS = {
   // ---- Tidewrack: the Wreck on its bar, the Dead Light ----
@@ -450,7 +531,7 @@ const SETS = {
     // causeway of planks out to her over the wet sand
     const { w, I } = S;
     ruin(S, P, 'none');
-    for (const [x, z, d] of S.near(P, 0, 10.5, (x, z) => S.walk(x, z) && !w.road[I(x, z)])) w.type[I(x, z)] = d > 8 || (x * 7 + z * 3) % 4 === 0 ? T.FEN : T.SAND;
+    for (const [x, z, d] of S.near(P, 0, 10.5, (x, z) => S.walk(x, z) && !w.road[I(x, z)])) w.type[I(x, z)] = (x * 7 + z * 3) % 6 === 0 ? T.DIRT : T.FEN;
     S.put('coast_ship_wreck', P.x - 1, P.z - 7, { rot: 1.42, any: true });
     for (const [dx, dz] of [[-6, -3], [5, -3], [-7, 2], [6, 3], [-3, 6], [3, 7]]) S.put('coast_piles', P.x + dx, P.z + dz, { rot: dx });
     S.put('coast_boat_wreck', P.x + 5, P.z, { rot: 2.1 }); S.put('crate', P.x - 3, P.z + 1, {}); S.put('barrel', P.x - 4, P.z - 1, {}); S.put('coast_crab_pots', P.x + 2, P.z + 2, {});
@@ -481,26 +562,27 @@ const SETS = {
     ruin(S, P, 'round', 'desert_column_broken');
     if (!e) return;
     const [fx, fz] = e.face || [0, 1], px = Math.abs(fz), pz = Math.abs(fx), rot = Math.atan2(fx, fz);
-    P.x = Math.round(e.x + fx * 3); P.z = Math.round(e.z + fz * 3);
-    S.w.kit.push({ k: 'desert_arch', x: e.x - fx * 0.6, z: e.z - fz * 0.6, rot, s: 1.35, solid: false });
+    P.x = Math.round(e.x - fx * 3); P.z = Math.round(e.z - fz * 3);
+    for (const pl of S.w.places || []) if (pl.name === P.name) { pl.cx = P.x; pl.cz = P.z; }
+    S.w.kit.push({ k: 'desert_arch', x: e.x + fx * 0.6, z: e.z + fz * 0.6, rot: rot + Math.PI, s: 1.35, solid: false, own: 1 });
     for (const s of [-1, 1]) {
-      S.put('desert_column_buried', e.x + fx * 2 + px * s * 4.2, e.z + fz * 2 + pz * s * 4.2, { rot: rot + s * 0.4, soft: true });
-      S.put('desert_column_standing', e.x + fx * 1.2 + px * s * 2.8, e.z + fz * 1.2 + pz * s * 2.8, { rot, sy: 0.6 + s * 0.15, soft: true });
+      S.put('desert_column_buried', e.x - fx * 2 + px * s * 4.2, e.z - fz * 2 + pz * s * 4.2, { rot: rot + s * 0.4, soft: true });
+      S.put('desert_column_standing', e.x - fx * 1.2 + px * s * 2.8, e.z - fz * 1.2 + pz * s * 2.8, { rot, sy: 0.6 + s * 0.15, soft: true });
     }
-    S.put('desert_statue_feet', e.x + fx * 4 + px * 6.5, e.z + fz * 4 + pz * 6.5, { rot, s: 0.75, soft: true });
-    S.put('desert_dune', e.x + fx * 4 - px * 5, e.z + fz * 4 - pz * 5, { rot, solid: false });
+    S.put('desert_statue_feet', e.x - fx * 4 + px * 6.5, e.z - fz * 4 + pz * 6.5, { rot, s: 0.75, soft: true });
+    S.put('desert_dune', e.x - fx * 4 - px * 5, e.z - fz * 4 - pz * 5, { rot, solid: false });
   },
-  'glasssea.oasis': (S, P) => { S.put('desert_awning', P.x + 5, P.z - 3, { rot: -0.5 }); S.put('desert_jars', P.x + 6, P.z - 1, {}); S.put('desert_tent', P.x - 6, P.z - 2, { rot: 0.6 }); },
+  'glasssea.oasis': (S, P) => { S.put('desert_well', P.x + 3, P.z + 5, { rot: 0 }); S.put('desert_awning', P.x + 5, P.z - 3, { rot: -0.5 }); S.put('desert_jars', P.x + 6, P.z - 1, {}); S.put('desert_tent', P.x - 6, P.z - 2, { rot: 0.6 }); },
   // ---- the King's Road ----
   'kingsroad.toll': (S, P) => { ruin(S, P, 'L'); S.put('city_house_ruin_b', P.x - 3, P.z - 3, { rot: 0 }); S.put('city_wall_low', P.x + 3, P.z + 1, { rot: 0 }); S.put('city_wall_low', P.x + 5, P.z + 1, { rot: 0 }); S.put('crypt_lever', P.x + 2, P.z, {}); S.put('keep_hanging_cage', P.x - 4, P.z + 1, {}); S.put('travel_signpost_c', P.x - 2, P.z + 3, {}); },
-  'kingsroad.mile': (S, P) => { camp(S, P); S.put('travel_milestone', P.x, P.z - 1, { s: 2.4 }); for (const s of [-1, 1]) S.put('travel_milestone', P.x + s * 3, P.z + 1, { s: 1.2, rot: s }); S.put('travel_tent', P.x - 4, P.z - 3, { rot: 0.6 }); },
+  'kingsroad.mile': (S, P) => { camp(S, P); S.put('travel_milestone', P.x, P.z - 3, { s: 2.6 }); for (const s of [-1, 1]) S.put('travel_milestone', P.x + s * 3, P.z - 2, { s: 1.3, rot: s * 0.3 }); S.put('travel_tent', P.x - 5, P.z, { rot: 1.2 }); S.put('city_cart', P.x + 4, P.z + 1, { rot: 0.4 }); },
   // ---- the Greywood and the Downs ----
   'greywood.lodge': (S, P) => { ruin(S, P, 'long'); S.put('keep_stable', P.x - 3, P.z - 3, { rot: 0 }); S.put('city_house_ruin_a', P.x + 3, P.z - 3, { rot: 0 }); S.put('mtn_boulders', P.x - 6, P.z + 2, {}); S.put('keep_weapon_rack', P.x - 3, P.z + 1, { rot: 0.3 }); S.put('coast_net_rack', P.x + 3, P.z + 1, { rot: -0.3 }); S.put('table', P.x, P.z + 2, {}); S.put('city_barrels', P.x + 4, P.z - 1, {}); },
   'greywood.stones': (S, P) => { camp(S, P); ring(S, P, 4, 7, (x, z, a, k) => S.put(k % 3 ? 'mtn_spire_a' : 'desert_obelisk', x, z, { rot: a, s: k % 3 ? 0.6 : 0.5 })); S.put('crypt_altar', P.x, P.z, { rot: 0.3, s: 0.7 }); },
   'barrowdowns.ring': (S, P) => { camp(S, P); ring(S, P, 4.5, 9, (x, z, a, k) => S.put(k % 4 === 3 ? 'crypt_pillar_broken' : 'mtn_spire_a', x, z, { rot: a + 1.57, s: 0.55 + (k % 3) * 0.08 })); },
   'barrowdowns.dig': (S, P) => { ruin(S, P, 'round', 'crypt_rubble_b'); S.put('city_house_ruin_c', P.x - 4, P.z - 4, { rot: 0.3 }); S.put('crypt_stair_down', P.x, P.z - 2, { rot: 0, solid: false }); S.put('crypt_collapse', P.x - 3, P.z - 1, {}); S.put('crypt_urns', P.x + 3, P.z, {}); S.put('crypt_chest_large', P.x + 2, P.z + 2, { rot: 0.5 }); S.put('crypt_bone_heap', P.x - 2, P.z + 2, {}); S.put('travel_tent', P.x + 4, P.z - 3, { rot: -0.4 }); },
   // ---- the Black Marches ----
-  'marches.field': (S, P) => { camp(S, P); for (let k = 0; k < 9; k++) S.put(S.tag === 'v' && k % 3 === 0 ? 'keep_banner_red' : 'keep_banner_plain', P.x + (k % 3 - 1) * 2.5, P.z + (Math.floor(k / 3) - 1) * 2.5, { rot: -1.57 + (k % 2) * 0.3 }); },
+  'marches.field': (S, P) => { camp(S, P); for (let k = 0; k < 9; k++) if (k !== 4) S.put(S.tag === 'v' && k % 3 === 0 ? 'keep_banner_red' : 'keep_banner_plain', P.x + (k % 3 - 1) * 2.5, P.z + (Math.floor(k / 3) - 1) * 2.5, { rot: -1.57 + (k % 2) * 0.3 }); },
   'marches.works': (S, P) => { ruin(S, P, 'house'); S.put('fort_gear', P.x - 2, P.z - 2, { rot: 0.3 }); S.put('keep_wall_broken', P.x + 2, P.z - 3, { rot: 0 }); S.put('city_cart', P.x + 3, P.z + 1, { rot: 1 }); S.put('keep_weapon_rack', P.x - 3, P.z + 2, {}); S.put('volc_charred_frame', P.x, P.z + 3, { rot: 0.2, s: 0.8 }); },
   // ---- the Ember Road ----
   'emberroad.halt': (S, P) => { ruin(S, P, 'cross'); S.put('volc_charred_frame', P.x, P.z - 3, { rot: 0 }); for (let k = -3; k <= 3; k += 2) S.put('fort_rail', P.x + k, P.z + 1, { rot: Math.PI / 2, solid: false }); S.put('fort_rail_end', P.x + 5, P.z + 1, { rot: -Math.PI / 2 }); S.put('fort_ore_cart', P.x - 1, P.z + 1, { rot: Math.PI / 2 }); S.put('volc_slag_heap', P.x - 4, P.z - 1, {}); },
@@ -558,10 +640,10 @@ const ARENAS = {
   tidewrack: (S, A) => {
     strip(S, A);
     const { w, I } = S;
-    for (const [x, z] of S.near(A, 0, 9.5, (x, z) => w.inMap(x, z) && !w.wall?.[I(x, z)] && w.type[I(x, z)] !== T.WATER)) w.type[I(x, z)] = (x * 3 + z) % 5 ? T.SAND : T.FEN;
-    S.put('coast_belfry_drowned', A.x, A.z - 4, { rot: 0, s: 1.1 });
-    S.w.kit.push({ k: 'plane_great_bell', x: A.x, z: A.z - 4, rot: 0, s: 1.0, y: 1.6, bell: 'south', solid: false });
-    S.light(A.x, A.z - 4, 3, 0xd8e8ff, 9, 1);
+    for (const [x, z] of S.near(A, 0, 9.5, (x, z) => w.inMap(x, z) && !w.wall?.[I(x, z)] && w.type[I(x, z)] !== T.WATER)) w.type[I(x, z)] = (x * 3 + z) % 5 ? T.FEN : T.DIRT;
+    const b = S.put('coast_belfry_drowned', A.x, A.z - 4, { rot: 0, s: 1.1, own: 1 }) || S.put('coast_belfry_drowned', A.x, A.z - 4, { rot: 0, s: 1.1, own: 1, solid: false, any: true });
+    if (S.tag === 't') S.w.kit.push({ k: 'plane_great_bell', x: b.x, z: b.z, rot: 0, s: 1.0, y: 1.8, bell: 'south', solid: false });
+    S.light(b.x, b.z, 3, 0xd8e8ff, 9, 1);
     ring(S, A, 8, 8, (x, z, a, k) => S.put(k % 2 ? 'coast_piles' : 'coast_reeds_b', x, z, { rot: a, solid: false }));
     S.put('coast_boat_wreck', A.x + 6, A.z + 3, { rot: 1 });
   },
@@ -569,22 +651,26 @@ const ARENAS = {
   emberroad: (S, A) => { strip(S, A); for (const dz of [-3, 3]) for (let k = -4; k <= 4; k += 2) S.put('fort_rail', A.x + k, A.z + dz, { rot: Math.PI / 2, solid: false }); for (const dz of [-3, 3]) { S.put('fort_rail_end', A.x - 6, A.z + dz, { rot: Math.PI / 2 }); S.put('fort_ore_cart', A.x + 5, A.z + dz, { rot: Math.PI / 2 }); } S.put('volc_slag_heap', A.x - 6, A.z, {}); S.put('volc_smelter', A.x + 7, A.z - 1, { rot: -1.57 }); fires(S, A, 7.5, 4, 'brazier'); },
   // Kingsbridge: the fight is on the bridge, the river either side
   kingsroad: (S, A) => {
+    // the river across the arena and the old bridge over it: the fight is on the deck and its two ends
     strip(S, A);
     const { w, I } = S;
-    for (const [x, z] of S.near(A, 0, 9, (x, z) => w.inMap(x, z))) {
-      const i = I(x, z);
-      if (Math.abs(x - A.x) > 4 || w.wall?.[i]) continue;
-      if (Math.abs(z - A.z) <= 2) { w.type[i] = T.PLANK; continue; }
-      if (!S.keep[i] && !w.packs.some((p) => p.members.some((m) => m.x === x && m.z === z))) { w.type[i] = T.WATER; w.block[i] = 1; w.h[i] = Math.min(w.h[i], 0); }
+    for (const [x, z] of S.near(A, 0, 11.5, (x, z) => w.inMap(x, z) && Math.abs(x - A.x) <= 6)) {
+      const i = I(x, z), dz = Math.abs(z - A.z), dx = Math.abs(x - A.x);
+      if (w.wall?.[i] || w.type[i] === T.VOID) continue;
+      if (dz <= 2) { if (!w.block[i]) w.type[i] = T.PLANK; continue; }
+      if (dx <= 3 && !S.keep[i] && !w.packs.some((p) => p.members.some((m) => Math.abs(m.x - x) <= 1 && Math.abs(m.z - z) <= 1))) { w.type[i] = T.WATER; w.block[i] = 1; w.h[i] = Math.min(w.h[i], w.h[I(A.x, A.z)]); }
     }
-    for (let k = -1; k <= 1; k++) w.kit.push({ k: 'city_bridge', x: A.x + k * 3, z: A.z, rot: Math.PI / 2, sx: 2.3, sz: 0.75, y: -0.78, solid: false, bridge: true });
-    for (const s of [-1, 1]) for (const dx of [-4, 4]) S.put('city_lamp', A.x + dx, A.z + s * 2.6, { solid: false, any: true });
+    for (let k = -1; k <= 1; k++) w.kit.push({ k: 'city_bridge', x: A.x + k * 4.33, z: A.z, rot: Math.PI / 2, sx: 2.3, sz: 1.06, y: 0.02, solid: false, bridge: true });
+    for (const s of [-1, 1]) for (const dx of [-6, 6]) S.put('city_lamp', A.x + dx, A.z + s * 2.7, { solid: false, any: true });
   },
   // the White Glade: pale stones and dead trees round a bare floor
   greywood: (S, A) => { strip(S, A); ring(S, A, 7.8, 8, (x, z, a, k) => S.put(k % 2 ? 'mtn_pine_snag' : 'crypt_statue_mourner', x, z, { rot: a + Math.PI })); },
   // the Great Mound: the barrow's top, ringed by stones, its door
   barrowdowns: (S, A) => {
+    // (the mound itself: its top a step and a half above the downs, its sides a half-step at a time)
     strip(S, A);
+    { const { w, I } = S, h0 = w.h[I(A.x, A.z)];
+      for (const [x, z, d] of S.near(A, 0, 9.5, (x, z) => w.inMap(x, z) && !w.wall?.[I(x, z)] && w.type[I(x, z)] !== T.WATER && Math.abs(w.h[I(x, z)] - h0) <= 1)) w.h[I(x, z)] = h0 + (d <= 6.5 ? 3 : d <= 8 ? 2 : 1); }
     ring(S, A, 8.3, 12, (x, z, a, k) => S.put('mtn_spire_a', x, z, { rot: a, s: 0.6 + (k % 3) * 0.1 }));
     S.put('crypt_sarcophagus_b', A.x, A.z - 4, { rot: 0, s: 1.3 }); S.put('crypt_stair_down', A.x + 6, A.z - 4, { rot: -0.8, solid: false });
     fires(S, A, 5.5, 3, 'brazier');
@@ -625,7 +711,7 @@ const ARENAS = {
     strip(S, A);
     const R = (A.r || 7) + 2;
     S.put('plane_rose_gable', A.x, A.z - R - 1, { rot: 0, solid: false, any: true });
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) S.put('plane_cathedral_arch', A.x + s * (R + 0.5), A.z - R + 3 + k * 5.4, { rot: s * Math.PI / 2, s: 0.95, solid: false, any: true });
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) S.put('plane_cathedral_arch', A.x + s * (R + 0.5), A.z - R + 3 + k * 5.4, { rot: s * Math.PI / 2, s: 0.95, solid: false, any: true, own: s > 0 ? 1 : 0 });
     S.put('plane_mirror_pool', A.x, A.z + 1, { s: 1.4, solid: false });
     for (let k = 0; k < 5; k++) S.w.kit.push({ k: 'plane_pillar_floating', x: A.x + (k - 2) * 3.2, z: A.z - R + 2 + (k % 2) * 3, rot: k, y: 2 + k % 3, solid: false });
   },
@@ -642,20 +728,24 @@ const ARENAS = {
 function hollow(w) {
   const inn = w.buildings?.find((b) => b.id === 'inn');
   if (!inn) return;
+  // (in a row along the lane before its door, four tiles apart, clear of the door itself and of where anyone stands)
   const I = w.I, f = inn.front, spots = [];
-  for (let dz = 2; dz <= 7 && spots.length < 4; dz++) for (let dx = -7; dx <= 7 && spots.length < 4; dx += 1) {
+  const clear = (x, z) => w.inMap(x, z) && !w.block[I(x, z)] && !w.road[I(x, z)];
+  const folk = (x, z) => w.stand && [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => w.stand.has(I(x + a, z + b))));
+  const c = [];
+  for (const dz of [2, 3]) for (let dx = -16; dx <= 16; dx++) {
     const x = f.x + dx, z = f.z + dz;
-    if (!w.inMap(x, z) || w.block[I(x, z)] || w.road?.[I(x, z)] || Math.abs(dx) < 2) continue;
-    if (spots.some(([a, b]) => Math.abs(a - x) < 3 && Math.abs(b - z) < 3)) continue;
-    if (w.stand && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]].some(([a, b]) => w.stand.has(I(x + a, z + b)))) continue;
-    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => !w.block[I(x + a, z + b)]).length < 4) continue;
-    spots.push([x, z]);
+    if (Math.abs(dx) < 3 || !clear(x, z) || [-1, 1].some((a) => w.road[I(x + a, z)]) || folk(x, z)) continue;
+    c.push([x, z, Math.abs(dx) + dz * 0.1]);
   }
+  c.sort((a, b) => a[2] - b[2]);
+  for (const [x, z] of c) if (spots.length < 4 && !spots.some(([a, b]) => Math.abs(a - x) < 4 && Math.abs(b - z) < 3)) spots.push([x, z]);
+  spots.sort((a, b) => a[0] - b[0]);
   ['north', 'east', 'south', 'west'].forEach((d, k) => {
     const s = spots[k]; if (!s) return;
     const [x, z] = s;
-    w.kit.push({ k: 'plane_bell_frame', x, z, rot: 0, s: 0.9, solid: true }); w.block[I(x, z)] = 1;
-    w.kit.push({ k: 'plane_great_bell', x, z, rot: 0, s: 0.9, y: 0.9 * 1.55, hung: d, solid: false });
-    w.kit.push({ k: 'plane_great_bell', x: x + 1.3, z: z + 0.6, rot: 0.4, s: 0.8, brought: d, solid: false });
+    w.kit.push({ k: 'plane_bell_frame', x, z, rot: 0, s: 0.85, solid: true }); w.block[I(x, z)] = 1;
+    w.kit.push({ k: 'plane_great_bell', x, z, rot: 0, s: 0.85, y: 0.85 * 1.55, hung: d, solid: false });
+    w.kit.push({ k: 'plane_great_bell', x: x + 1.2, z: z + 0.5, rot: 0.4, s: 0.7, brought: d, solid: false });
   });
 }

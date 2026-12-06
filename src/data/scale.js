@@ -13,8 +13,8 @@ export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n
 // itself loses from about level 20.
 // FOE: [level, how many times over] for life and armour, and for harm, drawn straight between the marks.
 export const FOE = {
-  hp: [[1, 3.4], [5, 3.5], [12, 4.6], [30, 5.0], [50, 5.1], [80, 5.2], [120, 5.3], [160, 5.3], [200, 5.3]],
-  atk: [[1, 3.0], [5, 2.9], [12, 2.9], [30, 2.7], [50, 2.25], [80, 2.35], [120, 2.45], [160, 2.5], [200, 2.5]],
+  hp: [[1, 3.4], [5, 3.5], [12, 4.4], [30, 4.9], [50, 5.1], [80, 5.1], [120, 5.2], [160, 5.0], [200, 5.0]],
+  atk: [[1, 3.0], [5, 2.9], [12, 2.7], [30, 2.8], [50, 2.15], [80, 2.3], [120, 2.45], [160, 2.25], [200, 2.2]],
 };
 const ramp = (pts, L) => {
   if (L <= pts[0][0]) return pts[0][1];
@@ -27,14 +27,15 @@ export const foeGrowth = foeLife;
 /** A kind's Speed at level L: three tenths again by level 90 and six by 200, as a tended party's grows (the tree's
  *  and the kit's Speed), so the dead still get about six turns to a hero's seven. Quick kinds stay quicker than slow
  *  ones, by about half what their weights say, so that one land's packs do not take twice another's turns. */
-export const foeSpeed = (base, L) => Math.round((3.5 + 0.63 * base) * (1 + 0.3 * Math.min(1, (L - 1) / 89) + 0.3 * Math.max(0, Math.min(1, (L - 90) / 110))));
+export const foeSpeed = (base, L) => Math.round((3.2 + 0.58 * base) * (1 + 0.3 * Math.min(1, (L - 1) / 89) + 0.3 * Math.max(0, Math.min(1, (L - 90) / 110))));
 
 /** Experience for putting down one of the dead of level L (before its kind's weight). */
 export const killXp = (L) => Math.round(10 + 6 * L + 0.04 * L * L);
-/** About how many on-level fights a level takes: one at first, some sixty-five by 150, a hundred by 200 (so that, at
- *  the rate tools/pace.mjs measured, level 150 is about two days of auto-play at 1x and 200 about four; it was three
- *  and six when 1x was half the speed the fights were built at). */
-export const fightsFor = (L) => 1 + 0.021 * L ** 1.6;
+/** About how many on-level fights a level takes: one at first, some forty by 100, then half as many again by the story's
+ *  end at 150 and twice from 175 on, in the Long Dark, whose floors are new each time (the zones before it come back
+ *  after a rest, re-rolled, but a zone walked a dozen times over is a treadmill). At the rate tools/pace.mjs measured
+ *  the story's end is about two days of auto-play at 1x and 200 about five. */
+export const fightsFor = (L) => (1 + 0.021 * L ** 1.6) * (1 + 0.5 * Math.max(0, Math.min(1, (L - 100) / 50)) + 0.5 * Math.max(0, Math.min(1, (L - 150) / 25)));
 /** How many of the dead an on-level fight is taken to hold (the first packs are twos and threes). */
 export const packAt = (L) => Math.min(4.2, 1.8 + 0.2 * L);
 export const xpNeed = (L) => Math.round(killXp(L) * packAt(L) * fightsFor(L));

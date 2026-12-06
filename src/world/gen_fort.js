@@ -20,7 +20,10 @@ export function genFortress(zone, seed) {
   // the drop: lava, black water or nothing, well below every floor; nothing is built in it
   const drop = (i, below) => { c.block[i] = 1; c.keep[i] = 1; P.no[i] = 1; if (deep === 'lava') { c.type[i] = T.LAVA; c.h[i] = below - 4; } else if (deep === 'water') { c.type[i] = T.WATER; c.h[i] = below - 3; } else { c.type[i] = T.VOID; c.h[i] = below - 6; } };
   const ex = Math.round(c.x0 + c.W * (0.32 + c.r() * 0.36));
-  const entry = put(P, room(P, 'rect', ex - 9, c.z1 - 17, 19, 11, { role: 'entry' }));
+  // the muster hall, the way in, each spine's own: a narthex before the gallery, a round landing at the shaft's head,
+  // a cross of a gatehall before the ring
+  const [eK, eW, eD] = { gallery: ['rect', 13, 15], shaft: ['oct', 17, 13], ring: ['cross', 23, 13] }[spine] || ['rect', 19, 11];
+  const entry = put(P, room(P, eK, ex - (eW >> 1), c.z1 - 6 - eD, eW, eD, { role: 'entry' }));
   const ctx = { area, entry, plan: spine, hallKind, fill: zone.endless ? 0.2 : 0.24, kinds: [['rect', 7, 12], ['oct', 9, 13], ['L', 9, 13], ['cross', 11, 13], ['rect', 4, 18]] };
   let bridgeAt = null, wing = null, hallLow = 0;
 
@@ -121,7 +124,13 @@ export function genFortress(zone, seed) {
     cc.pois.wing = w ? { x: w.cx, z: w.cz } : { x: entry.cx, z: entry.z0 };
   };
   void hallLow;
-  // the muster hall: columns down either side, its banners
-  for (let z = entry.z0 + 2; z <= entry.z1 - 2; z += 3) for (const s of [-1, 1]) kit(c, 'pillar', entry.cx + s * 6, z, { h: 3.2 });
+  // the muster hall's columns: down either side of the narthex, in a ring round the landing (the winch's chains in the
+  // middle), at the corners of the cross
+  if (spine === 'gallery') { for (let z = entry.z0 + 2; z <= entry.z1 - 2; z += 3) for (const s of [-1, 1]) kit(c, 'pillar', entry.cx + s * 4, z, { h: 3.2, big: 1 }); }
+  else if (spine === 'shaft') {
+    for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2, x = Math.round(entry.cx + Math.sin(a) * 5.5), z = Math.round(entry.cz + Math.cos(a) * 4); if (Math.abs(x - entry.cx) > 1 && entry.has(x, z)) kit(c, k % 2 ? 'pillar' : 'brazier', x, z, { h: 3.2 }); }
+    kit(c, 'chains', entry.cx, entry.cz, { solid: false }); kit(c, 'grate', entry.cx, entry.cz - 1, { solid: false });
+  } else if (spine === 'ring') { const ax = Math.floor(eW * 0.2), az = Math.floor(eD * 0.2) + 2; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (entry.has(entry.cx + sx * ax, entry.cz + sz * az)) kit(c, 'pillar', entry.cx + sx * ax, entry.cz + sz * az, { h: 3.4, big: 1 }); for (const s of [-1, 1]) if (entry.has(entry.cx + s * (ax + 4), entry.cz)) fire(c, entry.cx + s * (ax + 4), entry.cz, 'brazier', { big: 1 }); }
+  else for (let z = entry.z0 + 2; z <= entry.z1 - 2; z += 3) for (const s of [-1, 1]) kit(c, 'pillar', entry.cx + s * 6, z, { h: 3.2 });
   return finishRooms(c, P, zone, ctx);
 }

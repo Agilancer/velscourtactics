@@ -1,7 +1,7 @@
-// Built above ground: keeps and a dead city. A keep stands in its land: a road up to the gatehouse, a curtain wall
-// with towers at its corners, an outer ward (stores, stables, the well), a second wall and gate, and in the inner
-// ward the great hall on the keep's axis with the chapel and the undercroft either side. A city is streets on a
-// grid inside its wall: the avenue from the gate to the market, the market's square, the steps at the far end.
+// Built above ground: keeps and a dead city. A keep is laid by its own plan (world/gen_keep.js: a mountain hold of
+// courts, an island at the end of a causeway, a mesa cut in terraces, a palace on a plane, a processional nave). A
+// city is streets on a grid inside its wall: the avenue from the gate to the market, the market's square, the steps
+// at the far end.
 import { vnoise } from '../core/util.js';
 import { T, groundType } from './map.js';
 import { N, grid, floor, disc, rect, kit, light, fire, chest, flood, populate, seal, addExit } from './gen.js';

@@ -219,14 +219,18 @@ export class Quests {
   async play(scene) {
     const lines = sceneLines(this.st, scene);
     if (!lines.length) return;
+    await this.calm();
     this.idle = 0;
     await this.g.ui.dialog(lines);
   }
+  /** The story waits for a fight to be over: a scene or a fork is never put over one (it would stop the fight's HUD). */
+  async calm() { while (this.g.battle) await new Promise((r) => setTimeout(r, 250)); }
   /** A fork in the story. It waits for the player; under auto-play a minute's clock runs and the first is taken (not
    * for a choice with `clock: false`: that one waits for the player, auto-play or not). */
   async choose(c) {
     const g = this.g, st = this.st, sto = this.sto;
     if (sto.flags[c.id] != null) return;
+    await this.calm();
     const opts = c.options.filter((o) => cond(st, o.when)), secs = c.clock === false ? 0 : 60;
     let got = await g.ui.choose(c.title, c.sub || '', opts.map((o) => ({ name: o.name, desc: o.desc, value: o })), secs, secs ? ' Auto-play will take the first in a minute. Choose now if you want a say.' : '');
     if (!got || !got.id) got = opts[0];
