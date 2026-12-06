@@ -200,7 +200,7 @@ export function genOpen(zone, seed) {
     let k = 1 + vnoise(x * 0.07, z * 0.07, seed + 17) * 3.5;
     if (c.keep[i] === 2 || c.type[i] === T.WATER || c.type[i] === T.LAVA) k += c.type[i] === T.WATER && c.keep[i] && seaGap(x, z) < 0 ? Infinity : 14;   // a bridge
     else if (c.block[i]) return Infinity;
-    if (mountain) { const d = Math.abs(lvl[i] - lvl[j]); if (d > 1) return Infinity; if (d) k += 26; if (c.keep[i] !== 2 && c.keep[j] !== 2 && false) k += 0; }
+    if (mountain) { const d = Math.abs(lvl[i] - lvl[j]); if (d > 1) return Infinity; if (d) k += 26; }
     if (c.road[i]) k *= 0.35;
     void wide;
     return k;
