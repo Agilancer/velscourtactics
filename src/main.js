@@ -1,5 +1,8 @@
 // VELSCOUR TACTICS. Boots the world, then hands over to whichever of walking, talking or fighting is going on.
-import { buildWorld, TOWN } from './world/map.js';
+import { TOWN } from './world/map.js';
+import { buildZone } from './world/build.js';
+import { Travel } from './game/travel.js';
+import { Quests, boardOpen } from './game/quests.js';
 import { Renderer } from './world/render.js';
 import { FX } from './gfx/fx.js';
 import { Touches } from './core/pinch.js';
@@ -15,8 +18,9 @@ import { loadManifest } from './gfx/models.js';
 import { HEROES, OPENING, WELL_LINES, CHEST_LINE, CRYPT } from './data/cast.js';
 import { QUESTS, ZOMBIES, KIND, RIVAL_NAMES } from './data/enemies.js';
 import { CLASSES } from './data/classes.js';
-import { WEAPONS, CONSUMABLES, makeItem, itemName, itemValue, enhanceCost, tierForLevel, RARITY } from './data/items.js';
-import { PARTY_MAX, SLOTS, newState, load, save, recruit, restAll, startQuest, questReady, heroStats, gainXp, lead, partyHeroes, upgradeSlot, itemWorth, addToBag, setBoons } from './game/party.js';
+import { WEAPONS, CONSUMABLES, makeItem, itemName, tierForLevel, RARITY, consumPrice } from './data/items.js';
+import { PARTY_MAX, SLOTS, newState, load, save, recruit, restAll, startQuest, questReady, heroStats, gainXp, lead, partyHeroes, addToBag, setBoons, chores, grantPointsAll } from './game/party.js';
+import { expedsDue, studyDue } from './game/camp.js';
 import { note, fresh, unread } from './game/chronicle.js';
 import { sound, sfx } from './core/audio.js';
 import { music } from './core/music.js';
@@ -29,7 +33,7 @@ const an = (name) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 
 class Game {
   constructor() {
-    this.world = buildWorld();
+    this.world = buildZone('hollow');   // (the world is zones: world/zones.js; game/travel.js goes between them)
     this.canvas = document.getElementById('view');
     this.r = new Renderer(this.canvas, this.world);
     this.r.fx = new FX(this.r);    // the fight's sparks, flashes and shakes (src/gfx/fx.js)
@@ -39,18 +43,20 @@ class Game {
     this.tweens = [];
     this.st = null; this.explore = null; this.battle = null;
     this.auto = new Auto(this);
+    this.travel = new Travel(this);
+    this.quests = new Quests(this);   // (the story: game/quests.js, its words data/story.js)
     this.banter = new Banter(this);
     this.hudT = 0;
     // the fight's speed button: 2x is the pace the fights were built at, 1x half that (remembered, like Sound)
     this.fightSpeed = 1;
-    try { if (localStorage.getItem('vt.pace') === '2') this.fightSpeed = 2; } catch { /* no storage: 1x */ }
+    try { const v = +localStorage.getItem('vt.pace'); if (v === 2 || v === 3) this.fightSpeed = v; } catch { /* no storage: 1x */ }
     // a slow look round the Hollow behind the title
     this.r.follow(this.world.well.x, 0, this.world.well.z, 0, true);
 
     this.input.on('jump', () => { if (this.mode === 'explore') { if (this.explore.step) this.explore.jumpQueued = true; else if (!this.input.dir()) this.explore.hopInPlace(); else this.explore.jumpQueued = true; this.autoPause(); } else if (this.mode === 'battle') this.battle.back(); });
     this.input.on('act', () => { if (this.mode === 'talk') this.ui.onAct?.(); else if (this.mode === 'battle') this.battle.confirm(); else if (this.mode === 'explore') this.explore.interact(); });
-    this.input.on('back', () => { if (this.mode === 'menu') this.ui.close(); else if (this.mode === 'battle') this.battle.back(); });
-    this.input.on('menu', () => { if (this.mode === 'explore') this.ui.openPanel('party'); else if (this.mode === 'menu') this.ui.close(); });
+    this.input.on('back', () => { if (this.ui.isOpen()) this.ui.close(); else if (this.mode === 'battle') this.battle.back(); });
+    this.input.on('menu', () => { if (this.ui.isOpen()) this.ui.close(); else if (this.mode === 'explore' || this.st?.auto) this.ui.openPanel('party'); });
     this.input.on('auto', () => this.toggleAuto());
     this.input.on('speed', () => { if (this.battle) this.toggleSpeed(); });
     this.input.on('call', () => { this.battle?.callKey(); });
@@ -84,11 +90,11 @@ class Game {
 
   tween(dur, fn) { return new Promise((res) => this.tweens.push({ t: 0, dur: dur / (this.st?.auto ? 1.6 : 1), fn, res })); }
 
-  /** How fast a fight's clock runs against the real one: 1 at 2x, 0.5 at 1x, and 1 outside a fight. Every wait,
-   * tween, animation and effect in a fight goes by it (Battle.wait and Battle.later for the timers). */
-  get pace() { return this.battle ? this.fightSpeed / 2 : 1; }
+  /** How fast a fight's clock runs against the real one: 1 at 1x (the speed the fights were built at), 2 at 2x, and 1
+   * outside a fight. Every wait, tween, animation and effect in a fight goes by it (Battle.wait and Battle.later). */
+  get pace() { return this.battle ? this.fightSpeed : 1; }
   toggleSpeed() {
-    this.fightSpeed = this.fightSpeed === 2 ? 1 : 2; sfx.ui();
+    this.fightSpeed = this.fightSpeed >= 3 ? 1 : this.fightSpeed + 1; sfx.ui();          // (1x, 2x, 3x and round)
     try { localStorage.setItem('vt.pace', String(this.fightSpeed)); } catch { /* no storage */ }
     this.ui.refresh();
   }
@@ -101,8 +107,8 @@ class Game {
     this.tweens = this.tweens.filter((tw) => tw.t < 1);
     if (this.mode === 'title') { const t = performance.now() / 9000; this.r.follow(this.world.well.x + Math.cos(t) * 9, 0, this.world.well.z + Math.sin(t) * 7, dt); }
     else if (this.battle) this.battle.update(fdt, dt);
-    else if (this.explore) { this.auto.update(dt); this.explore.update(dt); if (this.mode === 'explore') this.cryptWatch(); }
-    if (this.st) this.banter.update(dt);
+    else if (this.explore) { this.auto.update(dt); this.explore.update(dt); if (this.vista) this.frameVista(dt); if (this.mode === 'explore') this.cryptWatch(); this.quests.update(dt); }
+    if (this.st) { this.banter.update(dt); if (this.explore) this.st.clock = (this.st.clock || 0) + real; }   // (the clock expeditions are out on)
     this.r.tick(dt);
     this.r.fx.pace = pace;
     this.r.fx.update(real * pace);
@@ -110,7 +116,7 @@ class Game {
     dt = real;
     const set = this.place(), fight = this.mode === 'battle' || this.mode === 'alert';
     music.update(dt, { set, fight });
-    ambience.update(dt, { on: !!this.explore && !title.up, set, fight, ear: this.r.target, world: this.world });
+    ambience.update(dt, { on: !!this.explore && !title.up, set: this.travel.bed() || set, fight, ear: this.r.target, world: this.world });
     this.ui.tick(dt);
     if ((this.hudT -= dt) <= 0 && this.st) { this.hudT = 0.25; this.ui.refresh(); }
   }
@@ -120,6 +126,7 @@ class Game {
   place() {
     const L = this.explore?.leader;
     if (!L) return null;
+    if (this.travel.away) return this.world.look?.set || 'deep';
     if (this.world.inTown(L.x, L.z)) return 'hollow';
     const dx = Math.max(TOWN.x0 - L.x, 0, L.x - TOWN.x1), dz = Math.max(TOWN.z0 - L.z, 0, L.z - TOWN.z1);
     return Math.hypot(dx, dz) > 26 ? 'deep' : 'pines';
@@ -130,7 +137,8 @@ class Game {
   continueGame() { this.begin(load()); }
   begin(st) {
     this.st = st; setBoons(st);
-    this.explore = new Explore(this);
+    this.travel.begin(st);                                // (the party where it was left: Explore, in its zone)
+    this.quests.begin();
     this.mode = 'explore';
     this.r.setChests(st.opened);
     this.ui.showHud(true); this.ui.refresh();
@@ -141,21 +149,38 @@ class Game {
     this.explore.updatePrompt();
     if (!st.flags.opened) this.opening();
     else music.play();
-    if (st.flags.opened) this.ui.banner(this.explore.inTown ? 'Herrington Hollow' : this.world.regionAt(L.x, L.z).name, `Day ${st.day}`);
+    if (st.flags.opened) this.ui.banner(this.explore.inTown ? 'Herrington Hollow' : this.travel.away ? this.world.zone.name : this.world.regionAt(L.x, L.z).name, `Day ${st.day}`);
     this.ui.setAuto(st.auto ? 'Thinking' : null);
     if (st.flags.opened) this.offerBoon();                // a boon still owed when the game was put down
   }
+  // The first night is on the Long Road where it comes down out of the pines, short of the trees round the Hollow:
+  // Lisandra walking beside the player, the view leaning down the road to the roofs while she talks and asks, then
+  // back to the party, who go on from there (the first errand is in the pines behind them; then down into the Hollow).
   async opening() {
-    const st = this.st;
+    const st = this.st, w = this.world, ex = this.explore;
     music.intro();
+    if (w.inst === 'hollow' && (w.inTown(ex.leader.x, ex.leader.z, 4) || Math.max(Math.abs(ex.leader.x - w.start.x), Math.abs(ex.leader.z - w.start.z)) > 12)) ex.teleport(w.start.x, w.start.z);
+    recruit(st, 'lisandra');
+    this.partyChanged(false);
+    // (the view slides up the road to the Hollow's gate and draws out a little, so the party is at its foot, the roofs above)
+    this.vista = { x: w.roads ? w.roads.s(TOWN.z1) : TOWN.cx, z: TOWN.z1, k: 0, to: 1, zoom: this.r.zoom };
     await this.ui.dialog(OPENING);
     music.endIntro(5);
     st.flags.opened = true;
-    recruit(st, 'lisandra');
-    startQuest(st, 'first');
-    this.partyChanged();
-    this.ui.banner('What Walks in the Pines', 'Put down two of the dead, south of the road');
     save(st);
+    await this.quests.opening();                          // (who you buried, and the first errand)
+    this.vista.to = 0;
+  }
+  // the opening's view: from the party toward the Hollow (k 0..1) and back, eased, over the camera's own following
+  frameVista(dt) {
+    const v = this.vista, L = this.explore?.leader?.model.position;
+    if (!v || !L) return;
+    const was = v.k;
+    v.k += Math.sign(v.to - v.k) * Math.min(Math.abs(v.to - v.k), dt / 1.8);
+    const e = v.k * v.k * (3 - 2 * v.k);
+    this.r.follow(L.x + (v.x - L.x) * e, L.y, L.z + (v.z - L.z) * e, 0, true);
+    if (v.k !== was) this.r.setZoom(v.zoom + (Math.max(v.zoom, 13.5) - v.zoom) * e);
+    if (!v.to && !v.k) this.vista = null;
   }
 
   // ---- auto-play ----
@@ -166,23 +191,30 @@ class Game {
     this.ui.setAuto(this.st.auto ? 'Thinking' : null);
     this.ui.chat.line('auto', '', this.st.auto ? 'Auto-play has the party. Its orders are under Orders.' : 'Auto-play stands down.');
     this.ui.refresh(); save(this.st);
-    if (this.st.auto) { if (this.mode === 'menu') this.ui.close(); if (this.battle) this.battle.takeOver(); if (this.mode === 'talk') (this.ui.onAuto || this.ui.onAct)?.(); }
-    else this.battle?.drawCall();
+    // (the book stays open over the game when auto-play comes on: that is where the player's own work is done)
+    if (this.st.auto) { if (this.mode === 'menu') this.ui.float(); if (this.battle) this.battle.takeOver(); if (this.mode === 'talk') (this.ui.onAuto || this.ui.onAct)?.(); }
+    else { this.ui.land(); this.battle?.drawCall(); this.ui.onManual?.(); }
   }
   autoPause() { if (this.st?.auto) this.auto.hold(); }
-  // Wear whatever in the bag is plainly better.
-  autoEquip() {
-    const st = this.st;
-    for (const h of partyHeroes(st)) for (const it of [...st.bag]) {
-      const slot = upgradeSlot(h, it);
-      if (!slot) continue;
-      st.bag.splice(st.bag.indexOf(it), 1);
-      if (h.equip[slot]) st.bag.push(h.equip[slot]);
-      h.equip[slot] = it; this.fixHp(h);
-      delete fresh(st).items[it.uid];
-      this.ui.toast(`${h.name.split(' ')[0]} puts on the ${itemName(it)}.`);
-      sfx.equip(it);
-    }
+  /** Debug: the party to a zone, whatever its gate says (game.goto('karnhold'), game.goto('longdark@5')). */
+  goto(zone, at) { return this.travel.goto(zone, at); }
+  // What is waiting on the player (auto-play does none of it): points for the tree, better kit in the bag, skills not
+  // yet on the bar, an expedition back, a kind of the dead ready to be studied. The HUD's badges count them; under
+  // auto-play one of the party says so now and then.
+  chores() {
+    const st = this.st, out = { pts: 0, up: 0, off: 0, camp: expedsDue(st) + studyDue(st), who: null };
+    for (const h of partyHeroes(st)) { const c = chores(st, h); out.pts += c.pts; out.up += c.up; out.off += c.off; if (!out.who && (c.pts || c.up)) out.who = h; }
+    return out;
+  }
+  remind() {
+    const st = this.st, c = this.chores();
+    if (!st.auto || (this.nagT || 0) > st.clock || this.ui.isOpen()) return;
+    const text = c.pts >= 3 && c.who ? `${c.who.name.split(' ')[0]} has ${chores(st, c.who).pts} points for the tree and nowhere to put them.`
+      : c.up >= 2 ? `There is better kit in the bag than what ${c.who ? c.who.name.split(' ')[0] + ' is' : 'some of us are'} wearing.`
+      : c.camp ? (expedsDue(st) ? 'Someone is back at the inn with what they found.' : 'We have seen enough of one kind of the dead to write it up.') : '';
+    if (!text) return;
+    this.nagT = st.clock + 240;
+    this.ui.chat.line('auto', '', text + ' (Party)');
   }
   fixHp(h) { const s = heroStats(h); h.hp = Math.min(h.hp, s.hp); if (CLASSES[h.cls].resource !== 'rage') h.mp = Math.min(h.mp, s.mp); }
   fixAll() { for (const h of Object.values(this.st.heroes)) this.fixHp(h); }
@@ -216,7 +248,7 @@ class Game {
     this.ui.banner(`Day ${st.day}`, 'Everyone wakes whole. So does everything in the pines.');
     this.banter.say('rest', { chance: 0.6 });
     save(st);
-    if (st.dread >= 100) this.gateFight();
+    if (st.dread >= 100 && !this.travel.away) this.gateFight();
   }
   // ---- the dead grow bolder (st.dread, 0..100): a little every day for each lord still standing, more for a fight
   // lost; less for a lord put down, a stray brought home, the gate held. It raises the level of the dead in the pines
@@ -278,26 +310,14 @@ class Game {
   boardAuto() {
     const st = this.st;
     let took = 0;
-    for (const q of QUESTS) if (q.from === 'board') { if (!st.quests[q.id]) { startQuest(st, q.id); delete fresh(st).quests[q.id]; took++; } if (questReady(st, q)) this.claimQuest(q); }
+    for (const q of QUESTS) if (q.from === 'board' && (st.quests[q.id] || boardOpen(st, q))) { if (!st.quests[q.id]) { startQuest(st, q.id); delete fresh(st).quests[q.id]; took++; } if (questReady(st, q)) this.claimQuest(q); }
     if (took) note(st, 'quest', `Read the bounty board and took ${took === 1 ? 'the one paper' : 'all ' + took + ' papers'} the Watch had up.`);
     this.ui.toast('You read the bounty board.');
   }
-  // Lisandra's own errands close themselves, wherever you are standing.
+  // The story: anything due is played now (game/quests.js), wherever the party is standing.
   async checkStory() {
-    const st = this.st;
     if (this.mode !== 'explore' || this.storyBusy) return;
-    for (const q of QUESTS) {
-      if (q.from !== 'lisandra' || !questReady(st, q)) continue;
-      this.storyBusy = true;
-      this.claimQuest(q);
-      await this.ui.dialog([['Lisandra', q.done]]);
-      const nxt = QUESTS.find((n) => n.from === 'lisandra' && !st.quests[n.id]);
-      if (nxt) { startQuest(st, nxt.id); await this.ui.dialog([['Lisandra', nxt.text], ['Lisandra', 'And read the bounty board in the square. The Watch pays by the head, and they are not fussy whose.']]); this.ui.banner(nxt.name, 'A new errand'); }
-      else await this.ui.dialog([['Lisandra', 'Four roads out of the Hollow, and every one of them goes somewhere worse. White north, red east, wet south, burnt west. Keep the pines thin first. The board will tell you when the Watch wants you farther out.']]);
-      this.storyBusy = false;
-      save(st);
-      return this.checkStory();
-    }
+    await this.quests.pump();
   }
 
   // ---- the old crypt: its name as you come into the clearing, and its own say the first time ----
@@ -320,7 +340,8 @@ class Game {
     const st = this.st;
     sfx.ui();
     if (t.kind === 'board') return this.ui.questPanel();
-    if (t.kind === 'well') { sfx.well(); return this.ui.dialog([['', pick(WELL_LINES)]]); }
+    if (t.kind === 'waystone') return this.travel.waystone();
+    if (t.kind === 'well') { sfx.well(); if (await this.quests.onFind('hollow.well')) return; return this.ui.dialog([['', pick(WELL_LINES)]]); }
     if (t.kind === 'chest') {
       const c = t.chest;
       if (st.opened[c.id]) return;
@@ -340,6 +361,7 @@ class Game {
       return;
     }
     const n = t.npc;
+    if (await this.quests.onTalk(n)) return;             // (the story speaks through them first, if it has something)
     const line = n.lines[n.li++ % n.lines.length];
     if (!n.shop && !n.hero) return this.ui.dialog([[n.name, line]]);
     if (!n.shop) return this.recruitNpc(n);
@@ -353,7 +375,9 @@ class Game {
 
   // ---- fighting ----
   startBattle(foes, alerted, opts = {}) {
-    this.ui.close();
+    // whoever holds the place may have something to say first (game/quests.js); the fight starts when it is said
+    if (!opts.told) { const said = this.quests.beforeFight(foes); if (said) { said.then(() => this.startBattle(foes, alerted, { ...opts, told: true })); return; } }
+    if (!this.ui.overlay) this.ui.close();
     this.ui.setPrompt(null); this.ui.battleMode(true);
     this.mode = 'battle';
     this.bringRound(foes);
@@ -405,14 +429,17 @@ class Game {
   endBattle(how, pos, slain, report = {}) {
     const st = this.st;
     if (how === 'apart') this.auto.noteApart(report.standing || []);
+    this.quests.onBattleEnd(how, report, slain);          // (kills counted where they were made, before any carrying home)
     this.battle = null; this.mode = 'explore';
     this.ui.battleMode(false);
     if (how === 'lose') {
       this.auto.noteLoss(pos.x, pos.z);
       restAll(st); st.day++;
       st.dread = Math.min(100, st.dread + 5);
+      if (report.kind === 'gate') st.dread = 70;           // (they went back to the trees with what they came for, for now)
       if (report.killer) this.makeRival(report.killer, report.where);
       this.newDay();
+      if (this.travel.away) this.travel.swap('hollow');     // (carried home, wherever it happened)
       const inn = this.world.buildings.find((b) => b.id === 'inn');
       this.explore.spawnFoes();
       this.explore.resume({ x: inn.front.x + 1, z: inn.front.z + 1 }, [], 2);
@@ -430,12 +457,13 @@ class Game {
       for (const id of report.lords || []) {
         st.dread = Math.max(0, st.dread - 30);
         st.boonDue = (st.boonDue || 0) + 1;
+        grantPointsAll(st, 2);                              // a lord down: two points for everyone's tree
         if (!music.stinger('triumph')) sfx.level();
         void id;
       }
     }
     this.auto.reset();
-    if (st.auto) this.autoEquip();
+    this.remind();
     const L = this.explore.leader;
     this.r.follow(L.x, this.world.y(L.x, L.z), L.z, 0, true);
     this.ui.refresh();
@@ -461,10 +489,10 @@ class Game {
   // ---- scores to settle: whichever of the dead did the most to put the party down gets a name, a level and a price ----
   makeRival(k, where) {
     const st = this.st;
-    if (k.lord || String(k.id).startsWith('gate')) return;
+    if (k.lord || /^(gate|story)/.test(String(k.id))) return;   // (the story's own dead are stood up for one errand)
     let r = st.rivals[k.id];
     const z = ZOMBIES[KIND[k.kind]];
-    if (r) { r.wins++; r.lvl = Math.min(r.lvl + 1, k.lvl + 3); r.day = st.day; r.bounty = Math.round(r.bounty * 1.4); }
+    if (r) { r.wins++; r.lvl = Math.max(r.lvl, Math.min(r.lvl + 1, lead(st).lvl + 3)); r.day = st.day; r.bounty = Math.round(r.bounty * 1.4); }   // (it grows, but not past three levels over the leader)
     else {
       const used = new Set(Object.values(st.rivals).map((o) => o.first));
       const first = pick(RIVAL_NAMES.filter((n) => !used.has(n)).concat(used.size >= RIVAL_NAMES.length ? RIVAL_NAMES : []));
@@ -486,7 +514,8 @@ class Game {
     this.auto.lost = this.auto.lost.filter((l) => Math.hypot(l.x - r.x, l.z - r.z) > 12);
   }
 
-  // ---- auto-play spends the gold (Orders: what the purse is for). Each returns true if it bought something. ----
+  // ---- auto-play keeps draughts in the bag if the orders say so (Orders: the purse). It buys nothing else: kit, the
+  // forge and the tree are the player's. ----
   // What would be bought next, and from whom: { npc, cost, why, buy } or null. Auto.goals asks; the errand's act does it.
   shopPlan() {
     const st = this.st, o = ordersOf(st), ex = this.explore, npc = (shop) => ex.npcs.find((n) => n.shop === shop);
@@ -494,29 +523,9 @@ class Game {
     const afford = (c) => st.gold >= c + keep;
     // draughts first, whatever the purse is for (unless it is being saved)
     if (o.purse !== 'save') {
-      for (const [k, want] of [['potion', 3], ['ether', 2]]) if ((st.consum[k] || 0) < want && afford(CONSUMABLES[k].price) && npc('inn'))
-        return { npc: npc('inn'), why: `${CONSUMABLES[k].name}s are low`, buy: () => { let n = 0; while ((st.consum[k] || 0) < want && afford(CONSUMABLES[k].price)) { st.gold -= CONSUMABLES[k].price; st.consum[k] = (st.consum[k] || 0) + 1; n++; } return `Bought ${n} ${CONSUMABLES[k].name}${n > 1 ? 's' : ''} at The Last Toll.`; } };
-    }
-    if (o.purse === 'kit') {
-      let best = null;
-      for (const shop of ['weapons', 'armor', 'rings']) {
-        if (!npc(shop)) continue;
-        for (const it of this.ui.stock(shop)) {
-          const cost = itemValue(it);
-          if (!afford(cost) || st.bag.length >= st.bagSize) continue;
-          for (const h of partyHeroes(st)) {
-            const slot = upgradeSlot(h, it);
-            if (!slot) continue;
-            const gain = (itemWorth(h, it) - itemWorth(h, h.equip[slot])) / Math.max(20, cost);
-            if (itemWorth(h, it) - itemWorth(h, h.equip[slot]) >= 3 && (!best || gain > best.gain)) best = { gain, shop, it, h, cost };
-          }
-        }
-      }
-      if (best) return { npc: npc(best.shop), why: `${an(itemName(best.it))} for ${best.h.name.split(' ')[0]}`, buy: () => { const L = this.ui.stock(best.shop); if (!L.includes(best.it) || st.gold < best.cost) return null; L.splice(L.indexOf(best.it), 1); st.gold -= best.cost; addToBag(st, best.it); this.autoEquip(); return `Bought ${an(itemName(best.it))} for ${best.h.name.split(' ')[0]}: ${best.cost} gold.`; } };
-    }
-    if (o.purse === 'forge' && npc('enhance')) {
-      const cand = partyHeroes(st).map((h) => h.equip.weapon).filter((it) => it && it.plus < 10).sort((a, b) => a.plus - b.plus)[0];
-      if (cand && afford(enhanceCost(cand))) return { npc: npc('enhance'), why: `the ${itemName(cand)} hammered`, buy: () => { const c = enhanceCost(cand); if (st.gold < c) return null; st.gold -= c; cand.plus++; this.fixAll(); sfx.forge(); return `Had the ${itemName(cand)} hammered to +${cand.plus}: ${c} gold.`; } };
+      const price = (k) => consumPrice(k, lead(st).lvl);
+      for (const [k, want] of [['potion', 3], ['ether', 2]]) if ((st.consum[k] || 0) < want && afford(price(k)) && npc('inn'))
+        return { npc: npc('inn'), why: `${CONSUMABLES[k].name}s are low`, buy: () => { let n = 0; while ((st.consum[k] || 0) < want && afford(price(k))) { st.gold -= price(k); st.consum[k] = (st.consum[k] || 0) + 1; n++; } return `Bought ${n} ${CONSUMABLES[k].name}${n > 1 ? 's' : ''} at The Last Toll.`; } };
     }
     return null;
   }

@@ -32,7 +32,11 @@ export const GROUND_TEX = {
   [T.RUIN]: DESERT + '12_ruined_flagstones.png',
   [T.CRYPT]: 'tex/crypt/cata_floor_c.webp', [T.DAIS]: 'tex/crypt/cata_floor4_c.webp', [T.GRAVE]: 'tex/crypt/cata_earth_c.webp',
   [CRYPT_SIDE]: 'tex/crypt/cata_block_c.webp',
+  // the zones' own (a zone's look, world/looks.js, says what each is painted with there; these when it does not)
+  [T.FLOOR]: 'tex/zone/market_flags_c.webp', [T.FLOOR2]: 'tex/zone/rich_flags_c.webp', [T.CAVE]: 'tex/zone/scree_c.webp',
+  [T.PLANK]: 'tex/zone/road_plank_c.webp', [T.GLOW]: 'tex/zone/obsidian_c.webp',
 };
+const NONE = (t) => t === T.VOID || t === T.LAVA;     // never drawn here: nothing at all, and the fire (world/structures.js)
 // How many tiles one repeat of a top's texture covers, down the z axis (across x it follows the picture's own shape).
 // bm's catacomb textures are about three tiles across; the rest four.
 const SQUARE = new Set([T.CRYPT, T.DAIS, T.GRAVE, CRYPT_SIDE]);
@@ -46,13 +50,14 @@ export const faceOf = (t, reg) => SIDE[t] ?? LAND_FACE[reg] ?? T.ROCK;
 export const FAM = {};
 for (const [f, ts] of Object.entries({
   grass: [T.GRASS1, T.GRASS2, T.GRASS3, T.OASIS, T.MOSS], needles: [T.PINE], dirt: [T.DIRT, T.ROAD, T.GRAVE],
-  paved: [T.FLAGS, T.RUIN, T.CRYPT, T.DAIS], rock: [T.ROCK, T.SNOWROCK, T.REDROCK, T.BASALT], snow: [T.SNOW, T.ICE],
+  paved: [T.FLAGS, T.RUIN, T.CRYPT, T.DAIS, T.FLOOR, T.FLOOR2, T.PLANK], rock: [T.ROCK, T.SNOWROCK, T.REDROCK, T.BASALT, T.CAVE, T.GLOW], snow: [T.SNOW, T.ICE],
   sand: [T.SAND, T.CLAY], fen: [T.FEN], ash: [T.ASH], rail: [T.RUST], water: [T.WATER],
 })) for (const t of ts) FAM[t] = f;
-const PAVED = new Set([T.FLAGS, T.RUIN, T.CRYPT, T.DAIS, T.RUST]);
+const PAVED = new Set([T.FLAGS, T.RUIN, T.CRYPT, T.DAIS, T.RUST, T.FLOOR, T.FLOOR2, T.PLANK]);
 // how soft the line between two kinds is (the wider of the two's): snow and sand drift, paving keeps an edge
 const SOFT = { [T.SNOW]: 0.2, [T.ICE]: 0.2, [T.SAND]: 0.3, [T.CLAY]: 0.28, [T.ASH]: 0.12, [T.BASALT]: 0.1, [T.FEN]: 0.1, [T.MOSS]: 0.1,
-  [T.OASIS]: 0.3, [T.DIRT]: 0.14, [T.ROAD]: 0.12, [T.GRAVE]: 0.12, [T.FLAGS]: 0.025, [T.RUIN]: 0.03, [T.CRYPT]: 0.025, [T.DAIS]: 0.025, [T.RUST]: 0.04 };
+  [T.OASIS]: 0.3, [T.DIRT]: 0.14, [T.ROAD]: 0.12, [T.GRAVE]: 0.12, [T.FLAGS]: 0.025, [T.RUIN]: 0.03, [T.CRYPT]: 0.025, [T.DAIS]: 0.025, [T.RUST]: 0.04,
+  [T.FLOOR]: 0.025, [T.FLOOR2]: 0.025, [T.PLANK]: 0.03, [T.CAVE]: 0.14, [T.GLOW]: 0.14 };
 
 // The grit along a join or a crumbling edge: [texture, tiles a repeat covers].
 const GRIT = {
@@ -165,12 +170,14 @@ const FIELD = 'GND_MODE <= 3';
 const VERT_HEAD = /* glsl */`
 uniform vec2 uRep;
 varying vec2 vGP;
+varying float vGY;
 #if ${FIELD}
 attribute vec4 aGnd;
 flat varying vec4 vGnd;
 #endif`;
 const VERT_BODY = /* glsl */`
 vGP = (modelMatrix * vec4(position, 1.0)).xz;
+vGY = (modelMatrix * vec4(position, 1.0)).y;
 #if ${FIELD}
 vGnd = aGnd;
 #endif`;
@@ -182,6 +189,7 @@ uniform vec4 uGrade;   // saturation, value, dry patches, slow tone
 uniform vec3 uTint;
 uniform vec4 uFx;      // sparkle, glowing cracks, the second look
 varying vec2 vGP;
+varying float vGY;
 #if ${FIELD}
 uniform sampler2D uMap, uAmp, uPair, uWDeep, uWBed;
 uniform float uSoft[32];
@@ -197,7 +205,7 @@ void gndField(vec2 p, int h, out int a, out float wa, out int b, out float wb, o
     ivec2 cc = clamp(ivec2(c) + ivec2(k & 1, k >> 1), ivec2(0), ivec2(MAPN - 1));
     vec4 tx = texelFetch(uMap, cc, 0);
     t4[k] = -1;
-    if (int(tx.g * 255.0 + 0.5) != h) { w4[k] = 0.0; continue; }
+    if (abs(int(tx.g * 255.0 + 0.5) - h) > GND_JOIN) { w4[k] = 0.0; continue; }
     wt += w4[k];
     int t = int(tx.r * 255.0 + 0.5);
     if (t == WATER) ww += w4[k]; else t4[k] = t;
@@ -299,6 +307,13 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
 #if GND_MODE != 3
   #if GND_MODE == 4
   vec4 uFx2 = vec4(0.0);                                            // (a cliff face neither glitters nor burns)
+  {
+    // the rock laid down in beds: bands of lighter and darker stone that wander a little, cracks between them
+    float gBed = vGY * 2.3 + (texture2D(uNoise, vGP * 0.07 + vec2(vGY * 0.05, 0.0)).r - 0.5) * 2.2;
+    float gBand = 0.5 + 0.5 * sin(gBed * 3.14159);
+    gC *= 0.84 + 0.22 * gBand + 0.1 * (texture2D(uNoise, vec2(vGP.x + vGP.y, vGY) * 0.19).g - 0.5);
+    gC *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.07, abs(fract(gBed * 0.5) - 0.5) - 0.42));
+  }
   #else
   vec4 uFx2 = uFx;
   #endif
@@ -310,21 +325,59 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
     gC *= 1.0 - 0.6 * smoothstep(0.0, 0.06, 0.06 - abs(texture2D(uNoise, vGP * 0.23 + 0.17).g - 0.5)) * gP;   // scorched round it
     totalEmissiveRadiance += vec3(0.8, 0.22, 0.04) * gK * gP * (0.55 + 0.45 * sin(uTime * 1.4 + vGP.x * 0.7 + vGP.y * 0.4));
   }
+  #ifdef GND_GLASS
+  {
+    // glass: dark and smoky, a sheen of the sky running across it in long bands, the light caught in streaks and
+    // the crazing of old cracks
+    float gS = texture2D(uNoise, vGP * 0.017 + uTime * 0.0015).b * 0.7 + texture2D(uNoise, vGP * 0.05).r * 0.3;
+    float gBand = 0.5 + 0.5 * sin((vGP.x + vGP.y) * 0.16 + (gS - 0.5) * 4.0);       // the sky's light lying across it
+    float gSheen = smoothstep(0.35, 0.95, gBand) * (0.55 + 0.45 * gS);
+    float gCraze = 1.0 - smoothstep(0.0, 0.025, abs(texture2D(uNoise, vGP * 0.27 + 0.4).g - 0.5));
+    vec2 gCell = floor(vGP * 2.0), gIn = fract(vGP * 2.0) - 0.5;
+    float gH = fract(sin(dot(gCell, vec2(12.9898, 78.233))) * 43758.5453);
+    float gGlint = step(0.93, gH) * smoothstep(0.12, 0.0, length(gIn - (vec2(gH, fract(gH * 7.3)) - 0.5) * 0.6))
+                 * (0.5 + 0.5 * sin(uTime * 1.7 + gH * 40.0));
+    gC = mix(gC, vec3(dot(gC, vec3(0.3, 0.4, 0.3))), 0.4) * 0.42;
+    totalEmissiveRadiance += vColor.r * (GLASS_SKY * (0.02 + 0.26 * gSheen) + GLASS_SUN * (0.9 * gGlint + 0.05 * gCraze));
+  }
+  #endif
   diffuseColor.rgb *= gC;
 #endif`;
 
+const srgb3 = (hex) => `vec3(${[16, 8, 0].map((b) => (((hex >> b) & 255) / 255).toFixed(4)).join(', ')})`;
+const vec3s = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+const FRAG_NORMAL = /* glsl */`
+#ifdef GND_DUNE
+{
+  // sand laid by one wind: long crescent ridges, a gentle back and a steep slip face, and ripples over them
+  vec2 gq = -(mat2(0.86, -0.5, 0.5, 0.86) * vGP);                 // (the slip faces turned from the sun)
+  #define DUNE(p, q) (pow(smoothstep(0.0, 0.82, fract(q.x * 0.1 + texture2D(uNoise, p * 0.017).r * 1.7)) * (1.0 - smoothstep(0.84, 1.0, fract(q.x * 0.1 + texture2D(uNoise, p * 0.017).r * 1.7))), 1.4) * 1.6 * (0.55 + 0.6 * texture2D(uNoise, p * 0.011 + 0.3).g) + 0.035 * sin(q.x * 3.1 + texture2D(uNoise, p * 0.09).b * 9.0))
+  float gE = 0.12, gH0 = DUNE(vGP, gq);
+  vec2 gpx = vGP + vec2(gE, 0.0), gpz = vGP + vec2(0.0, gE);
+  float gHx = DUNE(gpx, (-(mat2(0.86, -0.5, 0.5, 0.86) * gpx))), gHz = DUNE(gpz, (-(mat2(0.86, -0.5, 0.5, 0.86) * gpz)));
+  vec3 gWn = vec3(-(gHx - gH0) / gE, 0.0, -(gHz - gH0) / gE) * GND_DUNE;
+  normal = normalize(normal + (viewMatrix * vec4(gWn, 0.0)).xyz);
+}
+#endif`;
 function groundMaterial(map, mode, shared, rep, grade, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true });
-  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_KIND: extra.kind ?? -1, GND_GRIT: extra.grit ?? 0 };
+  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_KIND: extra.kind ?? -1, GND_GRIT: extra.grit ?? 0, GND_JOIN: extra.join ?? 0, GND_BG: srgb3(extra.bg ?? 0) };
+  if (extra.glass) Object.assign(m.defines, { GND_GLASS: 1, GLASS_SKY: vec3s(extra.glass[0]), GLASS_SUN: vec3s(extra.glass[1]) });
+  if (extra.dune) m.defines.GND_DUNE = extra.dune.toFixed(2);
+  if (mode === 4) { m.bumpMap = map; m.bumpScale = 1.6; }
   if (mode >= 0 && mode <= 2) Object.assign(m, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const u = { uRep: rep, uGrade: { value: new THREE.Vector4(grade.sat, grade.val, grade.dry, grade.tone) }, uTint: { value: new THREE.Vector3(...grade.tint) },
     uFx: { value: new THREE.Vector4(grade.sparkle, grade.ember, grade.anti, 0) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD).replace('#include <map_fragment>', FRAG_MAP);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD).replace('#include <map_fragment>', FRAG_MAP)
+      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.r;')
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(GND_BG, gl_FragColor.rgb, vColor.g);')   // (the sky's colour as the screen shows it, as the fog's is)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL)
+      .replace(/(texture2D\( bumpMap, |dFd[xy]\( )vBumpMapUv/g, '$1(vBumpMapUv * uRep)');                // (the bump read at the picture's own repeat)
   };
-  m.customProgramCacheKey = () => `gnd${mode}|${extra.kind ?? -1}|${extra.grit ?? 0}`;
+  m.customProgramCacheKey = () => `gnd${mode}|${extra.kind ?? -1}|${extra.grit ?? 0}|${extra.join ?? 0}|${extra.glass ? extra.glass.join() : ''}|${extra.dune || 0}|${extra.bg ?? 0}`;
   return m;
 }
 
@@ -335,7 +388,27 @@ class Heap {
     for (const k of [0, 1, 2, 0, 2, 3]) {
       const v = vs[k];
       this.p.push(v[0], v[1], v[2]); this.u.push(v[3], v[4]); this.n.push(nrm[0], nrm[1], nrm[2]);
-      this.c.push(sh[k], sh[k], sh[k]);
+      this.c.push(sh[k], 1, sh[k]);
+      if (this.g) this.g.push(gnd[0], gnd[1], gnd[2], gnd[3]);
+    }
+  }
+  // a piece of ground: three or four points, wound so it faces up
+  poly(vs, sh, nrm, gnd) {
+    const q = vs.length === 4, a = vs[0], b = vs[1], c = vs[2], d = q ? vs[3] : null;
+    const up = q ? (c[2] - a[2]) * (d[0] - b[0]) - (c[0] - a[0]) * (d[2] - b[2]) : (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    this.push(vs, sh, nrm, gnd, q ? (up < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) : (up < 0 ? [0, 2, 1] : [0, 1, 2]));
+  }
+  // a face: four points, wound so it faces along nrm
+  wall(vs, sh, nrm) {
+    const [a, b, c, d] = vs, ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
+    const k = (uy * vz - uz * vy) * nrm[0] + (uz * vx - ux * vz) * nrm[1] + (ux * vy - uy * vx) * nrm[2];
+    this.push(vs, sh, nrm, null, k < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
+  }
+  push(vs, sh, nrm, gnd, order) {
+    for (const k of order) {
+      const v = vs[k];
+      this.p.push(v[0], v[1], v[2]); this.u.push(v[3], v[4]); this.n.push(nrm[0], nrm[1], nrm[2]);
+      this.c.push(sh[k], this.fade ? this.fade(v[0], v[2]) : 1, sh[k]);
       if (this.g) this.g.push(gnd[0], gnd[1], gnd[2], gnd[3]);
     }
   }
@@ -357,6 +430,12 @@ class Heap {
 function fieldMaps(w, vis) {
   const map = new Uint8Array(N * N * 4), amp = new Uint8Array(N * N);
   for (let i = 0; i < N * N; i++) { map[i * 4] = vis[i]; map[i * 4 + 1] = w.h[i]; map[i * 4 + 2] = w.region[i]; }
+  // where there is nothing (a zone's void, its walls, its fire) the field reads the ground beside it, so no floor's edge is torn
+  if (w.zone && w.zone.id !== 'hollow') for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+    const i = w.I(x, z);
+    if (!NONE(vis[i])) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const j = w.I(x + dx, z + dz); if (!NONE(vis[j]) && vis[j] !== T.WATER) { map[i * 4] = vis[j]; map[i * 4 + 1] = w.h[j]; break; } }
+  }
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     let near = false;
     for (let dz = -1; dz <= 1 && !near; dz++) for (let dx = -1; dx <= 1; dx++) if (w.inMap(x + dx, z + dz) && PAVED.has(vis[w.I(x + dx, z + dz)])) { near = true; break; }
@@ -375,7 +454,7 @@ function fieldMaps(w, vis) {
     let tot = 0;
     for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
       if (!w.inMap(x + dx, z + dz)) continue;
-      const j = w.I(x + dx, z + dz), c = WATER_COL[Math.min(w.region[j], 4)], k = (vis[j] === T.WATER ? 1 : 0.02) / (1 + dx * dx + dz * dz);
+      const j = w.I(x + dx, z + dz), c = w.look?.water || WATER_COL[Math.min(w.region[j], 4)], k = (vis[j] === T.WATER ? 1 : 0.02) / (1 + dx * dx + dz * dz);
       for (let q = 0; q < 7; q++) sum[q] += c[q] * k;
       tot += k;
     }
@@ -399,13 +478,64 @@ function fieldMaps(w, vis) {
     uWDeep: { value: tex(deep, THREE.RGBAFormat, THREE.LinearFilter) }, uWBed: { value: tex(bed, THREE.RGBAFormat, THREE.LinearFilter) } };
 }
 
-// Builds the ground into r.scene. `shared` holds uNoise and uTime. Returns what the frame loop needs: the textures still
-// waiting for their size (`pending`), and the types as drawn (`vis`, for the scatter).
+// ---- the shape of the ground ----
+// Every tile is cut into four quarters about its middle, and each quarter again along the line between the middles of
+// its two edges: the inner half is always the tile's own; the outer half (toward the corner) goes to whichever ground
+// holds that corner, by the marching squares rule over the levels of the four tiles round it. So an edge that steps
+// tile by tile on the grid runs as one straight 45-degree line, an outer corner is cut and an inner one filled, and the
+// middle of every tile, where anyone stands, is its own. Where the look lets ground run (open country and caves), levels
+// a half-step apart slope into each other instead of stepping: a tile's middle keeps its own height, its edges and
+// corners take the average of the ground they join. Wherever two pieces meet at different heights a face is drawn.
+const OPEN = new Set(['land', 'mountain', 'desert', 'cave']);
+const H_NB = [1, 0, 3, 2], V_NB = [2, 3, 0, 1];           // in a corner's four tiles: each one's neighbour across x, across z
+function cellContext(A, joins) {
+  const par = [0, 1, 2, 3], root = (k) => { while (par[k] !== k) k = par[k] = par[par[k]]; return k; };
+  for (const [p, q] of [[0, 1], [0, 2], [1, 3], [2, 3], [0, 3], [1, 2]]) {
+    if (A[p]?.draw && A[q]?.draw && joins(A[p].i, A[q].i)) { const a = root(p), b = root(q); if (a !== b) par[b] = a; }
+  }
+  const sum = [0, 0, 0, 0], n = [0, 0, 0, 0], lv = [0, 0, 0, 0];
+  for (let k = 0; k < 4; k++) if (A[k]?.draw) { const r = root(k); sum[r] += A[k].y0; lv[r] += A[k].lvl; n[r]++; }
+  const roots = [0, 1, 2, 3].filter((k) => n[k] && root(k) === k).sort((a, b) => lv[a] / n[a] - lv[b] / n[b] || a - b);
+  const rank = [-1, -1, -1, -1], Kc = [0, 0, 0, 0];
+  roots.forEach((r, j) => { rank[r] = j; Kc[r] = sum[r] / n[r]; });
+  return { A, root, rank, Kc, joins };
+}
+// One tile's quarter toward a corner: who owns its inner and outer halves, and the heights at their points.
+function quarter(ctx, k) {
+  const { A, root, rank, Kc, joins } = ctx, t = A[k], a = H_NB[k], b = V_NB[k], d = 3 - k;
+  if (!t || t.wall || t.lava) return { inner: -1, outer: -1, why: t ? (t.wall ? 'wall' : 'lava') : 'out', low: t?.y0 };
+  const vt = t.draw ? rank[root(k)] : -1;
+  const vOf = (j) => { const q = A[j]; if (!q || q.wall || q.lava || q.wet || t.wet) return vt; return q.draw ? rank[root(j)] : -1; };
+  const va = vOf(a), vb = vOf(b), vd = vOf(d);
+  const O = Math.max(Math.min(vt, Math.max(va, vb)), Math.min(va, vb, vd));
+  const oi = O === vt ? k : O === va ? a : O === vb ? b : d;
+  const inner = t.draw ? k : -1, outer = O >= 0 && A[oi]?.draw ? oi : -1;
+  const hM = (o, p, q) => {
+    const Oo = A[o];
+    if (Oo.wet) return Oo.y0;
+    const ro = root(o), P = A[p], Q = A[q], inP = P?.draw && root(p) === ro, inQ = Q?.draw && root(q) === ro;
+    if (inP && inQ && joins(P.i, Q.i)) return (P.y0 + Q.y0) / 2;
+    if (o === p || o === q) return Oo.y0;
+    return inP ? P.y0 : inQ ? Q.y0 : Kc[ro];
+  };
+  const hK = (o) => (A[o].wet ? A[o].y0 : Kc[root(o)]);
+  return { inner, outer, why: 'void', low: t.y0,
+    hi: inner >= 0 ? [t.y0, hM(k, k, a), hM(k, k, b)] : null,                    // C, M across x, M across z
+    ho: outer >= 0 ? [hM(outer, k, a), hK(outer), hM(outer, k, b)] : null };     // M across x, K, M across z
+}
+
+// Builds the ground into r.land. `shared` holds uNoise and uTime. Returns what the frame loop needs: the textures still
+// waiting for their size (`pending`), the types as drawn (`vis`, for the scatter), and `surf(x, z)`: the height of the
+// ground as drawn at any point (what lies on it sits on that).
 export function buildGround(r, shared) {
-  const w = r.world, vis = feather(w), H = w.h;
+  const w = r.world, vis = feather(w), H = w.h, look = w.look || {};
+  const hollow = !w.zone || w.zone.id === 'hollow';
+  const JOIN = (look.smooth ?? (!hollow && OPEN.has(w.zone.kind))) ? 1 : 0;
+  const M = hollow ? 34 : 0;                                     // the Hollow's ground runs on past its edge into the dark
   const wet = (i) => vis[i] === T.WATER;
   const top = (i) => H[i] * STEP - (wet(i) ? SUNK : 0);
-  const at = (x, z) => (w.inMap(x, z) ? w.I(x, z) : -1);
+  const cl = (v) => Math.min(Math.max(v, 0), N - 1);
+  const at = (x, z) => (w.inMap(x, z) ? w.I(x, z) : M ? w.I(cl(x), cl(z)) : -1);
   const fshared = { ...shared, ...fieldMaps(w, vis) };
 
   // each texture's repeat, set once its picture is in and its shape known
@@ -420,102 +550,242 @@ export function buildGround(r, shared) {
     return reps.get(key);
   };
   const mats = {};
-  const matFor = (key, path, span, mode, extra) => (mats[key] ||= groundMaterial(r.tex(path), mode, fshared, repOf(path, span), gradeOf(path), extra));
+  // a zone's look may paint a kind of ground with a picture of its own, graded its own way; one kind may be glass
+  const texOf = (t) => look.tex?.[t] || GROUND_TEX[t] || GROUND_TEX[T.ROCK];
+  const gradeFor = (t, path) => { const g = look.tone?.[t]; return g ? G(g[0], g[1], 0, 0.2, g[2] || [1, 1, 1]) : gradeOf(path); };
+  const glass = look.glass != null ? [look.glassSky ?? 0x7890a8, look.glassSun ?? 0xfff0d0] : null;
+  const matFor = (key, t, span, mode, extra = {}) => {
+    if (mats[key]) return mats[key];
+    const path = typeof t === 'string' ? t : (mode === 4 && look.sideTex?.[t]) || texOf(t);
+    extra.join = JOIN; extra.bg = look.fog ? look.fog[0] : look.sky ?? 0x07060a;
+    if (glass && t === look.glass && mode <= 0) extra.glass = glass;
+    if (look.dune && look.dune.includes(t) && mode <= 0) extra.dune = look.duneK || 0.5;
+    return (mats[key] = groundMaterial(r.tex(path), mode, fshared, repOf(path, span), typeof t === 'string' ? gradeOf(path) : gradeFor(t, path), extra));
+  };
+  const walls = w.wall;
+  const soft = (i) => !wet(i) && !PAVED.has(vis[i]) && !NONE(vis[i]);
+  const joins = (i, j) => H[i] === H[j] || (JOIN > 0 && Math.abs(H[i] - H[j]) <= JOIN && soft(i) && soft(j));
 
-  // a corner's shade: darker under anything that rises over it
+  // a corner's shade: darker under anything that rises over it (not ground it slopes up into)
   const corner = (x, z, cx, cz) => {
-    const i = w.I(x, z), y = top(i);
+    const i = at(x, z), y = top(i);
     let k = 1;
     for (const [dx, dz] of [[cx, 0], [0, cz], [cx, cz]]) {
       const j = at(x + dx, z + dz);
       if (j < 0) continue;
+      if (walls && walls[j]) { k = Math.min(k, 0.74); continue; }
+      if (JOIN && joins(i, j)) continue;
       const dh = top(j) - y;
       if (dh > 0.1) k = Math.min(k, 1 - Math.min(dh, 1.6) * 0.2);
     }
     return k;
   };
+  // past the Hollow's edge the ground goes on a little way, darkening, its line broken, into the night
+  const fadeAt = (px, pz) => {
+    if (!M) return 1;
+    const d = Math.max(-0.5 - px, px - (N - 0.5), -0.5 - pz, pz - (N - 0.5));
+    if (d <= -6) return 1;
+    const e = d + (vnoise(px * 0.13, pz * 0.13, 77) - 0.5) * 8 + (vnoise(px * 0.5, pz * 0.5, 78) - 0.5) * 2.4;
+    const f = 1 - Math.min(Math.max(e / 15, 0), 1);
+    return f * f * (3 - 2 * f);
+  };
+
+  // what each tile brings: its kind, level and shade, the kinds of ground near it on its level (the field's wander
+  // reaches two tiles), the grit along their joins, its water
+  const W = N + 2 * M, infos = new Array(W * W);
+  const info = (x, z) => {
+    if (x < -M || z < -M || x >= N + M || z >= N + M) return null;
+    const key = (z + M) * W + x + M;
+    let o = infos[key];
+    if (o !== undefined) return o;
+    const i = at(x, z);
+    if (i < 0 || (M && fadeAt(x, z) < 0.004 && fadeAt(x - 0.5, z - 0.5) < 0.004 && fadeAt(x + 0.5, z + 0.5) < 0.004 && fadeAt(x - 0.5, z + 0.5) < 0.004 && fadeAt(x + 0.5, z - 0.5) < 0.004)) return (infos[key] = null);
+    const t = vis[i], lvl = H[i];
+    o = { x, z, i, t, lvl, y0: lvl * STEP, wet: wet(i), draw: !NONE(t), wall: !!(walls && walls[i]), lava: t === T.LAVA };
+    if (o.draw) {
+      const s = 0.93 * (((x + z) & 1) ? 0.965 : 1) * (1 + 0.05 * Math.min(lvl, 4));
+      o.s = s;
+      o.sh = [s * corner(x, z, -1, -1), s * corner(x, z, -1, 1), s * corner(x, z, 1, 1), s * corner(x, z, 1, -1)];
+      const land = new Map();
+      let water = false, edge = 0;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+        const j = at(x + dx, z + dz);
+        if (j < 0 || NONE(vis[j]) || Math.abs(H[j] - lvl) > JOIN) continue;
+        if (wet(j)) { if (H[j] === lvl) water = true; continue; }
+        land.set(vis[j], (land.get(vis[j]) || 0) + (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 ? 3 : 1));
+      }
+      for (const [bit, dx, dz] of [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]]) {
+        const j = at(x + dx, z + dz);
+        if (j >= 0 && H[j] < lvl && !NONE(vis[j])) edge |= bit;
+      }
+      o.gnd = [x, z, lvl, edge];
+      o.side = look.face != null && !SIDE[t] ? look.face : faceOf(t, w.region[i]);
+      o.water = water;
+      o.base = o.wet ? (land.size ? [...land].sort((a, b) => b[1] - a[1])[0][0] : null) : t;
+      o.kinds = [...land.keys()];
+      o.lowest = Math.min(...o.kinds);
+      o.grits = new Set();
+      for (let a = 0; a < o.kinds.length; a++) for (let b = a + 1; b < o.kinds.length; b++) { const g = joinOf(o.kinds[a], o.kinds[b])[0]; if (g) o.grits.add(g); }
+      o.lip = water ? (w.region[i] === 3 ? 'litter' : 'pebbles') : null;
+    }
+    return (infos[key] = o);
+  };
 
   const tops = {}, waters = new Heap(), sides = {}, blends = {}, grits = {}, lips = {};
-  const heap = (set, key, field = true) => (set[key] ||= new Heap(field));
-  const NRM_UP = [0, 1, 0];
-  const flat = (x, z, y) => [[x - 0.5, y, z - 0.5, x - 0.5, z - 0.5], [x - 0.5, y, z + 0.5, x - 0.5, z + 0.5], [x + 0.5, y, z + 0.5, x + 0.5, z + 0.5], [x + 0.5, y, z - 0.5, x + 0.5, z - 0.5]];
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = w.I(x, z), t = vis[i], y = top(i), lvl = H[i], reg = w.region[i];
-    const x0 = x - 0.5, x1 = x + 0.5, z0 = z - 0.5, z1 = z + 0.5;
-    // the faint checker that lets you count tiles, and raised ground a shade lighter so its height reads
-    const s = 0.93 * (((x + z) & 1) ? 0.965 : 1) * (1 + 0.05 * Math.min(lvl, 4));
-    const sh = [s * corner(x, z, -1, -1), s * corner(x, z, -1, 1), s * corner(x, z, 1, 1), s * corner(x, z, 1, -1)];
-    // the kinds of land within two tiles on this level (the field's wander reaches that far), and the water
-    const land = new Map();
-    let water = false;
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-      const j = at(x + dx, z + dz);
-      if (j < 0 || H[j] !== lvl) continue;
-      if (wet(j)) { water = true; continue; }
-      land.set(vis[j], (land.get(vis[j]) || 0) + (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 ? 3 : 1));
+  if (M) waters.fade = fadeAt;
+  const heap = (set, key, field = true) => { if (!set[key]) { set[key] = new Heap(field); if (M) set[key].fade = fadeAt; } return set[key]; };
+  const nAcc = JOIN ? new Map() : null;                         // sloped ground: each point's normal, from the pieces round it
+  const nKey = (x, y, z) => `${Math.round(x * 2)},${Math.round(z * 2)},${Math.round(y * 64)}`;
+  const shadeAt = (o, px, pz) => {
+    const lx = Math.min(Math.max(px - o.x + 0.5, 0), 1), lz = Math.min(Math.max(pz - o.z + 0.5, 0), 1), [a, b, c, d] = o.sh;
+    return (1 - lx) * (1 - lz) * a + (1 - lx) * lz * b + lx * lz * c + lx * (1 - lz) * d;
+  };
+  const UPN = [0, 1, 0];
+  // a piece of ground (three or four points [x, y, z]) laid in every layer its owner tile is drawn in
+  const emit = (o, P) => {
+    let nrm = UPN;
+    if (JOIN) {
+      const ax = P[1][0] - P[0][0], ay = P[1][1] - P[0][1], az = P[1][2] - P[0][2], bx = P[2][0] - P[0][0], by = P[2][1] - P[0][1], bz = P[2][2] - P[0][2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const L = Math.hypot(nx, ny, nz) || 1;
+      nrm = [nx / L, ny / L, nz / L];
+      if (nrm[1] < 0.9999) for (const p of P) { const k = nKey(p[0], p[1], p[2]), a = nAcc.get(k); if (a) { a[0] += nrm[0]; a[1] += nrm[1]; a[2] += nrm[2]; } else nAcc.set(k, [...nrm]); }
+      else for (const p of P) { const k = nKey(p[0], p[1], p[2]), a = nAcc.get(k); if (a) a[1] += 1; else nAcc.set(k, [0, 1, 0]); }
     }
-    // drop edges (N E S W) for the crumbling lip
-    let edge = 0;
-    for (const [bit, dx, dz] of [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]]) {
-      const j = at(x + dx, z + dz);
-      if (j >= 0 && H[j] < lvl) edge |= bit;
-    }
-    const gnd = [x, z, lvl, edge];
-
-    // the top: on water the water, with the land reaching out over it where there's land near; on land its own kind,
-    // with the water carried under it where a shore may cut into it
-    let base = t;
-    if (wet(i)) {
-      waters.quad(flat(x, z, y), [1, 1, 1, 1], NRM_UP, gnd);
-      if (!land.size) base = null;
-      else base = [...land].sort((a, b) => b[1] - a[1])[0][0];
-      if (base != null) heap(tops, base).quad(flat(x, z, lvl * STEP), [s, s, s, s], NRM_UP, gnd);
+    const sh = P.map(([px, , pz]) => shadeAt(o, px, pz)), wsh = [1, 1, 1, 1];
+    const V = (dy) => P.map(([px, py, pz]) => [px, py + dy, pz, px, pz]);
+    const flat = V(0);
+    if (o.wet) {
+      waters.poly(V(-SUNK), wsh, nrm, o.gnd);
+      if (o.base == null) return;
+      heap(tops, o.base).poly(flat, sh, nrm, o.gnd);
     } else {
-      heap(tops, t).quad(flat(x, z, y), sh, NRM_UP, gnd);
-      if (water) waters.quad(flat(x, z, y - SUNK), [1, 1, 1, 1], NRM_UP, gnd);
+      heap(tops, o.t).poly(flat, sh, nrm, o.gnd);
+      if (o.water) waters.poly(V(-SUNK), wsh, nrm, o.gnd);
     }
+    // a layer for each other kind near, in kind order; this tile's own kind again only if a lower kind is near; grit for
+    // every pair of kinds near that has one along its join; a shore's pebbles or reed litter
+    for (const k of o.kinds) if (k !== o.base || o.lowest < o.base) heap(blends, k).poly(flat, sh, nrm, o.gnd);
+    for (const g of o.grits) heap(grits, g).poly(flat, sh, nrm, o.gnd);
+    if (o.lip) heap(lips, o.lip).poly(flat, sh, nrm, [o.x, o.z, o.lvl, 0]);
+  };
+  // the face between two pieces, from the near one's top down to the far one's (pa, pb: [x, z]; nrm: toward the camera)
+  const foot = (d) => (d > 4.4 ? 0.04 : d > 0.6 ? 0.62 : 0.76);
+  const face = (pa, pb, o, ta, tb, ba, bb, nrm, lit = false) => {
+    let da = ta - ba, db = tb - bb;
+    if (da <= 0.004 && db <= 0.004) return;
+    if (da < 0 || db < 0) {                                     // the near side stands higher along only part of it
+      const f = da / (da - db), px = pa[0] + (pb[0] - pa[0]) * f, pz = pa[1] + (pb[1] - pa[1]) * f, py = ba + (bb - ba) * f;
+      if (da > 0) { pb = [px, pz]; tb = bb = py; } else { pa = [px, pz]; ta = ba = py; }
+      da = ta - ba; db = tb - bb;
+    }
+    const k = (nrm[0] > 0.9 ? 0.62 : nrm[2] > 0.9 ? 0.8 : 0.71) * (o.side === T.BASALT ? 0.7 : 1);   // basalt's faces a step under its tops
+    const u = (p) => (nrm[0] > 0.9 ? p[1] : nrm[2] > 0.9 ? p[0] : (p[0] - p[1]) * 0.7071);
+    const sa = o.s * k, sb = o.s * k;
+    const ma = Math.max(ba, ta - 0.11), mb = Math.max(bb, tb - 0.11);
+    const Q = (y0, y1, y2, y3) => [[pa[0], y0, pa[1], u(pa), y0], [pa[0], y1, pa[1], u(pa), y1], [pb[0], y2, pb[1], u(pb), y2], [pb[0], y3, pb[1], u(pb), y3]];
+    // the top's own ground turned down over the edge (turf, sand, snow), then the face proper, darker toward its foot
+    heap(sides, o.wet ? (o.base ?? o.side) : o.t, false).wall(Q(ta, ma, mb, tb), [sa * 1.05, sa * 0.85, sb * 0.85, sb * 1.05], nrm);
+    if (ma > ba + 0.002 || mb > bb + 0.002) heap(sides, o.side, false).wall(Q(ma, ba, bb, mb), [sa, sa * (lit ? 0.7 : foot(da)), sb * (lit ? 0.7 : foot(db)), sb], nrm);   // (over the fire, its glow on the foot)
+  };
+  // the far side of a face: a piece, or what is there instead (nothing, a wall, the fire, the edge of the map)
+  const NX = [1, 0, 0], NZ = [0, 0, 1], ND = [0.7071, 0, 0.7071];
+  const side2 = (pa, pb, A, nq, nOwn, nh, fq, fOwn, fh, fWhy, fLow, nrm) => {
+    if (nOwn < 0) return;
+    const o = A[nOwn], [ta, tb] = nh;
+    let ba, bb;
+    if (fOwn >= 0) [ba, bb] = fh;
+    else if (fWhy === 'void') { const drop = o.t === T.PLANK ? 0.3 : 5; ba = ta - drop; bb = tb - drop; }
+    else if (fWhy === 'lava') { ba = Math.min(ta, fLow); bb = Math.min(tb, fLow); }
+    else return;
+    face(pa, pb, o, ta, tb, ba, bb, nrm, fWhy === 'lava');
+  };
 
-    // the cliff faces the camera sees: rock, darker toward their feet, with a lit edge along the top
-    const side = faceOf(t, reg);
-    const jx = at(x + 1, z), jz = at(x, z + 1);
-    const lower = (j) => (j >= 0 && !(wet(j) && H[j] === lvl) ? Math.min(top(j), y) : y);   // no wall down to a pool on the level
-    const hx = lower(jx), hz = lower(jz);
-    const foot = (hh) => (y - hh > 0.6 ? 0.62 : 0.76), fk = side === T.BASALT ? 0.7 : 1;   // basalt's faces a step under its tops
-    const face = (hh, k, vs) => {
-      const yb = Math.max(hh, y - 0.11);
-      // the top's own ground turned down over the edge (turf, sand, snow), then the face proper
-      heap(sides, t, false).quad(vs(y, yb), [s * k * 1.05, s * k * 0.85, s * k * 0.85, s * k * 1.05], k > 0.7 ? [0, 0, 1] : [1, 0, 0]);
-      if (yb > hh) heap(sides, side, false).quad(vs(yb, hh), [s * k, s * k * foot(hh), s * k * foot(hh), s * k], k > 0.7 ? [0, 0, 1] : [1, 0, 0]);
+  // ---- every corner of the grid: its four tiles' quarters, and the faces between them ----
+  const plain = new Uint8Array(W * W);          // a tile's quarters that are wholly its own and flat (drawn with the rest of it)
+  const C4 = [[0, 0], [1, 0], [0, 1], [1, 1]];
+  for (let cz = -M - 1; cz < N + M; cz++) for (let cx = -M - 1; cx < N + M; cx++) {
+    const A = C4.map(([dx, dz]) => info(cx + dx, cz + dz));
+    if (!A[0]?.draw && !A[1]?.draw && !A[2]?.draw && !A[3]?.draw) continue;
+    const ctx = cellContext(A, joins), Q = [0, 1, 2, 3].map((k) => quarter(ctx, k));
+    const K = [cx + 0.5, cz + 0.5], MX = [[cx + 0.5, cz], [cx + 0.5, cz], [cx + 0.5, cz + 1], [cx + 0.5, cz + 1]], MZ = [[cx, cz + 0.5], [cx + 1, cz + 0.5], [cx, cz + 0.5], [cx + 1, cz + 0.5]];
+    for (let k = 0; k < 4; k++) {
+      const q = Q[k], t = A[k];
+      if (q.inner < 0 && q.outer < 0) continue;
+      const C = [cx + (k & 1), cz + (k >> 1)];
+      if (q.inner === k && q.outer === k && q.hi[1] === t.y0 && q.hi[2] === t.y0 && q.ho[1] === t.y0) { plain[(C[1] + M) * W + C[0] + M] |= 1 << (3 - k); continue; }
+      if (q.inner >= 0) emit(t, [[C[0], q.hi[0], C[1]], [MX[k][0], q.hi[1], MX[k][1]], [MZ[k][0], q.hi[2], MZ[k][1]]]);
+      if (q.outer >= 0) emit(A[q.outer], [[MX[k][0], q.ho[0], MX[k][1]], [K[0], q.ho[1], K[1]], [MZ[k][0], q.ho[2], MZ[k][1]]]);
+    }
+    // half-edges from the corner to the middles of the four edges (the near side is -x or -z), and the diagonals the
+    // camera can see (quarter 0's, inner near; quarter 3's, outer near)
+    const h = (q, part, at) => (part === 'o' ? (q.ho ? [q.ho[at[0]], q.ho[at[1]]] : null) : (q.hi ? [q.hi[at[0]], q.hi[at[1]]] : null));
+    const pair = (pa, pb, n, partN, atN, f, partF, atF, nrm) => {
+      const qn = Q[n], qf = Q[f], nOwn = partN === 'o' ? qn.outer : qn.inner, fOwn = partF === 'o' ? qf.outer : qf.inner;
+      if (nOwn < 0) return;
+      const fWhy = partF === 'o' && qf.inner >= 0 && fOwn < 0 ? 'void' : qf.why;
+      side2(pa, pb, A, qn, nOwn, h(qn, partN, atN), qf, fOwn, fOwn >= 0 ? h(qf, partF, atF) : null, fWhy, qf.low, nrm);
     };
-    if (!wet(i) && hx < y - 0.01) face(hx, 0.62 * fk, (ya, yb) => [[x1, ya, z1, z1, ya], [x1, yb, z1, z1, yb], [x1, yb, z0, z0, yb], [x1, ya, z0, z0, ya]]);
-    if (!wet(i) && hz < y - 0.01) face(hz, 0.8 * fk, (ya, yb) => [[x0, ya, z1, x0, ya], [x0, yb, z1, x0, yb], [x1, yb, z1, x1, yb], [x1, ya, z1, x1, ya]]);
-
-    if (base == null) continue;
-    // a layer for each other kind near, in kind order; this tile's own kind again only if a lower kind is near
-    const kinds = [...land.keys()], lowest = Math.min(...kinds);
-    for (const k of kinds) if (k !== base || lowest < base) heap(blends, k).quad(flat(x, z, lvl * STEP), sh, NRM_UP, gnd);
-    // grit for every pair of kinds near that has one along its join
-    const gs = new Set();
-    for (let a = 0; a < kinds.length; a++) for (let b = a + 1; b < kinds.length; b++) { const g = joinOf(kinds[a], kinds[b])[0]; if (g) gs.add(g); }
-    for (const g of gs) heap(grits, g).quad(flat(x, z, lvl * STEP), sh, NRM_UP, gnd);
-    // a shore takes pebbles, or reed litter in the Fen (a drop's edge keeps the top's own ground, with the scatter's
-    // rocks along it)
-    if (water) heap(lips, reg === 3 ? 'litter' : 'pebbles').quad(flat(x, z, lvl * STEP), sh, NRM_UP, [x, z, lvl, 0]);
+    pair(MX[0], K, 0, 'o', [0, 1], 1, 'o', [0, 1], NX);
+    pair(MX[2], K, 2, 'o', [0, 1], 3, 'o', [0, 1], NX);
+    pair(MZ[0], K, 0, 'o', [2, 1], 2, 'o', [2, 1], NZ);
+    pair(MZ[1], K, 1, 'o', [2, 1], 3, 'o', [2, 1], NZ);
+    pair(MX[0], MZ[0], 0, 'i', [1, 2], 0, 'o', [0, 2], ND);
+    pair(MX[3], MZ[3], 3, 'o', [0, 2], 3, 'i', [1, 2], ND);
+  }
+  // the tiles left whole and flat: one square each (or a square a quarter)
+  for (let z = -M; z < N + M; z++) for (let x = -M; x < N + M; x++) {
+    const bits = plain[(z + M) * W + x + M];
+    if (!bits) continue;
+    const o = info(x, z), y = o.y0;
+    if (bits === 15) { emit(o, [[x - 0.5, y, z - 0.5], [x - 0.5, y, z + 0.5], [x + 0.5, y, z + 0.5], [x + 0.5, y, z - 0.5]]); continue; }
+    for (let q = 0; q < 4; q++) if (bits & (1 << q)) {
+      const x0 = x - 0.5 + (q & 1) * 0.5, z0 = z - 0.5 + (q >> 1) * 0.5;
+      emit(o, [[x0, y, z0], [x0, y, z0 + 0.5], [x0 + 0.5, y, z0 + 0.5], [x0 + 0.5, y, z0]]);
+    }
+  }
+  // sloped ground lit as one surface: each point's normal the sum of the pieces' round it
+  if (nAcc) for (const hp of [...Object.values(tops), ...Object.values(blends), ...Object.values(grits), ...Object.values(lips)]) {
+    for (let v = 0; v < hp.p.length; v += 3) {
+      const a = nAcc.get(nKey(hp.p[v], hp.p[v + 1], hp.p[v + 2]));
+      if (!a) continue;
+      const L = Math.hypot(a[0], a[1], a[2]) || 1;
+      hp.n[v] = a[0] / L; hp.n[v + 1] = a[1] / L; hp.n[v + 2] = a[2] / L;
+    }
   }
 
-  for (const t in tops) r.scene.add(tops[t].mesh(matFor('top' + t, GROUND_TEX[t], SPAN(+t), -1, { kind: +t })));
-  r.scene.add(waters.mesh(matFor('water', GROUND_TEX[T.WATER], SPAN(T.WATER), 3)));
-  for (const t in sides) r.scene.add(sides[t].mesh(matFor('side' + t, GROUND_TEX[t], 2.5, 4)));
+  const land = r.land || r.scene;
+  for (const t in tops) land.add(tops[t].mesh(matFor('top' + t, +t, SPAN(+t), -1, { kind: +t })));
+  land.add(waters.mesh(matFor('water', T.WATER, SPAN(T.WATER), 3)));
+  for (const t in sides) land.add(sides[t].mesh(matFor('side' + t, +t, 2.5, 4)));
   // the layers go down after everything solid, the kinds in their order, then the grit, then the crumbling edges
-  for (const t in blends) r.scene.add(blends[t].mesh(matFor('blend' + t, GROUND_TEX[t], SPAN(+t), 0, { kind: +t }), -60 + +t));
-  for (const g in grits) r.scene.add(grits[g].mesh(matFor('grit' + g, GRIT[g][0], GRIT[g][1], 1, { grit: GRIT_ID[g] }), -30));
-  for (const g in lips) r.scene.add(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
+  for (const t in blends) land.add(blends[t].mesh(matFor('blend' + t, +t, SPAN(+t), 0, { kind: +t }), -60 + +t));
+  for (const g in grits) land.add(grits[g].mesh(matFor('grit' + g, GRIT[g][0], GRIT[g][1], 1, { grit: GRIT_ID[g] }), -30));
+  for (const g in lips) land.add(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
 
   // the dark beyond the map's edge
-  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: 0x07060a }));
-  skirt.rotation.x = -Math.PI / 2; skirt.position.set(N / 2, -1, N / 2);   // below the pools
-  r.scene.add(skirt);
-  return { vis, pending };
+  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: look.fog ? look.fog[0] : look.sky ?? 0x07060a, fog: false }));
+  skirt.rotation.x = -Math.PI / 2; skirt.position.set(N / 2, hollow ? -1 : -9, N / 2);   // below the pools
+  land.add(skirt);
+
+  // the height of the ground as drawn at a point: the piece it falls in, its corners' heights between
+  const surf = (x, z) => {
+    const tx = Math.round(x), tz = Math.round(z), cx = x >= tx ? tx : tx - 1, cz = z >= tz ? tz : tz - 1;
+    if (tx >= -M && tz >= -M && tx < N + M && tz < N + M && plain[(tz + M) * W + tx + M] === 15) return infos[(tz + M) * W + tx + M].y0;
+    const A = C4.map(([dx, dz]) => info(cx + dx, cz + dz)), k = (tx - cx) + 2 * (tz - cz), t = A[k];
+    if (!t) return w.y(tx, tz);
+    const q = quarter(cellContext(A, joins), k), dx = Math.abs(x - tx), dz = Math.abs(z - tz);
+    if (dx + dz <= 0.5) {
+      if (!q.hi) return t.y0;
+      // C (0,0), Mx (0.5,0), Mz (0,0.5)
+      return q.hi[0] + (q.hi[1] - q.hi[0]) * dx * 2 + (q.hi[2] - q.hi[0]) * dz * 2;
+    }
+    if (!q.ho) return t.y0;
+    // Mx (0.5,0), K (0.5,0.5), Mz (0,0.5): barycentric over the outer half
+    return q.ho[0] * (1 - 2 * dz) + q.ho[1] * (2 * dx + 2 * dz - 1) + q.ho[2] * (1 - 2 * dx);
+  };
+  return { vis, pending, maps: fshared, surf, smooth: !!JOIN };
 }
 
 // Each frame until they're all in: a texture whose picture has come gets its repeat from its shape.

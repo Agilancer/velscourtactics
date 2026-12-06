@@ -4,14 +4,16 @@ import { el, esc } from '../core/util.js';
 import { QUESTS, ZOMBIES, KIND } from '../data/enemies.js';
 import { DPAD_HINT } from '../core/input.js';
 import { questProgress, questNeed, questReady, lead } from '../game/party.js';
-import { ERRANDS, DESTS, PURSES, NERVES, RETREATS, ordersOf, boonById } from '../game/doctrine.js';
+import { ERRANDS, DESTS, PURSES, NERVES, RETREATS, LOOTS, ordersOf, boonById } from '../game/doctrine.js';
+import { DIFFS, diffOf } from '../data/scale.js';
 import { fresh, unread, readAll } from '../game/chronicle.js';
 import { sound, sfx, setMuted } from '../core/audio.js';
 import { goodsPic, ic } from './art.js';
+import { drawStory } from './questlog.js';
 
 const gp = (n) => `<i class="ic ic-gold"></i>${n}`;
 const dot = (n) => (n ? `<i class="dot">${n > 1 ? n : ''}</i>` : '');
-const MARK = { fight: '⚔', loss: '☠', fall: '✝', find: '◆', quest: '✦', join: '☻', level: '▲', rival: '☠', dread: '♜', shop: '●', boon: '★', day: '☾', lord: '♛' };
+const MARK = { fight: '⚔', loss: '☠', fall: '✝', find: '◆', quest: '✦', join: '☻', level: '▲', rival: '☠', dread: '♜', shop: '●', boon: '★', day: '☾', lord: '♛', story: '❧' };
 
 // How bold the dead have grown, in words.
 export function dreadWord(d) { return d >= 85 ? 'At the gate' : d >= 60 ? 'Bold' : d >= 35 ? 'Stirring' : d >= 12 ? 'Restless' : 'Quiet'; }
@@ -20,7 +22,8 @@ export function drawJournal(ui, b) {
   const st = ui.g.st, J = (ui.jj ||= { sub: 'quests' }), f = fresh(st);
   b.className = 'body journal';
   const seg = el('div', 'seg subtabs');
-  const nQ = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length;
+  const nQ = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length
+    + Object.keys(f.story || {}).filter((id) => st.story?.q?.[id]?.state === 'active').length;
   const nR = Object.keys(f.rivals).filter((id) => st.rivals[id]).length;
   for (const [id, name, n] of [['quests', 'Quests', nQ], ['chron', 'Chronicle', unread(st)], ['rivals', 'Scores', nR]]) {
     const x = el('button', J.sub === id ? 'on' : '', name + dot(n));
@@ -29,8 +32,10 @@ export function drawJournal(ui, b) {
   }
   b.append(seg);
   if (J.sub === 'quests') {
+    drawStory(ui, b);                                     // (the story's own: ui/questlog.js)
     const list = QUESTS.filter((q) => st.quests[q.id]).sort((a, c) => (st.quests[a.id].state === 'done') - (st.quests[c.id].state === 'done') || questReady(st, c) - questReady(st, a));
-    if (!list.length) b.append(el('div', 'note', 'Nothing yet. The bounty board in the square is where the Watch posts its wants.'));
+    if (list.length) b.append(el('h4', '', 'The Watch’s paper'));
+    else b.append(el('div', 'note', 'The bounty board in the square is where the Watch posts its wants.'));
     for (const q of list) b.append(questRow(ui, q, false));
     for (const id in f.quests) delete f.quests[id];
   } else if (J.sub === 'chron') {
@@ -115,7 +120,8 @@ export function drawOrders(ui, b) {
   c.append(choice(ui, 'How bold', NERVES, o.nerve, (v) => { o.nerve = v; g.auto.reset(); }));
   c.append(choice(ui, 'When to turn back', RETREATS, o.retreat, (v) => { o.retreat = v; g.auto.reset(); }));
   c.append(choice(ui, 'What the gold is for', PURSES, o.purse, (v) => { o.purse = v; g.auto.reset(); }));
-  c.append(el('div', 'note', `In a fight under auto-play you have one call to make: <b>Call it</b> (focus one of the dead, go all out, or hold the line), and it comes back after a while. How each of yours fights is their Stance, on the Party screen. ${esc(lead(st).name.split(' ')[0])} leads.`));
+  c.append(choice(ui, 'What is picked up', LOOTS, o.loot, (v) => { o.loot = v; }));
+  c.append(el('div', 'note', `Auto-play walks, fights, rests and keeps draughts in the bag. It does not spend points on the tree, put on what it finds, choose skills, or use the forge: that is yours, on the Party and Camp screens, which stay open while it plays. In a fight you have one call to make: <b>Call it</b> (focus one of the dead, go all out, or hold the line). How each of yours fights is their stance and gambits, under Tactics on the Party screen. ${esc(lead(st).name.split(' ')[0])} leads.`));
   cols.append(a, c); b.append(cols);
 }
 
@@ -128,10 +134,14 @@ export function drawSettings(ui, b) {
     x.onclick = () => { fn(); sfx.ui(); ui.refresh(); ui.draw(); };
     r.append(x); return r;
   };
+  { const d = diffOf(st), box = el('div', 'obox'), seg = el('div', 'seg');
+    box.append(el('h4', '', 'How hard'));
+    for (const o of DIFFS) { const x = el('button', o.id === d.id ? 'on' : '', o.name); x.onclick = () => { opts.diff = o.id; sfx.ui(); ui.draw(); }; seg.append(x); }
+    box.append(seg, el('p', 'odesc', d.desc + ' Takes hold from the next fight.')); b.append(box); }
   b.append(row('Sound', 'Music, the world and everything in it.', sound.muted ? 'Off' : 'On', () => setMuted(!sound.muted), !sound.muted));
   b.append(row('Speech bubbles', 'What the party says to itself on the road and in a fight, over their heads.', opts.quiet ? 'Off' : 'On', () => { opts.quiet = !opts.quiet; ui.bubbles.on = !opts.quiet; }, !opts.quiet));
   b.append(row('The camera in a fight', 'Leans in on a killing blow, a crit, a body through a wall. Always under auto-play; your own fights too if you like.', opts.director === 'off' ? 'Never' : opts.director === 'all' ? 'Always' : 'Auto-play', () => { opts.director = opts.director === 'off' ? 'auto' : opts.director === 'all' ? 'off' : 'all'; }, opts.director !== 'off'));
-  b.append(row('Fight speed', 'How fast a fight plays out (F).', `${g.fightSpeed}x`, () => g.toggleSpeed(), g.fightSpeed === 2));
+  b.append(row('Fight speed', 'How fast a fight plays out (F).', `${g.fightSpeed}x`, () => g.toggleSpeed(), g.fightSpeed > 1));
   b.append(row('D-pad', `The grid’s four ways are the screen’s four diagonals. ${st.dpad}: ${DPAD_HINT[st.dpad]}.`, `D-pad ${st.dpad}`, () => { st.dpad = st.dpad === 'A' ? 'B' : 'A'; }));
   b.append(el('h4', '', 'Keys'));
   b.append(el('div', 'keys', [['Arrows / WASD', 'Walk'], ['Space', 'Jump'], ['E / Enter', 'Talk, open, confirm'], ['Tab', 'Party'], ['P', 'Auto-play'], ['F', 'Fight speed'], ['C', 'Call it (in a fight under auto-play)'], ['Esc', 'Back']].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('')));

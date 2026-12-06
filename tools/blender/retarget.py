@@ -692,7 +692,7 @@ class Target:
 
         # ---- what each class has besides ----
         if cls == 'paladin':                      # mace and shield
-            swing(); smite(); bolt(); raised('Bless', LARM); wave()          # plain attack, Smite, Holy Bolt, Blessed Light, Consecration
+            swing(); smite(); bolt(); raised('Bless', LARM); wave()          # plain attack, Smite, Bolt of Light, Blessed Light, Hallowed Ground
             blow('Shield_Bash', 'M_Left_Slash', 14, 56, 9, legs=0.4)
             names += ['Swing', 'Smite', 'Bolt', 'Bless', 'Wave', 'Shield_Bash']
         elif cls == 'ranger':                     # bow: the left arm holds it out, the right draws to the jaw
@@ -702,32 +702,32 @@ class Target:
                 p = arm(p, 'Right', *{'nock': ((85 + up, 35), (90 + up, 60)), 'full': ((85 + up, -55), (95 + up, 175)),
                                       'loose': ((85 + up, -70), (80 + up, -100))}[draw])
                 return L(crouch(p, 0.15))
-            W('Shoot', [(0, B0), (3, bow('nock')), (6, bow('full')), (8, bow('loose')), (13, bow('loose')), (24, BI(24))])       # Quick Shot, Multishot, plain attack
+            W('Shoot', [(0, B0), (3, bow('nock')), (6, bow('full')), (8, bow('loose')), (13, bow('loose')), (24, BI(24))])       # Quick Shot, Fan of Arrows, plain attack
             W('Volley', [(0, B0), (4, bow('nock', 45, 5)), (7, bow('full', 45, 5)), (9, bow('loose', 45, 5)), (13, bow('full', 45, 5)),
                          (15, bow('loose', 45, 5)), (19, bow('full', 45, 5)), (21, bow('loose', 45, 5)), (32, BI(32))])            # Rain of Arrows: up into the sky
             whistle = L(tilt(arm(arm(B0, 'Right', (60, 95), (150, 170)), 'Left', (AR + 10, 20), 30), NECK, 'fwd', -8))
             W('Call', [(0, B0), (6, whistle), (22, whistle), (32, BI(32))])                                                     # Wolf Pack: fingers to the mouth
             names += ['Shoot', 'Volley', 'Call']
         elif cls == 'wizard':                     # staff
-            bolt(); wave(); meteor()                                          # Fire Bolt and plain attack, Frost Nova, Meteor
+            bolt(); wave(); meteor()                                          # Fire Bolt and plain attack, Hoar Ring, Meteor
             names += ['Bolt', 'Wave', 'Meteor']
         elif cls == 'barbarian':                  # two axes
             swing()                                                           # plain attack
             blow('Bash', 'M_Left_Slash', 14, 56, 9, legs=0.5)                 # Bash: the other axe
-            leap(); whirl()                                                   # Leap, Whirlwind
+            leap(); whirl()                                                   # Leap, Axe Wheel
             smite('Slam', deep=1)                                             # Earthquake: both axes into the ground
             names += ['Swing', 'Bash', 'Leap', 'Whirl', 'Slam']
         elif cls == 'necromancer':                # wand
-            bolt(); raise_()                                                  # Bone Spike and plain attack, Raise Skeleton
+            bolt(); raise_()                                                  # Bone Spike and plain attack, Grave Servant
             def curse(k):                                                     # Weaken: both hands clawing forward and down, hunched
                 return L(crouch(tilt(tilt(both(B0, (55 - 5 * k, 80), (50 - 5 * k, 90)), SPINE, 'fwd', 7), NECK, 'fwd', 6), 0.2))
             W('Curse', [(0, B0), (6, curse(0)), (12, curse(1)), (18, curse(0)), (26, curse(1)), (36, BI(36))])
             names += ['Bolt', 'Raise', 'Curse']
         elif cls == 'dragoon':                    # spear
-            jab(); leap(); breath()                                           # Lance Jab and plain attack; Jump and Dragon Dive land; Dragon Breath
+            jab(); leap(); breath()                                           # Lance Jab and plain attack; Up and Over and Wyrm Drop land; Dragon Breath
             names += ['Thrust', 'Leap', 'Breath']
         elif cls == 'death_knight':               # sword
-            swing(); smite(); bolt(); raise_()                                # Frost Strike and plain attack, Obliterate, Death Coil, Raise Ghoul
+            swing(); smite(); bolt(); raise_()                                # Cold Cut and plain attack, Winter’s Edge, Life Thief, Something Hungry
             names += ['Swing', 'Smite', 'Bolt', 'Raise']
         elif cls == 'carrion_witch':              # staff
             bolt(); wave()                                                    # Rot Bolt and plain attack, Crow Swarm
@@ -755,7 +755,7 @@ class Target:
             blow('Shield_Bash', 'M_Left_Slash', 14, 56, 9, legs=0.4)
             names += ['Thrust', 'Guard_Up', 'Rally', 'Charge', 'Shield_Bash']
         elif cls == 'arcane_sorcerer':            # wand: star-fire and gravity
-            bolt(); raised('Bless', RARM); meteor(); wave()                   # Star Missiles and plain attack, Moonbeam, Falling Star, Black Hole
+            bolt(); raised('Bless', RARM); meteor(); wave()                   # Star Missiles and plain attack, Moonlight, Falling Star, Black Hole
             names += ['Bolt', 'Bless', 'Meteor', 'Wave']
         elif cls == 'boomerang_knight':           # two crescent blades: thrown, and caught again
             TP = {'cock': ((150, -60), (172, -120)), 'loose': ((95, 85), (90, 88)), 'follow': ((45, 115), 15), 'catch': ((135, 70), (165, 110))}
@@ -770,8 +770,8 @@ class Target:
             whirl('Typhoon', turns=2, up=125)                                 # Typhoon: twice round, the arms high
             names += ['Throw', 'Twin', 'Whirl', 'Typhoon']
         elif cls == 'totem_master':               # staff: an ancestor's blow, posts driven into the ground
-            bolt(); smite('Slam', deep=1)                                     # Spirit Strike and plain attack; Earth Shock: both fists into the ground
-            post = L(both(B0, (70, 90), (110, 160)))                          # Healing and Searing Totem: the post lifted before the chest,
+            bolt(); smite('Slam', deep=1)                                     # Spirit Strike and plain attack; The Ground Answers: both fists into the ground
+            post = L(both(B0, (70, 90), (110, 160)))                          # Mending and Spitting Posts: the post lifted before the chest,
             over = L(tilt(both(B0, (155, 88), (170, 150)), SPINE, 'fwd', -3))  # raised overhead,
             drive = L(crouch(tilt(both(B0, (30, 90), 10), SPINE, 'fwd', 14), 1.0))   # and driven down into the ground, held there
             W('Plant', [(0, B0), (6, post), (11, over), (15, drive), (26, drive), (38, BI(38))])
@@ -804,7 +804,7 @@ class Target:
                 p = tilt(p, SPINE, 'yaw', yaw)
                 return L(crouch(arm(p, 'Right', (88 + 12 * kick, 88), (88 + 25 * kick, 88)), 0.15))
             W('Shoot', [(0, B0), (4, aimed(B0)), (7, aimed(B0)), (8, aimed(B0, kick=1)), (11, aimed(B0)), (21, BI(21))])   # Pistol Shot, plain attack
-            fan = lambda yaw, kick: aimed(arm(B0, 'Left', (55, 110), (95, 170)), yaw, kick)   # Bullet Hell: the left hand fanning the hammer,
+            fan = lambda yaw, kick: aimed(arm(B0, 'Left', (55, 110), (95, 170)), yaw, kick)   # Hail of Lead: the left hand fanning the hammer,
             keys = [(0, B0), (4, fan(-22, 0))]                                                 # four shots swept across
             for i, y in enumerate((-22, -8, 6, 20)): keys += [(6 + i * 5, fan(y, 0)), (7 + i * 5, fan(y, 1))]
             W('Fan', keys + [(27, fan(20, 0)), (37, BI(37))])
@@ -833,18 +833,18 @@ class Target:
                        (17, nj(0, 0.4, R='jab', Lh='thru')), (27, BI(27))])                             # Hundred Cuts, the Last Cut: hand over hand, then home
             W('Stars', [(0, B0), (3, nj(12, 0.2, R='cock')), (5, nj(-8, 0.25, R='fling')), (7, nj(10, 0.2, R='cock')), (9, nj(-8, 0.25, R='fling')),
                         (11, nj(10, 0.2, R='cock')), (13, nj(-8, 0.25, R='fling')), (16, nj(-8, 0.25, R='fling')), (25, BI(25))])   # Throwing Stars (three), Caltrops
-            raise_ball = L(crouch(arm(B0, 'Right', (140, 85), (150, 95)), 0.1))                         # Smoke Bomb, Vanish: the ball up,
+            raise_ball = L(crouch(arm(B0, 'Right', (140, 85), (150, 95)), 0.1))                         # Clay Smoke, Gone: the ball up,
             dash = L(crouch(tilt(arm(B0, 'Right', (25, 95), 10), SPINE, 'fwd', 14), 0.8))               # dashed down at the feet,
             cover = L(crouch(tilt(arm(arm(B0, 'Left', (95, 150), (150, 175)), 'Right', (40, -40), 30), SPINE, 'fwd', 10), 0.9))   # low in it, an arm over the face
             W('Smoke', [(0, B0), (4, raise_ball), (7, dash), (10, cover), (22, cover), (32, BI(32))])
-            low = L(crouch(tilt(both(B0, (55, -80), 20), SPINE, 'fwd', 22), 0.7))                      # Shadow Step: pitched forward, the arms trailing,
+            low = L(crouch(tilt(both(B0, (55, -80), 20), SPINE, 'fwd', 22), 0.7))                      # Behind You: pitched forward, the arms trailing,
             W('Step', [(0, B0), (3, low), (9, low), (12, nj(10, 0.45, R='wind')), (15, nj(-12, 0.45, R='cut')), (18, nj(-12, 0.4, R='thru')),
                        (28, BI(28))])                                                                    # and out of it already cutting
             names += ['Slash', 'Cuts', 'Stars', 'Smoke', 'Step']
         # ---- the summons: the common set and a blow of their own ----
-        elif cls == 'skeleton':                   # Raise Skeleton: an old guard, still swinging
+        elif cls == 'skeleton':                   # Grave Servant: an old guard, still swinging
             swing(); names += ['Swing']
-        elif cls == 'ghoul':                      # Raise Ghoul: both hands up, then raking down
+        elif cls == 'ghoul':                      # Something Hungry: both hands up, then raking down
             up_ = L(crouch(tilt(both(B0, (135, 80), (160, 120)), SPINE, 'fwd', -2), 0.25))
             down = L(crouch(tilt(tilt(both(B0, (50, 95), 20), SPINE, 'fwd', 14), NECK, 'fwd', -6), 0.5))
             W('Rake', [(0, B0), (4, up_), (7, down), (10, down), (20, BI(20))])

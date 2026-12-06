@@ -3,6 +3,7 @@
 // are the stylesheet's (css/style.css); this is what goes inside them.
 import { iconFor } from '../data/gear.js';
 import { RARITY } from '../data/items.js';
+import { skillIcon } from '../data/skillicons.js';
 
 const U = 'assets/ui/';
 export const ic = (n) => `${U}icons/${n}.webp`;
@@ -26,8 +27,9 @@ export function itemPic(it, slot) {
 /** An empty slot, showing what goes there. */
 export const slotPic = (slot) => `<span class="pic empty">${img(slotIcon(slot))}</span>`;
 /** A gem (id: kind + grade, e.g. 'ruby1'), in a square slot or (round) a socket. */
-export const gemArt = (id) => goods(`gem_${id.slice(0, -1)}_${id.slice(-1)}`);
-export const gemPic = (id, round = false) => `<span class="pic${round ? ' round' : ''}">${img(gemArt(id))}</span>`;
+// (there are pictures for the first three grades; the cut grades above them wear the Flawless one with a light in it)
+export const gemArt = (id) => goods(`gem_${id.slice(0, -1)}_${Math.min(2, +id.slice(-1))}`);
+export const gemPic = (id, round = false) => { const g = +id.slice(-1); return `<span class="pic${round ? ' round' : ''}${g > 2 ? ' cut' : ''}"${g > 2 ? ` style="--cut:${g - 2}"` : ''}>${img(gemArt(id))}</span>`; };
 /** Any other picture in a square slot (extra classes tint it: see .pic.red / .pic.blue). */
 export const goodsPic = (src, cls = '') => `<span class="pic ${cls}">${img(src)}</span>`;
 
@@ -73,7 +75,9 @@ const SKILL_ART = {
 const SCHOOL = { fire: 'school_fire', cold: 'school_ice', storm: 'school_lightning', arcane: 'school_arcane', shadow: 'school_arcane', holy: 'school_utility', light: 'school_utility' };
 const KIND_IC = { heal: 'role_heal', buff: 'guard', phys: 'role_dps' };
 /** The picture for a skill or a scroll's spell. */
-export function skillArt(sk) {
+export function skillArt(sk, cls, slot) {
+  const own = skillIcon(sk, cls, slot);   // its own painted picture (src/data/skillicons.js)
+  if (own) return own;
   if (SKILL_ART[sk.id]) return spellArt(SKILL_ART[sk.id]);
   if (sk.el === 'poison' || sk.el === 'acid') return spellArt('plague');
   if (SCHOOL[sk.el]) return ic(SCHOOL[sk.el]);

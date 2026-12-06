@@ -8,9 +8,9 @@ import { setDye } from '../gfx/dye.js';
 import { setSide } from '../gfx/outline.js';
 import { lookFor, shieldFor, foeGear } from '../data/gear.js';
 import { CLASSES } from '../data/classes.js';
-import { FOLK, HEROES, ROAD_END, LISANDRA_CHAT } from '../data/cast.js';
-import { ZOMBIES, zombieStats } from '../data/enemies.js';
-import { heroStats, partyHeroes } from './party.js';
+import { FOLK, HEROES, LISANDRA_CHAT } from '../data/cast.js';
+import { ZOMBIES, KIND, zombieStats } from '../data/enemies.js';
+import { heroStats, heroSkills, basicAttack, partyHeroes } from './party.js';
 import { threat } from './tactics.js';
 import { sfx } from '../core/audio.js';
 import { pick } from '../core/util.js';
@@ -32,7 +32,7 @@ export function foeKey(z, n = 0) {
  * crypt's floor ring as stone; the rest is earth, needles and moss. */
 export function ground(w, x, z) {
   const t = w.inMap(x, z) ? w.type[w.I(x, z)] : T.DIRT;
-  return t === T.ROAD || t === T.FLAGS || t === T.ROCK || t === T.CRYPT || t === T.DAIS ? 'stone' : 'dirt';
+  return t === T.ROAD || t === T.FLAGS || t === T.ROCK || t === T.CRYPT || t === T.DAIS || t === T.FLOOR || t === T.FLOOR2 || t === T.CAVE || t === T.GLOW ? 'stone' : 'dirt';
 }
 /** Whether someone clinks as they walk (mail or plate on). */
 export const clinks = (h) => h?.equip?.armor?.kind === 'plate';
@@ -86,6 +86,7 @@ export class Explore {
     const { world, r, st } = this.g;
     for (const n of this.npcs) { sleep(n.model); r.units.remove(n.model); }
     this.npcs = []; this.npcAt.clear();
+    if (world.inst && world.inst !== 'hollow') return;     // the Hollow's folk stay in the Hollow
     for (const f of FOLK) {
       const hero = f.hero && HEROES[f.hero];
       const gone = f.hero && st.heroes[f.hero];
@@ -120,6 +121,29 @@ export class Explore {
       const npc = { f, id: f.id, name, title, x, z, model, shop: f.shop, hero: canJoin ? f.hero : null, lines: who.lines || [hero?.ask], li: 0 };
       this.npcs.push(npc); this.npcAt.set(key(x, z), npc);
     }
+    this.spawnWatch();
+  }
+  // The Frozen Border Fort's garrison, still on what is left of its wall (the story says "There are men on the wall.
+  // None of them turns."): a few of the Waste's dead stood on the tallest stretches, facing out, at rest. They are
+  // not foes and say nothing (in this.npcs so they wake, sleep and go with the rest, but nowhere one can talk to).
+  spawnWatch() {
+    const { world, r, st } = this.g, fort = world.places?.find((p) => p.region === 1 && p.w);
+    if (!fort || !world.props || KIND.rimewalker == null || st.kills?.warden) return;     // (relieved with him)
+    const edge = (p) => p.x === fort.x || p.z === fort.z || p.x === fort.x + fort.w - 1 || p.z === fort.z + fort.d - 1;
+    const walls = world.props.filter((p) => p.kind === 'wall' && p.h >= 1.4 && p.x >= fort.x && p.x < fort.x + fort.w && p.z >= fort.z && p.z < fort.z + fort.d && edge(p)).sort((a, b) => b.h - a.h);
+    const on = [];
+    for (const p of walls) if (on.length < 4 && on.every((o) => Math.abs(o.x - p.x) + Math.abs(o.z - p.z) >= 4)) on.push(p);
+    const z = ZOMBIES[KIND.rimewalker];
+    on.forEach((p, k) => {
+      const model = withOverride(foeKey(z, k + 1), () => makeZombie(z), { asleep: true });
+      setGear(model, foeGear(z.id, k + 1));
+      model.position.set(p.x, world.y(p.x, p.z) + p.h, p.z);
+      model.rotation.y = Math.atan2(p.x - fort.cx, p.z - fort.cz);          // facing out over the wall, every one
+      model.add(shadowDisc(0.34 * z.scale));
+      setAnim(model, 'idle');
+      r.units.add(model);
+      this.npcs.push({ id: 'fortwatch' + k, name: '', title: '', x: p.x, z: p.z, model, still: true, lines: [], li: 0 });
+    });
   }
   // where the recruits of a land stand (world/map.js recruitSpots), worked out once a world
   landSpots(reg, n) {
@@ -143,22 +167,28 @@ export class Explore {
     for (const f of this.foes) { sleep(f.model); r.units.remove(f.model); }
     this.foes = []; this.foeAt.clear();
     // the bolder the dead (st.dread), the stronger those in the pines: a level for every quarter of it
-    const bold = Math.floor((st.dread || 0) / 25);
+    // (a zone's own dead are known by the zone as well, so the same pack number in two zones is two packs; and the
+    // Hollow's dread is the Hollow's)
+    const away = world.inst && world.inst !== 'hollow', pre = away ? world.inst + ':' : '';
+    const bold = away ? 0 : Math.floor((st.dread || 0) / 25);
     world.packs.forEach((p, pi) => p.members.forEach((m, mi) => {
-      const id = `p${pi}m${mi}`;
+      const id = `${pre}p${pi}m${mi}`;
       if (st.slain[id] != null && st.day <= st.slain[id]) return;
-      this.addFoe(id, m.kind, m.level + (p.lord || p.crypt ? 0 : bold), m.x, m.z, pi * 3 + mi);
+      this.addFoe(id, m.kind, m.level + (p.lord || p.crypt ? 0 : bold), m.x, m.z, pi * 3 + mi, m);
     }));
   }
   // One of the dead, standing in the world. One with a score to settle (st.rivals) has its name over its head and
   // the level it has earned.
-  addFoe(id, kind, level, x, zz, n = 0) {
-    const { world, r, st } = this.g, z = ZOMBIES[kind], rival = st.rivals?.[id];
+  addFoe(id, kind, level, x, zz, n = 0, m = null) {
+    const { world, r, st } = this.g, rival = st.rivals?.[id];
+    // a zone's boss is its kind with a name of its own, and is not coming back (Battle keeps `boss` down for good)
+    const z = m?.boss ? { ...ZOMBIES[kind], boss: true, ambush: false, name: m.name || ZOMBIES[kind].name, zone: world.zone?.id || null } : ZOMBIES[kind];
     const model = withOverride(foeKey(z, n), () => makeZombie(z), { asleep: true });
     setGear(model, foeGear(z.id, n));
     setSide(model, 'foe');
     model.position.set(x, world.y(x, zz), zz);
     model.rotation.y = Math.random() * 6.28;
+    if (m?.giant) model.scale.multiplyScalar(m.giant);
     model.add(shadowDisc(0.34 * z.scale));
     if (z.ambush && !rival) setAnim(model, 'dead');             // lurkers lie in the needles
     if (rival) {
@@ -168,7 +198,8 @@ export class Explore {
       level = Math.max(level, rival.lvl);
     }
     r.units.add(model);
-    const foe = { id, kind, z: rival ? { ...z, ambush: false, name: rival.name } : z, level, x, z0: zz, zt: zz, hx: x, hz: zz, model, t: 1 + Math.random() * 4, alive: true, rival: !!rival };
+    // (zoneElite: one a zone set by its boss to be an elite, world/gen.js: encounter.js may make it one for sure)
+    const foe = { id, kind, z: rival ? { ...z, ambush: false, name: rival.name } : z, level, x, z0: zz, zt: zz, hx: x, hz: zz, model, t: 1 + Math.random() * 4, alive: true, rival: !!rival, zoneElite: !!m?.elite };
     foe.zz = zz;
     this.foes.push(foe); this.foeAt.set(key(x, zz), foe);
     return foe;
@@ -374,10 +405,10 @@ export class Explore {
     g.st.pos = { x: L.x, z: L.z };
     const town = w.inTown(L.x, L.z);
     const land = w.regionAt(L.x, L.z);
+    if (g.travel.arrive(L)) return;                       // through an exit, or onto a pad that carries the party off
     if (this.inTown !== null && town !== this.inTown) g.ui.banner(town ? 'Herrington Hollow' : land.name, town ? 'Forty roofs, one well' : land.sub);
     else if (this.land && land !== this.land && !town) { g.ui.banner(land.name, land.sub); setTimeout(() => g.banter.say(land.id, { force: true }), 1600); }
     this.inTown = town; this.land = land;
-    if ((L.x <= 1 || L.z <= 1 || L.x >= N - 2 || L.z >= N - 2) && !this.endSaid) { this.endSaid = true; g.ui.toast(ROAD_END); setTimeout(() => { this.endSaid = false; }, 9000); }
     this.updatePrompt();
     this.look();
   }
@@ -390,6 +421,7 @@ export class Explore {
     if (x === w.well.x && z === w.well.z) return { kind: 'well', text: 'Look down the well' };
     const c = w.chests.find((c) => c.x === x && c.z === z);
     if (c && !this.g.st.opened[c.id]) return { kind: 'chest', chest: c, text: 'Open the chest' };
+    if (w.waystone && x === w.waystone.x && z === w.waystone.z) return { kind: 'waystone', text: 'Touch the waystone' };
     return null;
   }
   nearThing() {
@@ -452,8 +484,16 @@ export class Explore {
     if (this.g.world.inTown(L.x, L.z)) return;           // nothing from the woods follows you into town
     for (const f of this.foes) {
       const d = Math.hypot(f.x - L.x, f.zz - L.z);
-      if (d <= f.z.sight) { this.alert(f); return; }
+      if (d <= f.z.sight && this.sees(f, L)) { this.alert(f); return; }
     }
+  }
+  // nothing sees through a wall (the zones that have them: world.wall)
+  sees(f, L) {
+    const w = this.g.world;
+    if (!w.wall) return true;
+    const ax = f.x, az = f.zz ?? f.z, bx = L.x, bz = L.zz ?? L.z, n = Math.max(Math.abs(bx - ax), Math.abs(bz - az));
+    for (let i = 1; i < n; i++) if (w.wall[w.I(Math.round(ax + (bx - ax) * i / n), Math.round(az + (bz - az) * i / n))]) return false;
+    return true;
   }
   alert(f) {
     const g = this.g, L = this.leader;
@@ -466,9 +506,10 @@ export class Explore {
     bang.position.y = 2.1;
     f.model.add(bang);
     sfx.alert(g.world.inTown(L.x, L.z, 16));
-    const near = this.foes.filter((o) => Math.hypot(o.x - f.x, o.zz - f.zz) <= 7.5 || Math.hypot(o.x - L.x, o.zz - L.z) <= 6.5);
+    const near = this.foes.filter((o) => o === f || ((Math.hypot(o.x - f.x, o.zz - f.zz) <= 7.5 || Math.hypot(o.x - L.x, o.zz - L.z) <= 6.5) && (this.sees(o, f) || this.sees(o, L))));
     // how it looks, before a blow is struck: the dead's weight against the party's
-    const T = threat(partyHeroes(g.st).map((h) => heroStats(h)), near.map((o) => zombieStats(o.kind, o.level)));
+    const T = threat(partyHeroes(g.st).map((h) => { const s = heroStats(h); return { s, hp: Math.min(s.hp, h.hp ?? s.hp), skills: heroSkills(h), basic: basicAttack(h) }; }),
+      near.map((o) => { const s = zombieStats(o.kind, o.level); return { s, hp: s.hp, lord: !!o.z.lord, boss: !!o.z.boss, skills: o.z.skills.filter((sk) => !sk.lvl || o.level >= sk.lvl) }; }));
     const rival = near.find((o) => o.rival);
     g.ui.banner(rival ? rival.z.name : 'Seen!', `${near.length > 1 ? near.length + ' of the dead' : f.z.name + ' · level ' + f.level} · it looks ${T.word.toLowerCase()}`, true);
     if (rival) g.banter.say('rival', { t: rival.z.name.split(',')[0], force: true });
@@ -490,6 +531,7 @@ export class Explore {
     this.g.st.pos = { x: pos.x, z: pos.z };
     this.rebuildParty();
     this.busy = false; this.grace = graceSecs;
+    this.g.travel.after(slainIds);
     this.inTown = this.g.world.inTown(pos.x, pos.z);
     this.updatePrompt();
   }

@@ -53,15 +53,17 @@ export const SHIELDS = { paladin: 'kite', dragon_knight: 'kite', death_knight: n
 const poolKind = (kind, cls) => (kind === 'spear' && cls === 'lancer' ? 'lance' : kind);
 
 // Picks an item's look when it's made. r: a random function.
+// Which of the five rows of looks a tier wears: the first five their own, the sixteen past them the upper three in turn.
+export const lookRow = (tier) => { const t = tier || 0; return t < 5 ? t : 2 + (t - 5) % 3; };
 export function rollLook(kind, tier, r = Math.random) {
-  const row = GEAR[kind]?.[Math.min(4, tier || 0)];
+  const row = GEAR[kind]?.[lookRow(tier)];
   return row ? row[Math.floor(r() * row.length)] : null;
 }
 
 // The look an item shows (in the hand of `cls`, if given): its own if it rolled one that fits, else its pool's first.
 export function gearId(it, cls) {
   if (!it) return null;
-  const k = poolKind(it.kind, cls), row = GEAR[k]?.[Math.min(4, it.tier || 0)];
+  const k = poolKind(it.kind, cls), row = GEAR[k]?.[lookRow(it.tier)];
   if (!row) return null;
   return it.look && GEAR[k].some((r) => r.includes(it.look)) ? it.look : row[0];
 }
@@ -77,7 +79,7 @@ export function lookFor(it, cls) {
 export function shieldFor(cls, tier = 0, seed = 0) {
   const kind = SHIELDS[cls];
   if (!kind) return null;
-  const row = GEAR[kind][Math.min(4, tier)];
+  const row = GEAR[kind][lookRow(tier)];
   return LOOKS[row[Math.abs(seed) % row.length]];
 }
 
@@ -88,6 +90,19 @@ export const FOE_GEAR = {
   plague_knight: [['spiked_longsword', 'sawback_sword'], ['kite_palewyrm']],
   necromancer: [['bonelantern_staff', 'death_staff']],
   bone_golem: [['iron_greataxe']],
+  kobold: [['iron_spear', 'crescent_dagger', 'hatchet', 'pennon_spear']],
+  kobold_armored: [['winged_spear', 'red_pike'], ['kite_chevron']],
+  goatman: [['horned_axe', 'butcher_axe', 'iron_maul']],
+  bone_knight: [['black_greataxe', 'bonecrown_mace']],
+  red_knight: [['bloodfire_sword'], ['kite_palewyrm']],
+  dread_knight: [['dusk_sword', 'sawback_sword', 'spiked_longsword'], ['kite_palewyrm']],
+  dread_lancer: [['violet_lance'], ['kite_palewyrm']],
+  possessed_knight: [['spiked_longsword', 'skull_mace', 'sawback_sword']],
+  necro_lord: [['lichs_lantern', 'death_staff']],
+  witch: [['gravecaller', 'bonelantern_staff']],
+  evil_wizard: [['gravecaller', 'death_staff', 'bonelantern_staff']],
+  armored_giant: [['great_morning_star', 'iron_maul']],
+  ogre: [['iron_maul', 'bone_axe']],
 };
 export function foeGear(id, seed = 0) {
   const g = FOE_GEAR[id];
@@ -112,9 +127,22 @@ export function skinOf(it) {
   return pool[hash(it.uid) % pool.length];
 }
 
-// The picture for an item in the bag, a shop or the party screen; null if it has none (rings, amulets, armour, draughts).
+// What armour and helms show in the bag: bm's robes, jackets and knight's pieces (tools/gear/armoricons.py fitted
+// them to the icons' square), a colour or a metal for each band of tiers, so a find from further out looks it.
+const BAND_COL = ['ash', 'moss', 'crimson', 'night', 'amethyst'], BAND_METAL = ['steel', 'blued', 'gilt', 'black', 'red'];
+const bandOf = (t) => (t < 4 ? 0 : t < 8 ? 1 : t < 12 ? 2 : t < 16 ? 3 : 4);
+function wornIcon(it) {
+  const t = it.tier || 0, b = bandOf(t);
+  if (it.kind === 'cloth') return `robe_${BAND_COL[b]}_${t % 2 ? 'long' : 'coat'}`;
+  if (it.kind === 'leather') return `robe_${BAND_COL[(b + 1) % 5]}_jacket`;
+  if (it.kind === 'plate') return `plate_${BAND_METAL[b]}`;
+  // a helm goes by its name: a cap, a coif, then helms of metal
+  if (it.kind === 'helm') return t % 5 === 0 ? `hat_${BAND_COL[b]}_wide` : t % 5 === 1 ? `hat_${BAND_COL[b]}_hood` : `helm_${BAND_METAL[b]}`;
+  return null;
+}
+// The picture for an item in the bag, a shop or the party screen; null if it has none (rings, amulets, draughts).
 export function iconFor(it) {
   if (!it) return null;
-  const id = gearId(it);
+  const id = it.slot === 'armor' || it.slot === 'helm' ? wornIcon(it) : gearId(it);
   return id && id !== 'flintlock' ? `assets/gear/icons/${id}.webp` : null;
 }

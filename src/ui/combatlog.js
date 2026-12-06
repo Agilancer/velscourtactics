@@ -3,11 +3,12 @@
 // in this browser only (one set for a phone-sized screen, one for the rest) since they are a reader's taste, not the save.
 import { el } from '../core/util.js';
 
-const KEY = 'velscour-tactics-log';
+const KEY = 'velscour-tactics-log2';   // (2: it opens three lines high now, not as a window)
 const KEEP = 240;
 // a phone either way up: the same test as the phone layout in css/style.css
 const narrow = () => window.matchMedia('(max-width: 760px), (max-height: 520px)').matches;
-const DEFAULTS = { desk: { w: 470, h: 210, font: 15, shade: 0.82, min: false }, mob: { w: 0, h: 92, font: 13, shade: 0.82, min: true } };
+// it opens on its last three lines; the corner handle, the size buttons or a tap on the title open it wider
+const DEFAULTS = { desk: { w: 470, h: 80, font: 15, shade: 0.82, min: false }, mob: { w: 0, h: 70, font: 13, shade: 0.82, min: false } };
 const GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>';
 
 function loadPrefs() {

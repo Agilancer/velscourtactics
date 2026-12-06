@@ -9,8 +9,10 @@ import { Ambient } from '../gfx/ambient.js';
 import { Edges } from '../gfx/outline.js';
 import { buildGround, settleRepeats, noiseTexture } from './ground.js';
 import { buildScatter, buildShadows, treeKind } from './scatter.js';
+import { buildStructures } from './structures.js';
 
-const CAM = new THREE.Vector3(20, 16.5, 20), UP = new THREE.Vector3();  // the camera's offset from what it looks at
+const CAM = new THREE.Vector3(20, 16.5, 20), UP = new THREE.Vector3(), GREY = new THREE.Color(0xa0a4b0);  // the camera's offset from what it looks at
+const EXPOSURE = 1.3;     // the film's exposure under every look (a look's own `exposure` scales it)
 const RISE = CAM.y / CAM.x;                    // how fast a ray toward the camera climbs per tile of x and z
 
 // The crypt's stone and bone (bm's catacomb textures, assets/tex/crypt), and how many tiles one repeat covers.
@@ -32,9 +34,11 @@ function matte(obj) {
 }
 // The scenery's own models (assets/props/<key>.glb, docs/MODELS.md): each loaded once, as one geometry with a group
 // per material (a tree's trunk, then its crown), on plain Lambert surfaces, with its size. Null if it can't be had.
-const propCache = new Map();
+const propCache = new Map(), propGeos = new Set();
 const LID_OPEN = 1.85;                                            // how far back an open chest's lid stands (radians)
+let propUsed = null;                                              // the props the world being built asks for
 function loadProp(key) {
+  propUsed?.add(key);
   if (!propCache.has(key)) propCache.set(key, new GLTFLoader().loadAsync(`assets/props/${key}.glb`).then((gltf) => {
     const parts = [];
     gltf.scene.updateMatrixWorld(true);
@@ -43,7 +47,7 @@ function loadProp(key) {
     const geos = parts.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld));
     const geo = geos.length > 1 ? mergeGeometries(geos, true) : geos[0];
     if (!geo.groups.length) geo.addGroup(0, (geo.index || geo.attributes.position).count, 0);
-    geo.computeBoundingBox(); geo.computeBoundingSphere();
+    geo.computeBoundingBox(); geo.computeBoundingSphere(); propGeos.add(geo);
     const mats = parts.map((o) => new THREE.MeshLambertMaterial({ map: o.material.map, name: o.material.name }));
     return { geo, mats, size: geo.boundingBox.getSize(new THREE.Vector3()) };
   }).catch((e) => { console.warn('no model for', key, e); return null; }));
@@ -246,6 +250,8 @@ export class Renderer {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
+    // a film's curve over the light, so snow and fire roll off instead of clipping (each look sets its exposure)
+    this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x07060a);
     this.zoom = 11; // world units of height on screen
@@ -254,38 +260,111 @@ export class Renderer {
     this.target = new THREE.Vector3(world.start.x, 0, world.start.z);
     this.loader = new THREE.TextureLoader();
     this.texCache = new Map();
+    this.keepTex = new Set(); this.keepProp = new Set();      // the Hollow's pictures and models, never let go
     this.faders = [];     // trees and buildings that go see-through when someone stands behind them
     this.units = new THREE.Group();
     this.scene.add(this.units);
     this.edges = new Edges(this);   // the party's and the dead's edge light, outline and ring (gfx/outline.js)
 
     // Light: a cold bruise-coloured sky, one warm low sun.
-    this.scene.add(new THREE.HemisphereLight(0x8fa0c8, 0x2a2018, 1.15));
-    const sun = new THREE.DirectionalLight(0xffe0b0, 1.5);
+    this.hemi = new THREE.HemisphereLight(0x8fa0c8, 0x2a2018, 1.15);
+    this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffe0b0, 1.5);
     sun.position.set(8, 14, 3);
     this.scene.add(sun);
     // a cold light from behind and to the left, so figures get an edge against the dark ground
-    const rim = new THREE.DirectionalLight(0x9fb4d4, 0.9);
+    const rim = this.rim = new THREE.DirectionalLight(0x9fb4d4, 0.9);
     rim.position.set(-8, 7, -6);
     this.scene.add(rim);
 
     // the clock and the noise the ground's blends, the swaying grass and the air all share
     this.shared = { uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uHoles: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
     this.holePts = [];
-    this.ground = buildGround(this, this.shared);
-    buildScatter(this, this.ground.vis, this.shared);
-    this.treeShade = buildShadows(this);
     this.ambient = new Ambient(this, this.shared);
-    this.buildTrees();
-    this.buildTown();
-    this.buildCrypt();
-    this.buildChests();
+    this.setWorld(world);
     this.buildHighlights();
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
 
+  // ---- a zone's world put up, the last one's taken down (world/build.js makes them; game/travel.js asks) ----
+  // Everything of a world's hangs off `land`; what is still loading for a world that has gone finds its land gone
+  // and stops. The party, the dead, the highlights and the fight's effects are the scene's own and stay.
+  setWorld(world) {
+    const old = this.land;
+    const wasHollow = this.world && (!this.world.zone || this.world.zone.id === 'hollow');
+    if (old && wasHollow) { for (const k of this.texCache.keys()) this.keepTex.add(k); for (const k of propCache.keys()) this.keepProp.add(k); }   // (all the Hollow's, loaded since too)
+    this.texUsed = new Set(); propUsed = new Set();
+    if (old) {
+      this.scene.remove(old);
+      old.traverse((o) => {
+        if (o.geometry && !o.geometry.userData.keep && !propGeos.has(o.geometry)) o.geometry.dispose();
+        if (o.isInstancedMesh) o.dispose();
+        if (o.material?.isSpriteMaterial && o.material.map && o.userData.label) o.material.map.dispose();
+      });
+      for (const k in this.ground?.maps || {}) { const t = this.ground.maps[k].value; if (t?.isDataTexture && t !== this.shared.uNoise.value) t.dispose(); }
+    }
+    this.world = world;
+    this.land = new THREE.Group();
+    this.scene.add(this.land);
+    this.faders = []; this.glows = null; this.cryptLights = null; this.chests = {}; this.holePts = [];
+    this.applyLook(world.look || {});
+    this.ground = buildGround(this, this.shared);
+    buildScatter(this, this.ground.vis, this.shared);
+    this.treeShade = buildShadows(this);
+    this.buildTrees();
+    if (world.buildings.length) this.buildTown(); else this.buildRuins();
+    this.buildCrypt();
+    this.buildChests();
+    this.built = buildStructures(this, this.shared);
+    this.evictTextures(world);
+    this.ambient.first = true;
+    if (this.fx) this.fx.world = null;               // (the effects keep the day's light to dim it: it has changed)
+    if (this.hlGroup) this.clearHighlights();
+  }
+  // a zone's own light, sky and fog
+  applyLook(look) {
+    const L = look.light || { hemi: [0x8fa0c8, 0x2a2018, 1.15], sun: [0xffe0b0, 1.5], rim: [0x9fb4d4, 0.9] };
+    // (under a roof the light is low, but never so low the floor cannot be read: the lamps do the rest)
+    const dk = look.dark ? 3.2 : 1;
+    this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2] * dk;
+    if (look.dark) this.hemi.color.lerp(GREY, 0.4);
+    if (look.dark || look.plane) this.hemi.groundColor.lerp(this.hemi.color, look.dark ? 0.45 : 0.3);   // (walls take the floor's light back)
+    this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1] * dk * 0.9;
+    this.rim.color.setHex(L.rim[0]); this.rim.intensity = L.rim[1];
+    this.gl.toneMappingExposure = EXPOSURE * (look.exposure ?? (look.dark ? 1.3 : look.plane ? 1.15 : 1));   // (the film's toe is deep: under a roof, open it up)
+    this.scene.background.setHex(look.fog ? look.fog[0] : look.sky ?? 0x07060a);
+    // fog by how far past the middle of the view a thing lies (the camera stands CAM away from what it looks at)
+    const far = CAM.length();
+    this.scene.fog = look.fog ? new THREE.Fog(look.fog[0], far + look.fog[1], far + look.fog[2]) : null;
+    this.fogBase = look.fog || null;
+  }
+
+  // The pictures a world left behind and the next does not use are let go (they load again if wanted); the Hollow's
+  // are always kept, as every road comes back to it.
+  evictTextures(world) {
+    const used = propUsed;
+    propUsed = null;
+    if (!world.zone || world.zone.id === 'hollow') { for (const k of this.texUsed) this.keepTex.add(k); for (const k of used) this.keepProp.add(k); return; }
+    for (const [k, t] of this.texCache) {
+      if (this.texUsed.has(k) || this.keepTex.has(k)) continue;
+      t.dispose();
+      this.texCache.delete(k);
+    }
+    // the scenery's models likewise: their pictures and shapes freed, to be loaded again if a later world wants them
+    for (const [k, pr] of propCache) {
+      if (used.has(k) || this.keepProp.has(k)) continue;
+      propCache.delete(k);
+      pr.then((p) => {
+        if (!p || propCache.has(k)) return;
+        for (const m of p.mats) { m.map?.dispose(); m.dispose(); }
+        propGeos.delete(p.geo); p.geo.dispose();
+      });
+    }
+  }
+
   tex(path, repeat = true) {
+    this.texUsed?.add(path);
     if (!this.texCache.has(path)) {
       const t = this.loader.load('assets/' + path);
       t.colorSpace = THREE.SRGBColorSpace;
@@ -309,6 +388,7 @@ export class Renderer {
 
   // ---- trees: a trunk and a crown, wearing bm's bark, oak leaf and pine needle textures; the models when they come ----
   buildTrees() {
+    const land = this.land;
     const r = rng32(99), w = this.world, vis = this.ground.vis;
     const solid = (path) => new THREE.MeshLambertMaterial({ map: this.tex(path) });
     const ghost = (path) => new THREE.MeshLambertMaterial({ map: this.tex(path), transparent: true, opacity: 0.2 });
@@ -381,14 +461,14 @@ export class Renderer {
     const KF = { oak: 1.5, pine: 1, snowpine: 1, palm: 0.75, dead: 0.95, char: 1.1 };
     for (let k = 0; k < n; k++) { stumpSide.setMatrixAt(k, zero); stumpTop.setMatrixAt(k, zero); }
     stumpSide.frustumCulled = stumpTop.frustumCulled = false;
-    this.scene.add(stumpSide, stumpTop);
+    land.add(stumpSide, stumpTop);
     // a stub: what is left of a tree off the field's edge, cut near the ground
     const stump = (t, kind, on, stub) => {
       const c = (t.size - 1) / 2, rad = (0.1 + 0.045 * t.size) * (KF[kind] || 1), j = (k) => (t.id * k) % 1;
       if (on) {
         const a = j(0.371) * 6.28, tilt = 0.09 + 0.12 * j(0.733);
         sq.setFromAxisAngle(sa.set(Math.cos(a), 0, Math.sin(a)), tilt);
-        sp.set(t.x + c + (j(0.211) - 0.5) * 0.12, w.y(t.x, t.z) - 0.02, t.z + c + (j(0.457) - 0.5) * 0.12);
+        sp.set(t.x + c + (j(0.211) - 0.5) * 0.12, this.ground.surf(t.x + c, t.z + c) - 0.02, t.z + c + (j(0.457) - 0.5) * 0.12);
         sm.compose(sp, sq, ss.set(rad, (0.12 + 0.04 * t.size) * (0.75 + 0.5 * j(0.618)) * (stub ? 0.35 : 1), rad));
       } else sm.copy(zero);
       stumpSide.setMatrixAt(t.id, sm); stumpTop.setMatrixAt(t.id, sm);
@@ -415,10 +495,11 @@ export class Renderer {
       if (kind === 'palm' && pool) { lx = t.x - pool.x; lz = t.z - pool.z; lean = 0.08 + rt() * 0.08; }
       axis.set(lz, 0, -lx); if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0);
       q.setFromAxisAngle(axis.normalize(), lean).multiply(qy.setFromAxisAngle(UPV, t.rot));
-      m.position.set(t.x + c, 0, t.z + c);
+      const gy = this.ground.surf(t.x + c, t.z + c);                // (the ground as drawn: a tree on a terrace stands on it)
+      m.position.set(t.x + c, gy, t.z + c);
       m.quaternion.copy(q); m.scale.set(1, tall, 1);
       m.updateMatrix(); m.matrixAutoUpdate = false;
-      this.scene.add(m);
+      land.add(m);
       // hide(true) fells it to a stump for a fight; hide(false) lets you see through it
       const f = { tree: true, x: t.x + c, z: t.z + c, r: K[0] === 'bare' ? s.R * 0.3 : s.R, h: s.H * tall, on: 0,
         show: () => { m.visible = true; m.material = wear.solid; this.treeShade(t.id, 1); stump(t, kind, false); },
@@ -427,13 +508,14 @@ export class Renderer {
           else { m.visible = true; m.material = wear.ghost; this.treeShade(t.id, 1); stump(t, kind, false); }
         } };
       this.faders.push(f);
-      if (live[kind]) live[kind].push({ t, m, f, wear, tall });
+      if (live[kind]) live[kind].push({ t, m, f, wear, tall, gy });
     }
     // the tree models: as tall as the shapes they stand in for (an oak or a bare tree a little less, being broad; a
     // palm more), each tree's crown one of four tints, lit by one light model for all (`treeMaterial`). A bare tree
     // hides only its trunk.
     const PROP = { dead: 'dead_tree', char: 'char_tree' }, UP = { oak: 0.8, dead: 0.85, char: 0.85, palm: 1.2 };
     for (const kind in live) if (live[kind].length) loadProp(PROP[kind] || kind).then((p) => {
+      if (land !== this.land) return;
       if (!p) return;
       const up = UP[kind] || 1, wide = Math.max(p.size.x, p.size.z) / 2 * (KIND[kind][0] === 'bare' ? 0.4 : 1);
       const look = TREE_LOOK[kind], crown = crownOf(p.geo);
@@ -443,11 +525,11 @@ export class Renderer {
           p.size.y, p.geo.boundingBox.min.y, crown, this.shared, ghost));
         return { solid: make(false), ghost: make(true) };
       });
-      for (const { t, m, f, wear, tall } of live[kind]) {
+      for (const { t, m, f, wear, tall, gy } of live[kind]) {
         const k = SIZE_H[t.size] * up * tall / p.size.y, fen = look.fen && w.region[w.I(t.x, t.z)] === 3;
         Object.assign(wear, wears[(fen ? 4 : 0) + t.v % 4]);
         const kw = k * (look.wide || 1), kh = k * (look.tallK || 1);
-        m.geometry = p.geo; m.scale.set(kw, kh, kw); m.position.y = -(look.sink || 0) * p.size.y * kh; m.updateMatrix();
+        m.geometry = p.geo; m.scale.set(kw, kh, kw); m.position.y = gy - (look.sink || 0) * p.size.y * kh; m.updateMatrix();
         f.r = wide * kw * 0.9; f.h = p.size.y * kh;
         if (f.on) f.hide(f.on >= 2, f.on === 3); else f.show();
       }
@@ -458,6 +540,7 @@ export class Renderer {
   // A mound at each tree's foot (ash under a charred tree, snow under a snow pine) hides where the trunk meets the
   // ground, with a few chunks of char lying round it; in a fight it sinks low round the stump.
   footMounds(L, look, p) {
+    const land = this.land;
     const w = this.world, [col, rk, hk, chunk, flat] = look.mound, UPV = new THREE.Vector3(0, 1, 0);
     const mat = flat ? new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, opacity: 0.75 })    // as the ground looks on screen
       : new THREE.MeshLambertMaterial({ color: col, vertexColors: true, transparent: true });
@@ -466,7 +549,7 @@ export class Renderer {
     const v = new THREE.Vector3(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), mm = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     mound.renderOrder = -1;
     L.forEach(({ t, m, f }, i) => {
-      const rt = rng32(t.id * 13 + 5), y = w.y(t.x, t.z);
+      const rt = rng32(t.id * 13 + 5), y = this.ground.surf(t.x + (t.size - 1) / 2, t.z + (t.size - 1) / 2);
       v.set(look.cutAt[0], p.geo.boundingBox.min.y + (look.sink || 0) * p.size.y, look.cutAt[1]).applyMatrix4(m.matrix);
       const R = rk * p.size.y * m.scale.x * (0.85 + 0.3 * rt()), h = R * hk * (0.8 + 0.4 * rt()), x = v.x, z = v.z;
       q.setFromAxisAngle(UPV, rt() * 6.28);
@@ -482,14 +565,15 @@ export class Renderer {
         bits.setMatrixAt(i * 3 + k, rt() < 0.8 ? mm : zero);
       }
     });
-    mound.frustumCulled = false; this.scene.add(mound);
-    if (bits) { bits.frustumCulled = false; this.scene.add(bits); }
+    mound.frustumCulled = false; land.add(mound);
+    if (bits) { bits.frustumCulled = false; land.add(bits); }
   }
 
   // ---- Herrington Hollow: a cottage or a townhouse for each building (its `look`), the inn and the forge their own;
   // a wide plot of townhouses takes two with their doors toward the middle; without the models, walls, roofs and
   // doors from bm's building textures ----
   buildTown() {
+    const land = this.land;
     const w = this.world;
     const DOOR_AT = { townhouse: -0.95, cottage: 0.44, shophouse: 0, cottage_2: -0.32, inn: 0, forge: 0 };   // each model's door, from its middle along x
     const TINTS = [0xffffff, 0xf2e6d6, 0xe2e6ee, 0xeee2cc, 0xe6eadc, 0xf6ece6];
@@ -499,7 +583,7 @@ export class Renderer {
       const sign = label(b.name, { size: 40, color: '#ffe2a0' });
       sign.position.set(b.doorX, H + 2.3, b.z + b.d - 0.5);
       const g = new THREE.Group(), meshes = [], solidM = [], ghostM = [];
-      this.scene.add(g, sign);
+      land.add(g, sign);
       const fd = { x: cx, z: cz, r: Math.max(b.w, b.d) / 2 + 0.3, rx: b.w / 2, rz: b.d / 2, h: H + 1.7, on: 0,
         show: () => meshes.forEach((m, i) => { m.material = solidM[i]; }), hide: () => meshes.forEach((m, i) => { m.material = ghostM[i]; }) };
       this.faders.push(fd);
@@ -518,16 +602,17 @@ export class Renderer {
         sign.position.set(b.doorX, p.size.y + 0.5, cz); fd.h = p.size.y;    // over the ridge, not off by a neighbour's
         if (fd.on) fd.hide();
       };
-      if (b.look) loadProp(b.look).then((p) => (p ? model(p) : this.oldHouse(b, wear)));
+      if (b.look) loadProp(b.look).then((p) => (land !== this.land ? null : p ? model(p) : this.oldHouse(b, wear)));
       else this.oldHouse(b, wear);
     });
     // the well and the bounty board, or the old posts and stone
     const lone = (key, x, z, turn, old) => loadProp(key).then((p) => {
-      if (!p) { this.scene.add(old()); return; }
+      if (land !== this.land) return;
+      if (!p) { land.add(old()); return; }
       const m = new THREE.Mesh(p.geo, p.mats);
       m.position.set(x, w.y(x, z), z); m.rotation.y = turn * Math.PI / 2;
       m.updateMatrix(); m.matrixAutoUpdate = false;
-      this.scene.add(m);
+      land.add(m);
     });
     lone('well', w.well.x, w.well.z, 0, () => {
       const stone = this.tex('tex/stone_c.webp'), well = new THREE.Group();
@@ -547,11 +632,12 @@ export class Renderer {
       return board;
     });
     const bl = label('Bounties', { size: 36, color: '#ffe2a0' }); bl.position.set(w.board.x, 2.6, w.board.z);
-    this.scene.add(bl);
+    land.add(bl);
     // the market stalls, signposts, fences and stone walls (w.decor): one instanced mesh a kind
     const kinds = {}, at = new THREE.Matrix4();
     for (const d of w.decor || []) (kinds[d.kind] ||= []).push(d);
     for (const kind in kinds) loadProp(kind).then((p) => {
+      if (land !== this.land) return;
       if (!p) return;
       const list = kinds[kind], im = new THREE.InstancedMesh(p.geo, p.mats, list.length);
       list.forEach((d, k) => {
@@ -559,13 +645,14 @@ export class Renderer {
         im.setMatrixAt(k, at);
       });
       im.computeBoundingSphere();
-      this.scene.add(im);
+      land.add(im);
     });
     this.buildRuins();
   }
 
   // The old house: a box of walls, a gable roof and a door, from bm's building textures, worn through `wear`.
   oldHouse(b, wear) {
+    const land = this.land;
     const H = 2.7, cx = b.x + (b.w - 1) / 2, cz = b.z + (b.d - 1) / 2;
     const wallT = this.tex(`tex/${b.wall}_c.webp`).clone(); wallT.repeat.set(b.w / 6, 0.7); wallT.needsUpdate = true;
     const roofT = this.tex(`tex/${b.roof}_c.webp`).clone(); roofT.repeat.set(b.w / 5, 1); roofT.needsUpdate = true;
@@ -592,6 +679,7 @@ export class Renderer {
   // (`look`, assets/props), a block filling its tile and turned a quarter at a time, a stone as tall as it stands and
   // narrower the shorter it is; a box or a cone in the land's texture while there's no model. And the places' names.
   buildRuins() {
+    const land = this.land;
     const w = this.world, by = {};
     for (const p of w.props) (by[`${p.kind}|${p.tex}|${p.look || ''}`] ||= []).push(p);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), at = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -605,24 +693,26 @@ export class Renderer {
           im.setMatrixAt(n, m4.compose(at, q, sc));
         });
         im.frustumCulled = false;
-        this.scene.add(im);
+        land.add(im);
       };
       const old = () => lay(kind === 'wall' ? new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0) : new THREE.CylinderGeometry(0.1, 0.46, 1, 6).translate(0, 0.5, 0),
         new THREE.MeshLambertMaterial({ map: this.tex(tex) }), (p, s) => s.set(1, p.h, 1));
       if (!look) { old(); continue; }
       loadProp(look).then((m) => {
+        if (land !== this.land) return;
         if (!m) return old();
         const z = m.size, side = Math.max(z.x, z.z);
         lay(m.geo, m.mats, kind === 'wall' ? (p, s) => s.set(1 / z.x, p.h / z.y, 1 / z.z)
           : (p, s) => { const t = 0.92 * (0.55 + 0.45 * clamp((p.h - 1.2) / 2.4, 0, 1)) / side; s.set(t, p.h / z.y, t); });
       });
     }
-    for (const p of w.places) { const l = label(p.name, { size: 40, color: '#ffe2a0' }); l.position.set(p.cx, 4.6, p.cz); this.scene.add(l); }
+    for (const p of w.places) { const l = label(p.name, { size: 40, color: '#ffe2a0' }); l.position.set(p.cx, 4.6, p.cz); land.add(l); }
   }
 
   // ---- the old crypt: catacomb stone and bone from bm, built in simple shapes ----
   // Walls are short toward the camera (south, east) and tall at the back, where they can't stand in front of anyone.
   buildCrypt() {
+    const land = this.land;
     const c = this.world.crypt;
     if (!c) return;
     const r = rng32(c.x * 131 + c.z);
@@ -728,6 +818,7 @@ export class Renderer {
     meshes(sarcB, sarcG);
     crypt.add(sarcG);
     loadProp('sarcophagus').then((p) => {
+      if (land !== this.land) return;
       if (!p) return;
       crypt.remove(sarcG);
       sarcG.traverse((o) => o.geometry?.dispose());
@@ -774,13 +865,14 @@ export class Renderer {
       const l = new THREE.PointLight(0xff9a4a, i, 8.5, 1.6); l.position.set(x, y, z); crypt.add(l); return { l, i, ph: r() * 6.28 };
     });
     this.flick = 0;
-    this.scene.add(crypt);
+    land.add(crypt);
 
     // the gate: two of bm's iron-bound doors, standing open against the outside of the wall
     const ghost = (m) => { const g2 = m.clone(); g2.transparent = true; g2.opacity = 0.25; g2.depthWrite = false; return g2; };
     const fade = { meshes: [...gateMeshes], solid: gateMeshes.map((m) => m.material) };
     fade.ghost = fade.solid.map(ghost);
     loadProp('crypt_gate').then((p) => {
+      if (land !== this.land) return;
       if (!p) return;
       for (const m of gateMeshes) {
         const k = fade.meshes.indexOf(m);
@@ -798,6 +890,7 @@ export class Renderer {
     this.faders.push({ x: c.gate.x, z: c.gate.z, r: 2.6, h: 2.7, on: 0,
       show: () => fade.meshes.forEach((m, k) => { m.material = fade.solid[k]; }), hide: () => fade.meshes.forEach((m, k) => { m.material = fade.ghost[k]; }) });
     new GLTFLoader().load('assets/props/doors.glb', (gltf) => {
+      if (land !== this.land) return;
       const s = 1.5 / 1.54, a = 0.32;
       for (const [name, hx, ry] of [['door_iron2', c.gate.x - 1.5, Math.PI + a], ['door_iron2_r', c.gate.x + 1.5, Math.PI - a]]) {
         const src = gltf.scene.getObjectByName(name);
@@ -812,16 +905,18 @@ export class Renderer {
 
   // ---- chests: the chest (assets/props/chest: a box and its lid, two materials), the lid swinging up on its back edge ----
   buildChests() {
+    const land = this.land;
     const w = this.world;
     this.chests = {};
     for (const c of w.chests) {
       const g = new THREE.Group();
       g.position.set(c.x, w.y(c.x, c.z), c.z);
       g.rotation.y = c.crypt ? 0 : Math.PI / 4;                   // facing the camera, or the crypt's gate
-      this.scene.add(g);
+      land.add(g);
       this.chests[c.id] = { g, open: false, hinge: null, t: 1 };
     }
     loadProp('chest').then((p) => {
+      if (land !== this.land) return;
       const lidAt = p ? p.mats.findIndex((x) => /lid/.test(x.name)) : -1;
       if (lidAt < 0) {
         // no model: the old box, its lid a separate piece that tips back
@@ -877,6 +972,8 @@ export class Renderer {
     this.shared.uTime.value += dt;
     if (this.ground.pending.length) settleRepeats(this.ground.pending);
     this.ambient.update(dt);
+    this.built?.tick(dt);
+    if (this.scene.fog && this.fogBase) { const far = CAM.length(), k = this.zoom / 11; this.scene.fog.near = far + this.fogBase[1] * k; this.scene.fog.far = far + this.fogBase[2] * k; }
     for (const id in this.chests) {
       const ch = this.chests[id];
       if (!ch.hinge || !ch.open || ch.t >= 1) continue;

@@ -166,6 +166,62 @@ export function makeZombie(v) {
     case 'dryking': head.add(part(cyl(0.2, 0.17, 0.2, 6), GOLD, 0, 0.26, 0), spike(BONE, 0, 0.44, 0, 0.2)); torso.add(part(box(0.5, 0.1, 0.34), GOLD, 0, 0.94, 0), part(box(0.5, 0.9, 0.04), 0xe0d4b8, 0, 0.5, -0.2)); break;
     case 'abbess': head.add(part(cone(0.3, 0.6, 8), 0x14141c, 0, 0.12, -0.04), part(box(0.3, 0.08, 0.04), 0xd8d8d0, 0, 0.12, 0.2)); torso.add(part(cyl(0.2, 0.42, 0.95, 8), 0x14141c, 0, 0.48, 0), part(box(0.05, 0.4, 0.03), 0x2e5a2a, 0.12, 0.5, 0.3)); break;
     case 'stoker': torso.add(part(box(0.56, 0.5, 0.08), 0x3a3a3e, 0, 0.72, 0.16), part(box(0.2, 0.14, 0.03), 0xff7a20, 0, 0.7, 0.21, HOT), part(box(0.74, 0.3, 0.4), dark, 0, 0.9, 0)); head.add(part(cyl(0.2, 0.24, 0.1, 8), 0x1a1a1a, 0, 0.2, 0)); armR.add(part(cyl(0.03, 0.03, 1.2, 5), WOOD, 0, -0.3, 0.3).rotateX(Math.PI / 2 - 0.4), part(box(0.3, 0.04, 0.34), 0x3a3a3e, 0, -0.06, 0.92)); break;
+    // bm's dead (tools/bm/foes.py): each has a body of its own in the manifest, and this is what shows until it loads
+    case 'kobold': case 'kobold_armored': case 'dragonling': {
+      head.add(part(box(0.2, 0.16, 0.3), c, 0, -0.04, 0.26), spike(BONE, -0.12, 0.24, -0.06, 0.2, 0.3), spike(BONE, 0.12, 0.24, -0.06, 0.2, -0.3));
+      torso.add(part(cone(0.1, 0.7, 5), c, 0, 0.42, -0.44).rotateX(-1.9));
+      if (v.id === 'kobold_armored') torso.add(part(box(0.52, 0.4, 0.34), 0x8f98a6, 0, 0.78, 0));
+      if (v.id === 'dragonling') torso.add(part(box(0.7, 0.4, 0.03), dark, -0.5, 1.0, -0.18).rotateZ(0.5), part(box(0.7, 0.4, 0.03), dark, 0.5, 1.0, -0.18).rotateZ(-0.5));
+      break;
+    }
+    case 'child': torso.add(part(cyl(0.22, 0.34, 0.5, 6), 0xb8b0a0, 0, 0.56, 0)); head.add(part(sph(0.24, 8), 0x2a2018, 0, 0.06, -0.06)); break;
+    case 'mannequin': for (const y of [0.5, 0.96]) torso.add(part(box(0.48, 0.03, 0.32), DARK, 0, y, 0)); head.add(part(sph(0.225, 8), 0xd8ccb8, 0, 0, 0.01)); break;
+    case 'night_demon': head.add(spike(DARK, -0.16, 0.26, 0, 0.4, 0.4), spike(DARK, 0.16, 0.26, 0, 0.4, -0.4)); torso.add(part(box(0.8, 0.7, 0.03), 0x14101c, -0.56, 0.9, -0.2).rotateZ(0.4), part(box(0.8, 0.7, 0.03), 0x14101c, 0.56, 0.9, -0.2).rotateZ(-0.4)); break;
+    case 'goatman': head.add(part(box(0.18, 0.2, 0.26), c, 0, -0.06, 0.22), spike(BONE, -0.2, 0.2, -0.04, 0.36, 0.9), spike(BONE, 0.2, 0.2, -0.04, 0.36, -0.9)); torso.add(part(box(0.5, 0.3, 0.34), 0x3a3026, 0, 0.5, 0)); break;
+    case 'werebat': case 'harpy_queen': {
+      const wing = v.id === 'werebat' ? 0x2a2026 : 0x6a5a48;
+      armL.add(part(box(0.9, 0.5, 0.03), wing, -0.44, -0.1, -0.04).rotateZ(0.3)); armR.add(part(box(0.9, 0.5, 0.03), wing, 0.44, -0.1, -0.04).rotateZ(-0.3));
+      if (v.id === 'werebat') head.add(spike(c, -0.14, 0.24, 0, 0.26, 0.2), spike(c, 0.14, 0.24, 0, 0.26, -0.2));
+      else head.add(part(cyl(0.2, 0.16, 0.12, 6), GOLD, 0, 0.22, 0), part(cone(0.06, 0.2, 4), 0xd8b040, 0, -0.04, 0.26).rotateX(Math.PI / 2));
+      break;
+    }
+    case 'bone_knight': case 'red_knight': case 'dread_knight': case 'dread_lancer': case 'possessed_knight': {
+      const plate = { bone_knight: 0x7a2a24, red_knight: 0x8a2420, possessed_knight: 0x3a3c44 }[v.id] || 0x1c1c22;
+      torso.add(part(box(0.74, 0.3, 0.4), plate, 0, 0.9, 0), part(box(0.5, 0.5, 0.34), plate, 0, 0.66, 0));
+      if (v.id === 'bone_knight') head.add(part(sph(0.225, 8), BONE, 0, 0, 0.005));
+      else if (v.id === 'red_knight') head.add(part(cone(0.07, 0.34, 5), plate, 0, -0.04, 0.3).rotateX(Math.PI / 2), part(cyl(0.3, 0.3, 0.03, 8), plate, 0, 0.16, 0));
+      else if (v.id !== 'possessed_knight') head.add(part(box(0.4, 0.34, 0.4), plate, 0, 0.06, -0.02), spike(plate, -0.2, 0.36, 0, 0.3, 0.3), spike(plate, 0.2, 0.36, 0, 0.3, -0.3));
+      if (v.id !== 'bone_knight') torso.add(part(box(0.6, 0.9, 0.04), 0x3a1418, 0, 0.5, -0.2));
+      if (v.id === 'dread_lancer') armR.add(part(cyl(0.03, 0.05, 2.2, 5), 0x4a3a6a, 0, -0.1, 0.4).rotateX(Math.PI / 2 - 0.3));
+      else { const blade = part(box(0.05, 0.9, 0.1), 0x9aa0a8, 0, -0.4, 0.4).rotateX(Math.PI / 2 - 0.4); blade.name = 'held'; armR.add(blade); }
+      break;
+    }
+    case 'necro_lord': case 'witch': case 'evil_wizard': {
+      head.add(part(cone(0.3, 0.5, 8), 0x14141c, 0, 0.1, -0.04)); torso.add(part(cyl(0.2, 0.42, 0.95, 8), 0x14141c, 0, 0.48, 0));
+      const staff = part(cyl(0.025, 0.025, 1.6, 5), WOOD, 0, -0.2, 0.1); staff.name = 'held'; armR.add(staff, part(sph(0.09, 6), 0x9a50e0, 0, 0.64, 0.1, { emissive: 0x5a20a0 }));
+      if (v.id === 'necro_lord') for (const a of [-0.5, 0, 0.5]) head.add(spike(BONE, Math.sin(a) * 0.2, 0.36, 0, 0.3, -a));
+      break;
+    }
+    case 'armored_giant': case 'ogre': torso.add(part(sph(0.42, 8), v.id === 'ogre' ? c : 0xc8a888, 0, 0.62, 0.1), part(box(0.8, 0.3, 0.44), v.id === 'ogre' ? dark : 0x5a5850, 0, 0.92, 0)); armR.add(part(cyl(0.04, 0.04, 1.0, 5), WOOD, 0, -0.3, 0.3).rotateX(Math.PI / 2 - 0.4), part(sph(0.16, 6), 0x3a3a3e, 0, -0.06, 0.8)); break;
+    case 'worm': legL.visible = legR.visible = armL.visible = armR.visible = false; torso.add(part(cyl(0.3, 0.42, 1.0, 8), c, 0, 0.5, 0)); for (const a of [0, 1, 2, 3]) head.add(spike(BONE, Math.cos(a * 1.57) * 0.16, 0.2, Math.sin(a * 1.57) * 0.16 + 0.04, 0.26)); break;
+    case 'flesh_demon': case 'crab': {
+      legL.visible = legR.visible = false;
+      torso.add(part(sph(0.5, 8), c, 0, 0.6, -0.1));
+      for (const x of [-1, 1]) for (const z of [-0.3, 0, 0.3]) torso.add(part(box(0.06, 0.7, 0.06), dark, x * 0.56, 0.36, z).rotateZ(x * 0.5));
+      if (v.id === 'crab') head.add(part(box(0.3, 0.06, 0.04), BONE, 0, -0.12, 0.21));
+      break;
+    }
+    case 'ghoul': torso.add(part(box(0.5, 0.2, 0.32), 0x4a4034, 0, 0.5, 0)); for (const y of [0.7, 0.8]) torso.add(part(box(0.3, 0.03, 0.02), BONE, 0, y, 0.16)); break;
+    case 'abyssal_mouth': torso.add(part(cyl(0.2, 0.42, 0.95, 8), 0x2a2630, 0, 0.48, 0)); head.add(part(box(0.2, 0.3, 0.04), 0x6a1418, 0, -0.02, 0.2), part(cyl(0.2, 0.2, 0.02, 8), DARK, 0, 0.36, 0)); break;
+    case 'bone_hydra': for (const x of [-0.3, 0.3]) torso.add(part(cyl(0.07, 0.1, 0.7, 5), BONE, x, 1.2, 0).rotateZ(-x), part(sph(0.16, 6), BONE, x * 1.8, 1.5, 0.04)); for (const y of [0.56, 0.68, 0.8]) torso.add(part(box(0.5, 0.05, 0.34), BONE, 0, y, 0)); break;
+    case 'gravehart': for (const x of [-1, 1]) head.add(part(cyl(0.025, 0.03, 0.5, 4), GOLD, x * 0.16, 0.4, 0).rotateZ(-x * 0.4), part(cyl(0.02, 0.02, 0.24, 4), GOLD, x * 0.3, 0.5, 0).rotateZ(x * 0.7)); torso.add(part(box(0.5, 0.5, 0.9), dark, 0, 0.7, -0.3)); break;
+    case 'dragon_black': case 'dragon_green': case 'dragon_red': case 'dragon_undead': {
+      const hide = v.id === 'dragon_undead' ? BONE : c;
+      head.add(part(box(0.22, 0.18, 0.4), hide, 0, -0.04, 0.3), spike(BONE, -0.14, 0.26, -0.08, 0.3, 0.3), spike(BONE, 0.14, 0.26, -0.08, 0.3, -0.3));
+      torso.add(part(box(0.5, 0.5, 1.0), dark, 0, 0.7, -0.4), part(cone(0.12, 1.0, 5), hide, 0, 0.6, -1.3).rotateX(-Math.PI / 2),
+        part(box(1.2, 0.7, 0.03), dark, -0.8, 1.2, -0.3).rotateZ(0.5), part(box(1.2, 0.7, 0.03), dark, 0.8, 1.2, -0.3).rotateZ(-0.5));
+      break;
+    }
   }
   body.add(legL, legR, torso, head, armL, armR);
   body.rotation.x = v.id === 'husk' ? 0.5 : v.id === 'slagback' ? 0.4 : 0.16;
@@ -275,16 +331,18 @@ function smoothed(geo) {
   return g;
 }
 // Keeps a clip on its tile: the root bone's sideways and forward travel is flattened, its height kept.
-function inPlace(clip, home) {
+// (`bone`: the bone that carries the travel where it isn't Hips: bm's dragons walk on the one named root.)
+function inPlace(clip, home, bone) {
+  const re = typeof bone === 'string' ? new RegExp('^' + bone + '\\.position$') : /Hips\.position$/;
   for (const tr of clip.tracks) {
-    if (!/Hips\.position$/.test(tr.name)) continue;
+    if (!re.test(tr.name)) continue;
     const v = tr.values, h = home || [v[0], v[1], v[2]];
     for (let i = 0; i < v.length; i += 3) { v[i] = h[0]; v[i + 2] = h[2]; }
     return h;
   }
   return home;
 }
-// Manifest entry: { file, height, turn, anims: {state: clipName}, speed: {state: n}, inPlace, matte, lift,
+// Manifest entry: { file, height, turn, anims: {state: clipName}, speed: {state: n}, inPlace (true, or a bone's name), matte, lift,
 //   trim: {state: [from, to]}        seconds of the clip to keep for that state
 //   bones: {boneNameEnding: scale}   proportions, nearer the compact tactics look (legs shorter, head bigger)
 //   outline: thickness               a dark hull round the figure so it reads against the ground
@@ -341,7 +399,7 @@ function clipsFor(key, def, g, mx) {
     }
     let home = null;
     // a take that keeps some of its lunge carries it out and back (it ends where it began), so it isn't flattened
-    const prep = (c) => { if (def.inPlace && !c.userData?.travel) { const k = c.clone(); home = inPlace(k, home); return k; } return c; };
+    const prep = (c) => { if (def.inPlace && !c.userData?.travel) { const k = c.clone(); home = inPlace(k, home, def.inPlace); return k; } return c; };
     const order = Object.entries(def.anims || {}).sort((a, b) => (a[0] === 'idle' ? -1 : b[0] === 'idle' ? 1 : 0));
     for (const [state, name] of order) {
       let c = anims.find((c) => c.name === name);
