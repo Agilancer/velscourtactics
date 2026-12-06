@@ -256,7 +256,8 @@ export class UI {
         this.onAuto = () => (opts && bar.children[idle] || bar.firstChild)?.click();
         this.onTap = opts ? null : () => { sfx.ui(); next(); };
         clearTimeout(timer);
-        if (g.st?.auto) timer = setTimeout(() => this.onAuto?.(), 1900 + text.length * 14);
+        // under auto-play a line waits long enough to be read (about 220 words a minute), and a choice longer
+        if (g.st?.auto) timer = setTimeout(() => this.onAuto?.(), opts ? 30000 : 1500 + text.length * 40);
       };
       const next = () => { if (++i >= lines.length) end(null); else show(); };
       show();
