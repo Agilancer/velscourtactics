@@ -1459,7 +1459,9 @@ export class Battle {
   }
   drawOrder() {
     this.orderEl.innerHTML = '';
-    this.order().forEach((u, i) => this.orderEl.append(el('div', 'ord ' + u.side + (i === 0 ? ' now' : ''), `<span style="border-color:${u.color}">${esc(u.name.split(' ')[0])}</span>`)));
+    // (a hero by their first name; one of the dead by its kind, its last word: not "The" nor an elite's word)
+    const tag = (u) => (u.hero ? u.name.split(' ')[0] : (u.zdef?.name || u.name).replace(/^The /, '').split(' ').pop());
+    this.order().forEach((u, i) => this.orderEl.append(el('div', 'ord ' + u.side + (i === 0 ? ' now' : '') + (u.elite?.length ? ' elite' : '') + (u.lord ? ' lord' : ''), `<span style="border-color:${u.color}">${esc(tag(u))}</span>`)));
   }
   pointer(px, py, click) {
     if (this.over) return;

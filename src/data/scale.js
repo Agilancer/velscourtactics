@@ -31,11 +31,11 @@ export const foeSpeed = (base, L) => Math.round((3.2 + 0.58 * base) * (1 + 0.3 *
 
 /** Experience for putting down one of the dead of level L (before its kind's weight). */
 export const killXp = (L) => Math.round(10 + 6 * L + 0.04 * L * L);
-/** About how many on-level fights a level takes: one at first, as before up to level 20, then more each level until
- *  twice that from 100 on (some hundred and thirty by 150, two hundred by 200). At the rate tools/pace.mjs measured,
- *  the story's end at 150 is about three days of auto-play at 1x and 200 about six: the owner asked for days before the
- *  end game. (The first hours stay quick: a new party is not made to wait for its first skills.) */
-export const fightsFor = (L) => (1 + 0.021 * L ** 1.6) * (1 + Math.max(0, Math.min(1, (L - 20) / 80)));
+/** About how many on-level fights a level takes: one at first, some forty by 100, then half as many again by the story's
+ *  end at 150 and twice from 175 on, in the Long Dark, whose floors are new each time (the zones before it come back
+ *  after a rest, re-rolled, but a zone walked a dozen times over is a treadmill). At the rate tools/pace.mjs measured
+ *  the story's end is about two days of auto-play at 1x and 200 about five. */
+export const fightsFor = (L) => (1 + 0.021 * L ** 1.6) * (1 + 0.5 * Math.max(0, Math.min(1, (L - 100) / 50)) + 0.5 * Math.max(0, Math.min(1, (L - 150) / 25)));
 /** How many of the dead an on-level fight is taken to hold (the first packs are twos and threes). */
 export const packAt = (L) => Math.min(4.2, 1.8 + 0.2 * L);
 export const xpNeed = (L) => Math.round(killXp(L) * packAt(L) * fightsFor(L));
