@@ -120,7 +120,7 @@ them; how the fight looks before it starts (a formality … grave); the party ta
 lines in `BANTER` in `src/data/cast.js`); and the chronicle, for whoever left it running.
 
 In a fight: place your party on the green tiles, press Begin, then each turn is a Move and an act in
-either order. Click or tap a tile, or steer the cursor with the d-pad and press A. Height, facing
+either order. Click or tap a tile, or steer the cursor with the d-pad and press A (E or Enter on a keyboard: A walks left). Height, facing
 (hits from behind and the side do more) and reach all count. Knock them into a wall or a body and it hurts
 more; step them onto a trap and they stop there.
 

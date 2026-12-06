@@ -97,6 +97,9 @@ button .ic-gold { width: 1.15em; height: 1.15em; margin: 0 .12em 0 .2em; vertica
 #btns button:active { background-image: var(--k-main-on); color: #fff6dc; }
 #btns button small { display: block; font: 500 .62rem var(--font-body); color: var(--dim); }
 #btns .bj { margin-bottom: 26px; }
+/* a key's name: the touch pad's (A, B) or the keyboard's (E, Space), whichever was used last (core/input.js keyName) */
+html.touchy .k-kb, html:not(.touchy) .k-pad { display: none; }
+#btns .bj .k-kb { font-size: .72rem; letter-spacing: .04em; }
 
 #banner { position: absolute; left: 0; right: 0; top: 27%; text-align: center; pointer-events: none !important; opacity: 0; }
 #banner.show { animation: banner 3.2s ease-out forwards; }

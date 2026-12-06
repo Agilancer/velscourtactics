@@ -109,7 +109,7 @@ class Title {
         <div class="t-shine" style="--m:url(${full(LOGOS.velscour)})"><i></i></div><div class="t-glints"></div><div class="t-motes"></div></div>
       <p class="t-tag">A world built upon something that should have stayed dead.</p>
       <div class="t-under"><div class="t-status"><span></span></div><nav class="t-menu"></nav></div>
-      <p class="t-keys">${TOUCH ? 'The d-pad to walk · A to act · B to jump' : 'Arrows / WASD or the d-pad to walk · Space to jump · Enter to act · P for auto-play · wheel to zoom'}</p>`);
+      <p class="t-keys">${TOUCH ? 'The d-pad to walk · A to act · B to jump' : 'Arrows / WASD or the d-pad to walk · Space to jump · E or Enter to act · P for auto-play · wheel to zoom'}</p>`);
     this.mainLogo = this.main.querySelector('.t-mainlogo');
     this.statusEl = this.main.querySelector('.t-status');
     this.menuEl = this.main.querySelector('.t-menu');
