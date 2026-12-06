@@ -3,10 +3,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { rng32, vnoise, clamp } from '../core/util.js';
-import { label, mat } from '../gfx/models.js';
+import { rng32, vnoise, clamp, PHONE } from '../core/util.js';
+import { label, mat, VIEW } from '../gfx/models.js';
 import { Ambient } from '../gfx/ambient.js';
 import { Edges } from '../gfx/outline.js';
+import { Lamps, lamp } from '../gfx/lamps.js';
+import { Cells, CELL, cellInstances, twin, drop } from '../gfx/cells.js';
 import { buildGround, settleRepeats, noiseTexture } from './ground.js';
 import { buildScatter, buildShadows, treeKind } from './scatter.js';
 import { buildStructures } from './structures.js';
@@ -101,12 +103,18 @@ vTY = (position.y - uY0) / uH;
 #endif
 {
   // the crown leans in the same gusts the grass does, the foot still
-  vec3 ip = modelMatrix[3].xyz;
+  // (a tree drawn among others, instanced, is placed by its instance's matrix as well as the mesh's)
+  #ifdef USE_INSTANCING
+  mat4 tM = modelMatrix * instanceMatrix;
+  #else
+  mat4 tM = modelMatrix;
+  #endif
+  vec3 ip = tM[3].xyz;
   float ph = uTime * 1.3 + dot(ip.xz, vec2(0.41, 0.27));
   float gust = 0.5 + 0.5 * sin(uTime * 0.37 + ip.x * 0.045 - ip.z * 0.06);
   float sw = (sin(ph) * 0.7 + sin(ph * 2.31 + 1.3) * 0.3) * (0.35 + 0.65 * gust);
-  vec3 wo = vec3(0.8, 0.0, -0.45) * sw * uWind * uH * length(modelMatrix[1].xyz) * vTY * vTY;
-  transformed += inverse(mat3(modelMatrix)) * wo;
+  vec3 wo = vec3(0.8, 0.0, -0.45) * sw * uWind * uH * length(tM[1].xyz) * vTY * vTY;
+  transformed += inverse(mat3(tM)) * wo;
 }`;
 const TREE_FRAG = /* glsl */`
 uniform float uTime;
@@ -117,6 +125,9 @@ uniform vec4 uHoles[4];
 varying float vTY, vAO;
 vec4 tTex = vec4(1.0);`;
 const TREE_MAP = /* glsl */`
+#ifdef USE_COLOR
+diffuseColor.rgb *= mix(vec3(1.0), vColor, uMore.z);   // a crown among others in a batch: its tint is its instance's (uMore.z)
+#endif
 #ifdef USE_MAP
   tTex = texture2D(map, vMapUv);
   float tl = dot(tTex.rgb, vec3(0.3, 0.59, 0.11));
@@ -185,7 +196,7 @@ function treeMaterial(src, look, part, tint, height, y0, crown, shared, ghost) {
     uWood: { value: new THREE.Vector4(...(look.wood || look.trunk)) }, uWoodC: { value: new THREE.Color(look.bark || 0xffffff) },
     uRnd: { value: new THREE.Vector2(cr ? look.round || 0 : 0, cr ? look.ao || 0 : 0) }, uRimC: { value: new THREE.Vector3(...(look.rimC || [0.75, 0.85, 1.0])) }, uHi: { value: new THREE.Vector4(...(look.hi || [1, 1, 1, 0])) }, uPart: { value: new THREE.Vector4(...p) },
     uFoot: { value: new THREE.Vector4(look.foot[0], look.foot[1], look.sky, look.rim) }, uMore: { value: new THREE.Vector4(cr ? look.top : 0, cr ? look.dates || 0 : 0, 0, 0) } };
-  m.defines = {};
+  m.defines = {}; m.userData.u = u;
   if (look.ember) m.defines.TREE_EMBER = 1;
   if (look.cut) m.defines.TREE_CUT = 1;
   if (look.wood && cr) m.defines.TREE_WOOD = 1;
@@ -196,7 +207,7 @@ function treeMaterial(src, look, part, tint, height, y0, crown, shared, ghost) {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + TREE_ROUND);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TREE_FRAG)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n#ifdef TREE_GHOST\n' + TREE_GHOST + '\n#endif')
-      .replace('#include <map_fragment>', TREE_MAP).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + TREE_LIGHT);
+      .replace('#include <map_fragment>', TREE_MAP).replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + TREE_LIGHT);
   };
   m.customProgramCacheKey = () => `tree3|${look.ember ? 1 : 0}|${look.cut ? 1 : 0}|${look.wood && cr ? 1 : 0}|${ghost ? 1 : 0}`;
   return m;
@@ -248,22 +259,33 @@ export class Renderer {
   constructor(canvas, world) {
     this.world = world;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // How fine the picture is: as fine as the screen up to 2, but a phone starts at 1.5 (a phone's screen at its own
+    // 3 is nine times the pixels of 1, each lit by the ground's blends, and the eye can't tell) and the picture is
+    // made coarser or finer as frames come in slow or with time to spare (`adapt`).
+    const top = Math.min(window.devicePixelRatio || 1, 2);
+    this.res = { max: top, min: Math.min(top, 1), at: PHONE ? Math.min(top, 1.5) : top, win: [], slow: 0, easy: 0, hold: 0, fails: 0 };
+    this.gl.setPixelRatio(this.res.at);
+    // A phone takes no picture larger than 512 square (three.js scales one down as it goes up): a figure close up
+    // looks the same, and the textures want a quarter of the memory and of the time to send up, which on a phone is
+    // what a walk into new ground or a fight with new dead would otherwise stall on.
+    if (PHONE) this.gl.capabilities.maxTextureSize = Math.min(this.gl.capabilities.maxTextureSize, 512);
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     // a film's curve over the light, so snow and fire roll off instead of clipping (each look sets its exposure)
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();
+    // (the scene never moves: left to place itself each frame, it has everything under it placed again with it)
+    this.scene.matrixAutoUpdate = false;
     this.scene.background = new THREE.Color(0x07060a);
     this.zoom = 11; // world units of height on screen
     this.shift = 0; // a fight puts whoever is acting a quarter of the screen below the middle
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.target = new THREE.Vector3(world.start.x, 0, world.start.z);
-    this.loader = new THREE.TextureLoader();
-    this.texCache = new Map();
+    this.texCache = new Map(); this.texQueue = [];
     this.keepTex = new Set(); this.keepProp = new Set();      // the Hollow's pictures and models, never let go
     this.faders = [];     // trees and buildings that go see-through when someone stands behind them
     this.units = new THREE.Group();
     this.scene.add(this.units);
+    this._vp = new THREE.Matrix4();
     this.edges = new Edges(this);   // the party's and the dead's edge light, outline and ring (gfx/outline.js)
 
     // Light: a cold bruise-coloured sky, one warm low sun.
@@ -276,6 +298,8 @@ export class Renderer {
     const rim = this.rim = new THREE.DirectionalLight(0x9fb4d4, 0.9);
     rim.position.set(-8, 7, -6);
     this.scene.add(rim);
+    // the point lights: a fixed few, handed each frame to the strongest wishes near the view (gfx/lamps.js)
+    this.lamps = new Lamps(this.scene);
 
     // the clock and the noise the ground's blends, the swaying grass and the air all share
     this.shared = { uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uHoles: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
@@ -297,18 +321,24 @@ export class Renderer {
     this.texUsed = new Set(); propUsed = new Set();
     if (old) {
       this.scene.remove(old);
+      const bases = new Set();      // (what twins were made from: let go once they have been, unless kept)
+      const free = (g) => !g.userData.keep && !propGeos.has(g);
       old.traverse((o) => {
-        if (o.geometry && !o.geometry.userData.keep && !propGeos.has(o.geometry)) o.geometry.dispose();
+        const g = o.geometry;
+        if (g?.userData.twin) { bases.add(g.userData.twin); drop(g); } else if (g && free(g)) g.dispose();
         if (o.isInstancedMesh) o.dispose();
         if (o.material?.isSpriteMaterial && o.material.map && o.userData.label) o.material.map.dispose();
       });
+      for (const g of bases) if (free(g)) g.dispose();
       for (const k in this.ground?.maps || {}) { const t = this.ground.maps[k].value; if (t?.isDataTexture && t !== this.shared.uNoise.value) t.dispose(); }
     }
     this.world = world;
     this.land = new THREE.Group();
+    this.land.matrixAutoUpdate = false;                 // (it never moves: nothing under it is placed again for it)
     this.scene.add(this.land);
     this.faders = []; this.glows = null; this.cryptLights = null; this.chests = {}; this.holePts = [];
     this.applyLook(world.look || {});
+    this.cells = new Cells(this.land);                   // the trees, a group a cell, each cell skipped when out of view
     this.ground = buildGround(this, this.shared);
     buildScatter(this, this.ground.vis, this.shared);
     this.treeShade = buildShadows(this);
@@ -363,10 +393,18 @@ export class Renderer {
     }
   }
 
+  // A picture, loaded once. It is decoded off the main thread (img.decode) and handed to the GPU a couple a frame
+  // (`tick`), so a zone's worth arriving together doesn't hold a frame up while each is unpacked and sent. bm's desert
+  // pictures come as 1254-pixel PNGs of 4 MB each; they are read from the WebPs made beside them (1024 pixels, a tenth
+  // the size).
   tex(path, repeat = true) {
     this.texUsed?.add(path);
     if (!this.texCache.has(path)) {
-      const t = this.loader.load('assets/' + path);
+      const t = new THREE.Texture(), img = new Image();
+      t.userData.path = path;
+      img.src = 'assets/' + path.replace(/^(desert\/.*)\.png$/, '$1.webp');
+      const done = () => { if (this.texCache.get(path) === t) this.texQueue.push([t, img]); };
+      img.decode().then(done, () => { if (img.complete && img.naturalWidth) done(); else img.onload = done; });
       t.colorSpace = THREE.SRGBColorSpace;
       if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 4;
@@ -383,6 +421,34 @@ export class Renderer {
     this.cam.updateProjectionMatrix();
   }
   setZoom(z) { this.zoom = clamp(z, 6, 22); this.resize(); }
+  // Each frame's real length in ms (main.js). Every second, the frames of that second: slow ones twice running and the
+  // picture steps down a quarter; an easy run of them (eight seconds, longer after a step up didn't hold) and it steps
+  // back up. A frame's length is the screen's beat (16.7 ms at 60 Hz) times however many beats it took, so "slow" is
+  // measured against the quickest beat seen.
+  adapt(ms) {
+    const R = this.res;
+    if (!(ms > 0) || ms > 250 || document.hidden) return;         // (a hitch or a hidden tab says nothing of the load)
+    R.win.push(ms);
+    R.beat = !R.beat || ms < R.beat ? ms : R.beat + (ms - R.beat) * 0.0005;   // (the quickest seen, forgotten slowly)
+    if (R.win.reduce((a, b) => a + b, 0) < 1000) return;
+    // (no screen beats slower than 60 Hz, so a steady 30 frames a second still counts as slow)
+    const w = R.win.sort((a, b) => a - b), beat = clamp(Math.min(R.beat, w[Math.floor(w.length * 0.1)]), 6.5, 16.8);
+    const avg = w.reduce((a, b) => a + b, 0) / w.length, late = w.filter((x) => x > beat * 1.5).length / w.length;
+    R.win = [];
+    if (R.hold > 0) { R.hold--; return; }
+    if (avg > beat * 1.18 || late > 0.12) { R.easy = 0; if (++R.slow >= 2) this.stepRes(-0.25); }
+    else if (avg < beat * 1.04 && late < 0.03) { R.slow = 0; if (++R.easy >= 8 + R.fails * 8) this.stepRes(0.25); }
+    else { R.slow = 0; R.easy = 0; }
+  }
+  stepRes(d) {
+    const R = this.res, to = clamp(Math.round((R.at + d) * 4) / 4, R.min, R.max);
+    R.slow = 0; R.easy = 0;
+    if (to === R.at) return;
+    if (d > 0) R.upAt = performance.now();
+    else if (R.upAt && performance.now() - R.upAt < 6000) R.fails = Math.min(R.fails + 1, 6);   // (stepped up and it didn't hold)
+    R.at = to; R.hold = 2;
+    this.gl.setPixelRatio(to); this.resize();
+  }
 
   // ---- the ground, what lies on it and the air over it: src/world/ground.js, src/world/scatter.js, src/gfx/ambient.js ----
 
@@ -457,10 +523,13 @@ export class Renderer {
     const stumpTop = new THREE.InstancedMesh(cut, new THREE.MeshLambertMaterial({ color: 0x625852, vertexColors: true }), n);
     const STUMP_COL = { pine: [0x8a6a50, 0xffffff], oak: [0x7a6250, 0xffffff], snowpine: [0x7a6a60, 0xf4f4f4], dead: [0xb0aa9c, 0xd8d0c0], char: [0x4a4440, 0x9a8070], palm: [0x9a8468, 0xe8dcc0] };
     const zero = new THREE.Matrix4().makeScale(0, 0, 0), sm = new THREE.Matrix4(), sc = new THREE.Color();
+    const gone = new THREE.Matrix4().makeScale(1e-5, 1e-5, 1e-5);   // (a tree out of its batch: not quite nothing, the sway inverts its matrix)
     const sp = new THREE.Vector3(), sq = new THREE.Quaternion(), ss = new THREE.Vector3(), sa = new THREE.Vector3();
     const KF = { oak: 1.5, pine: 1, snowpine: 1, palm: 0.75, dead: 0.95, char: 1.1 };
     for (let k = 0; k < n; k++) { stumpSide.setMatrixAt(k, zero); stumpTop.setMatrixAt(k, zero); }
     stumpSide.frustumCulled = stumpTop.frustumCulled = false;
+    stumpSide.visible = stumpTop.visible = false;          // (drawn only while some tree is down: else it is all nothing)
+    const felled = new Set();
     land.add(stumpSide, stumpTop);
     // a stub: what is left of a tree off the field's edge, cut near the ground
     const stump = (t, kind, on, stub) => {
@@ -471,6 +540,8 @@ export class Renderer {
         sp.set(t.x + c + (j(0.211) - 0.5) * 0.12, this.ground.surf(t.x + c, t.z + c) - 0.02, t.z + c + (j(0.457) - 0.5) * 0.12);
         sm.compose(sp, sq, ss.set(rad, (0.12 + 0.04 * t.size) * (0.75 + 0.5 * j(0.618)) * (stub ? 0.35 : 1), rad));
       } else sm.copy(zero);
+      if (on) felled.add(t.id); else felled.delete(t.id);
+      stumpSide.visible = stumpTop.visible = felled.size > 0;
       stumpSide.setMatrixAt(t.id, sm); stumpTop.setMatrixAt(t.id, sm);
       stumpSide.setColorAt(t.id, sc.setHex(STUMP_COL[kind][0])); stumpTop.setColorAt(t.id, sc.setHex(STUMP_COL[kind][1]));
       stumpSide.instanceMatrix.needsUpdate = stumpTop.instanceMatrix.needsUpdate = true;
@@ -499,11 +570,14 @@ export class Renderer {
       m.position.set(t.x + c, gy, t.z + c);
       m.quaternion.copy(q); m.scale.set(1, tall, 1);
       m.updateMatrix(); m.matrixAutoUpdate = false;
-      land.add(m);
+      this.cells.add(m.position.x, m.position.z, m);
       // hide(true) fells it to a stump for a fight; hide(false) lets you see through it
-      const f = { tree: true, x: t.x + c, z: t.z + c, r: K[0] === 'bare' ? s.R * 0.3 : s.R, h: s.H * tall, on: 0,
-        show: () => { m.visible = true; m.material = wear.solid; this.treeShade(t.id, 1); stump(t, kind, false); },
+      // Once its kind's model is in, a tree standing whole is one of many drawn together (`inst`: its batch and place
+      // in it), and its own mesh is drawn only when it is seen through or felled.
+      const f = { tree: true, x: t.x + c, z: t.z + c, r: K[0] === 'bare' ? s.R * 0.3 : s.R, h: s.H * tall, on: 0, inst: null,
+        show: () => { if (f.inst) { m.visible = false; f.inst.put(m.matrix); } else { m.visible = true; m.material = wear.solid; } this.treeShade(t.id, 1); stump(t, kind, false); },
         hide: (hard, stub) => {
+          f.inst?.put(null);
           if (hard) { m.visible = false; this.treeShade(t.id, 0.6, 0.22); stump(t, kind, true, stub); }
           else { m.visible = true; m.material = wear.ghost; this.treeShade(t.id, 1); stump(t, kind, false); }
         } };
@@ -520,32 +594,56 @@ export class Renderer {
       const up = UP[kind] || 1, wide = Math.max(p.size.x, p.size.z) / 2 * (KIND[kind][0] === 'bare' ? 0.4 : 1);
       const look = TREE_LOOK[kind], crown = crownOf(p.geo);
       if (look.cut || look.mound) look.cutAt = trunkOf(p.geo);
-      const wears = [...look.tints, ...(look.fen || [])].map((hex) => {
-        const make = (ghost) => p.mats.map((x, k) => treeMaterial(x, look, k && p.mats.length > 1 ? 'crown' : 'trunk', k ? hex : look.bark || 0xffffff,
-          p.size.y, p.geo.boundingBox.min.y, crown, this.shared, ghost));
-        return { solid: make(false), ghost: make(true) };
-      });
-      for (const { t, m, f, wear, tall, gy } of live[kind]) {
-        const k = SIZE_H[t.size] * up * tall / p.size.y, fen = look.fen && w.region[w.I(t.x, t.z)] === 3;
-        Object.assign(wear, wears[(fen ? 4 : 0) + t.v % 4]);
+      const make = (hex, ghost) => p.mats.map((x, k) => treeMaterial(x, look, k && p.mats.length > 1 ? 'crown' : 'trunk', k ? hex : look.bark || 0xffffff,
+        p.size.y, p.geo.boundingBox.min.y, crown, this.shared, ghost));
+      // A tree seen through is drawn alone in its tint; the rest of a cell's trees are drawn together, each crown's tint
+      // its instance's colour (the crown white under it, uMore.z).
+      const tints = [...look.tints, ...(look.fen || [])], wears = tints.map((hex) => ({ ghost: make(hex, true) }));
+      const batch = make(0xffffff, false);
+      batch.forEach((x, k) => { if (k && batch.length > 1) x.userData.u.uMore.value.z = 1; });
+      const batches = new Map(), tc = new THREE.Color();   // (a cell's trees: drawn together, instanced)
+      for (const e of live[kind]) {
+        const { t, m, f, wear, tall, gy } = e;
+        const k = SIZE_H[t.size] * up * tall / p.size.y, fen = look.fen && w.region[w.I(t.x, t.z)] === 3, vi = (fen ? 4 : 0) + t.v % 4;
+        wear.ghost = m.userData.alt = wears[vi].ghost; e.tint = tints[vi];
         const kw = k * (look.wide || 1), kh = k * (look.tallK || 1);
         m.geometry = p.geo; m.scale.set(kw, kh, kw); m.position.y = gy - (look.sink || 0) * p.size.y * kh; m.updateMatrix();
         f.r = wide * kw * 0.9; f.h = p.size.y * kh;
-        if (f.on) f.hide(f.on >= 2, f.on === 3); else f.show();
+        const bk = Math.floor(m.position.x / CELL) * 4096 + Math.floor(m.position.z / CELL);
+        if (!batches.has(bk)) batches.set(bk, []);
+        batches.get(bk).push(e);
       }
+      for (const list of batches.values()) {
+        const im = new THREE.InstancedMesh(twin(p.geo), batch, list.length);
+        im.matrixAutoUpdate = false;
+        list.forEach(({ m, f, tint }, i) => {
+          im.setMatrixAt(i, m.matrix); im.setColorAt(i, tc.setHex(tint));
+          f.inst = { put: (mx) => { im.setMatrixAt(i, mx || gone); im.instanceMatrix.needsUpdate = true; } };
+        });
+        im.computeBoundingSphere();
+        this.cells.add(list[0].m.position.x, list[0].m.position.z, im);
+      }
+      for (const { m, f } of live[kind]) { this.cells.touch(m); if (f.on) f.hide(f.on >= 2, f.on === 3); else f.show(); }
       if (look.mound) this.footMounds(live[kind], look, p);
     });
   }
 
   // A mound at each tree's foot (ash under a charred tree, snow under a snow pine) hides where the trunk meets the
   // ground, with a few chunks of char lying round it; in a fight it sinks low round the stump.
+  // (one set of mounds a cell of the map, gfx/cells.js, so only those in view are drawn)
   footMounds(L, look, p) {
-    const land = this.land;
-    const w = this.world, [col, rk, hk, chunk, flat] = look.mound, UPV = new THREE.Vector3(0, 1, 0);
+    const [col, , , chunk, flat] = look.mound, by = new Map();
     const mat = flat ? new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, opacity: 0.75 })    // as the ground looks on screen
       : new THREE.MeshLambertMaterial({ color: col, vertexColors: true, transparent: true });
-    const mound = new THREE.InstancedMesh(moundGeo(), mat, L.length);
-    const bits = chunk ? new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: chunk, flatShading: true }), L.length * 3) : null;
+    const mats = { mat, bits: chunk ? new THREE.MeshLambertMaterial({ color: chunk, flatShading: true }) : null, geo: moundGeo(), bit: chunk ? new THREE.DodecahedronGeometry(1, 0) : null };
+    for (const e of L) { const k = Math.floor(e.t.x / CELL) * 4096 + Math.floor(e.t.z / CELL); if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
+    for (const part of by.values()) this.footMoundsIn(part, look, p, mats);
+  }
+  footMoundsIn(L, look, p, mats) {
+    const land = this.land;
+    const [, rk, hk] = look.mound, UPV = new THREE.Vector3(0, 1, 0);
+    const mound = new THREE.InstancedMesh(twin(mats.geo), mats.mat, L.length);
+    const bits = mats.bits ? new THREE.InstancedMesh(twin(mats.bit), mats.bits, L.length * 3) : null;
     const v = new THREE.Vector3(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), mm = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     mound.renderOrder = -1;
     L.forEach(({ t, m, f }, i) => {
@@ -565,8 +663,8 @@ export class Renderer {
         bits.setMatrixAt(i * 3 + k, rt() < 0.8 ? mm : zero);
       }
     });
-    mound.frustumCulled = false; land.add(mound);
-    if (bits) { bits.frustumCulled = false; land.add(bits); }
+    mound.computeBoundingSphere(); land.add(mound);
+    if (bits) { bits.computeBoundingSphere(); land.add(bits); }
   }
 
   // ---- Herrington Hollow: a cottage or a townhouse for each building (its `look`), the inn and the forge their own;
@@ -644,8 +742,7 @@ export class Renderer {
         at.makeRotationY(d.turn * Math.PI / 2).setPosition(d.x, w.y(Math.round(d.x), Math.round(d.z)), d.z);
         im.setMatrixAt(k, at);
       });
-      im.computeBoundingSphere();
-      land.add(im);
+      this.cells.put(cellInstances(im));
     });
     this.buildRuins();
   }
@@ -692,8 +789,7 @@ export class Renderer {
           size(p, sc); q.setFromAxisAngle(Y, turns[n]); at.set(p.x, w.y(p.x, p.z), p.z);
           im.setMatrixAt(n, m4.compose(at, q, sc));
         });
-        im.frustumCulled = false;
-        land.add(im);
+        this.cells.put(cellInstances(im));                     // (cut by where they stand, so only those in view are drawn)
       };
       const old = () => lay(kind === 'wall' ? new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0) : new THREE.CylinderGeometry(0.1, 0.46, 1, 6).translate(0, 0.5, 0),
         new THREE.MeshLambertMaterial({ map: this.tex(tex) }), (p, s) => s.set(1, p.h, 1));
@@ -862,7 +958,7 @@ export class Renderer {
     const flat = (g) => (g.index ? g.toNonIndexed() : g);
     crypt.add(new THREE.Mesh(mergeGeometries(wax.map(flat)), matFor('wax')), new THREE.Mesh(mergeGeometries(flames.map(flat)), flameM));
     this.cryptLights = [[c.x, 1.7, c.z - 4.6, 5.5], [c.x, 2.6, c.z + 0.5, 6.5]].map(([x, y, z, i]) => {
-      const l = new THREE.PointLight(0xff9a4a, i, 8.5, 1.6); l.position.set(x, y, z); crypt.add(l); return { l, i, ph: r() * 6.28 };
+      const l = lamp(0xff9a4a, i, 8.5, 1.6); l.position.set(x, y, z); crypt.add(l); return { l, i, ph: r() * 6.28 };
     });
     this.flick = 0;
     land.add(crypt);
@@ -970,6 +1066,13 @@ export class Renderer {
   // Each frame: the wind and the water, the air, lids that are swinging, and the crypt's candles.
   tick(dt) {
     this.shared.uTime.value += dt;
+    // pictures that have come in, two a frame onto the GPU
+    for (let n = 0; n < 2 && this.texQueue.length; n++) {
+      const [t, img] = this.texQueue.shift();
+      if (!this.texCache.has(t.userData.path)) continue;          // (let go before it came)
+      t.image = img; t.needsUpdate = true;
+      this.gl.initTexture(t);
+    }
     if (this.ground.pending.length) settleRepeats(this.ground.pending);
     this.ambient.update(dt);
     this.built?.tick(dt);
@@ -1097,6 +1200,63 @@ export class Renderer {
     }
   }
 
+  // ---- made ready before it is looked at ----
+  // Every shader the scene wants is built a few at a time, each seen through to the end before the next is begun (or,
+  // where the browser can build them on the side, left to finish there), and every picture near the view is sent to
+  // the GPU, two a frame. Drawn without this, the first frame builds them all at once, and a phone stops for seconds,
+  // and again the first time a tree is seen through or a fight fells one. True when done:
+  // nothing new found twice running, nothing still loading (or it has taken long enough).
+  warm(budget = 10) {
+    const gl = this.gl, t0 = performance.now();
+    const W = (this.warmS ||= { list: [], seen: new Set(), tex: new Set(), texList: [], wait: [], quiet: 0, look: 0, start: t0, cap: this.warmCap ?? 30 });
+    const par = gl.extensions.has('KHR_parallel_shader_compile');
+    if (!W.list.length && !W.texList.some((t) => t.version > 0) && t0 >= W.look) {
+      W.look = t0 + 400;
+      let found = 0;
+      this.scene.updateMatrixWorld();
+      // (hidden things too, and what a thing wears only sometimes, `alt`: a tree seen through, a stump in a fight)
+      this.scene.traverse((o) => {
+        if (!(o.isMesh || o.isPoints || o.isSprite) || !o.material) return;
+        const k = `${o.isInstancedMesh ? 'i' : ''}${o.isSkinnedMesh ? 's' : ''}${o.instanceColor ? 'c' : ''}`, near = this.nearView(o);
+        for (const wear of [o.material, o.userData.alt]) if (wear) for (const m of [].concat(wear)) {
+          const id = m.uuid + k;
+          if (!W.seen.has(id)) { W.seen.add(id); W.list.push([o, wear]); found++; }
+          if (!near) continue;      // (what is far off sends its pictures up when it is first in view, not now)
+          for (const key of ['map', 'normalMap', 'bumpMap', 'emissiveMap', 'alphaMap', 'aoMap', 'roughnessMap', 'metalnessMap']) {
+            const t = m[key];
+            if (t && !W.tex.has(t)) { W.tex.add(t); W.texList.push(t); found++; }
+          }
+        }
+      });
+      W.quiet = found || this.texQueue.length ? 0 : W.quiet + 1;
+    }
+    const progs = gl.info.programs;
+    while (W.list.length && performance.now() - t0 < budget) {
+      const [o, wear] = W.list.shift(), n0 = progs.length, was = o.material, vis = o.visible;
+      o.material = wear; o.visible = true;
+      gl.compile(o, this.cam, this.scene);
+      o.material = was; o.visible = vis;
+      for (let i = n0; i < progs.length; i++) { if (par) W.wait.push(progs[i]); else progs[i].getUniforms(); }
+    }
+    W.wait = W.wait.filter((p) => { if (!p.isReady()) return true; p.getUniforms(); return false; });
+    for (let n = 0; n < 2 && W.texList.length && performance.now() - t0 < budget; ) {
+      const t = W.texList.shift(), im = t.image;
+      if (!im || im.complete === false || !(im.width || im.videoWidth)) { if (t.version === 0) W.texList.push(t); if (W.texList.every((x) => x.version === 0)) break; continue; }
+      gl.initTexture(t); n++;
+    }
+    return (W.quiet >= 2 && !W.list.length && !W.wait.length && !W.texList.some((t) => t.version > 0)) || t0 - W.start > W.cap * 1000;
+  }
+  // whether a thing is within about a screen's reach of where the view looks
+  nearView(o, reach = 40) {
+    const T = this.target, s = (this._ns ||= new THREE.Sphere());
+    const bs = o.boundingSphere || o.geometry?.boundingSphere;
+    if (bs) s.copy(bs).applyMatrix4(o.matrixWorld);
+    else { o.getWorldPosition(s.center); s.radius = 0; }
+    return Math.hypot(s.center.x - T.x, s.center.z - T.z) - s.radius < reach;
+  }
+  // from the start again, for a world just put up; cap: seconds after which it is done whatever is left
+  rewarm(cap = 30) { this.warmS = null; this.warmCap = cap; }
+
   follow(x, y, z, dt, snap = false) {
     const k = snap ? 1 : 1 - Math.exp(-dt * 7);
     this.target.x += (x - this.target.x) * k; this.target.y += (y - this.target.y) * k; this.target.z += (z - this.target.z) * k;
@@ -1107,8 +1267,12 @@ export class Renderer {
     // shift: slide the view so what it looks at sits that fraction of the screen below the middle
     if (this.shift) { this.cam.updateMatrixWorld(); this.cam.position.addScaledVector(UP.setFromMatrixColumn(this.cam.matrixWorld, 1), this.shift * (this.cam.top - this.cam.bottom)); }
     this.cam.updateMatrixWorld();
+    VIEW.frustum.setFromProjectionMatrix(this._vp.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
+    VIEW.units = this.units;
+    this.cells.cull(VIEW.frustum);
     this.edges.update();
     this.placeHoles();
+    this.lamps.update(this.target, this.zoom);
     this.gl.render(this.scene, this.cam);
     this.edges.draw();
   }

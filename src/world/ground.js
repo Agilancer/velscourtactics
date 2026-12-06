@@ -14,6 +14,7 @@
 // The shading is per corner: darker at the foot of a rise, with a slow tone over the whole of it, each texture graded
 // to the game's palette (`GRADE`), and only the faint checker that lets you count tiles in a fight left per tile.
 import * as THREE from 'three';
+import { cellMesh } from '../gfx/cells.js';
 import { N, T, STEP, groundType } from './map.js';
 import { rng32, vnoise } from '../core/util.js';
 
@@ -183,6 +184,7 @@ vGnd = aGnd;
 #endif`;
 const FRAG_HEAD = /* glsl */`
 uniform sampler2D uNoise;
+uniform vec3 uBg;
 uniform vec2 uRep;
 uniform float uTime;
 uniform vec4 uGrade;   // saturation, value, dry patches, slow tone
@@ -193,6 +195,7 @@ varying float vGY;
 #if ${FIELD}
 uniform sampler2D uMap, uAmp, uPair, uWDeep, uWBed;
 uniform float uSoft[32];
+uniform int uKind, uGrit, uJoin;   // (uniforms, not defines: one program for every kind of ground, not one each)
 flat varying vec4 vGnd;
 // the field at p on level h: the kind with most (a, wa), the next (b, wb), the water's share and the level's total
 void gndField(vec2 p, int h, out int a, out float wa, out int b, out float wb, out float ww, out float wt) {
@@ -205,7 +208,7 @@ void gndField(vec2 p, int h, out int a, out float wa, out int b, out float wb, o
     ivec2 cc = clamp(ivec2(c) + ivec2(k & 1, k >> 1), ivec2(0), ivec2(MAPN - 1));
     vec4 tx = texelFetch(uMap, cc, 0);
     t4[k] = -1;
-    if (abs(int(tx.g * 255.0 + 0.5) - h) > GND_JOIN) { w4[k] = 0.0; continue; }
+    if (abs(int(tx.g * 255.0 + 0.5) - h) > uJoin) { w4[k] = 0.0; continue; }
     wt += w4[k];
     int t = int(tx.r * 255.0 + 0.5);
     if (t == WATER) ww += w4[k]; else t4[k] = t;
@@ -276,16 +279,16 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
     #if GND_MODE == 0
       float gA = 0.0;
       if (wt > 0.0) {
-        if (gb < 0) gA = ga == GND_KIND ? 1.0 : 0.0;
+        if (gb < 0) gA = ga == uKind ? 1.0 : 0.0;
         else {
           int lo = min(ga, gb), hi = max(ga, gb);
-          gA = GND_KIND == lo ? 1.0 : GND_KIND == hi ? smoothstep(-gE, gE, hi == ga ? gD : -gD) : 0.0;
+          gA = uKind == lo ? 1.0 : uKind == hi ? smoothstep(-gE, gE, hi == ga ? gD : -gD) : 0.0;
         }
       }
       if (gA < 0.004) discard;
       diffuseColor.a = gA;
     #elif GND_MODE == 1
-      if (gb < 0 || int(gPr.r * 255.0 + 0.5) != GND_GRIT) discard;
+      if (gb < 0 || int(gPr.r * 255.0 + 0.5) != uGrit) discard;
       float gBand = (1.0 - smoothstep(0.0, 0.4 * (0.4 + gPr.b * 2.0), abs(gD))) * (0.15 + 0.85 * smoothstep(0.32, 0.68, texture2D(uNoise, vGP * 0.37 + 0.7).g)) * gPr.a;
     #elif GND_MODE == 2
       vec2 lp = vGP - vGnd.xy + 0.5;
@@ -344,7 +347,6 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
   diffuseColor.rgb *= gC;
 #endif`;
 
-const srgb3 = (hex) => `vec3(${[16, 8, 0].map((b) => (((hex >> b) & 255) / 255).toFixed(4)).join(', ')})`;
 const vec3s = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 const FRAG_NORMAL = /* glsl */`
 #ifdef GND_DUNE
@@ -361,23 +363,26 @@ const FRAG_NORMAL = /* glsl */`
 #endif`;
 function groundMaterial(map, mode, shared, rep, grade, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true });
-  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_KIND: extra.kind ?? -1, GND_GRIT: extra.grit ?? 0, GND_JOIN: extra.join ?? 0, GND_BG: srgb3(extra.bg ?? 0) };
+  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER };
   if (extra.glass) Object.assign(m.defines, { GND_GLASS: 1, GLASS_SKY: vec3s(extra.glass[0]), GLASS_SUN: vec3s(extra.glass[1]) });
   if (extra.dune) m.defines.GND_DUNE = extra.dune.toFixed(2);
   if (mode === 4) { m.bumpMap = map; m.bumpScale = 1.6; }
   if (mode >= 0 && mode <= 2) Object.assign(m, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const bg = extra.bg ?? 0;
   const u = { uRep: rep, uGrade: { value: new THREE.Vector4(grade.sat, grade.val, grade.dry, grade.tone) }, uTint: { value: new THREE.Vector3(...grade.tint) },
-    uFx: { value: new THREE.Vector4(grade.sparkle, grade.ember, grade.anti, 0) } };
+    uFx: { value: new THREE.Vector4(grade.sparkle, grade.ember, grade.anti, 0) },
+    uKind: { value: extra.kind ?? -1 }, uGrit: { value: extra.grit ?? 0 }, uJoin: { value: extra.join ?? 0 },
+    uBg: { value: new THREE.Vector3(((bg >> 16) & 255) / 255, ((bg >> 8) & 255) / 255, (bg & 255) / 255) } };   // (as seen: sRGB)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD).replace('#include <map_fragment>', FRAG_MAP)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.r;')
-      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(GND_BG, gl_FragColor.rgb, vColor.g);')   // (the sky's colour as the screen shows it, as the fog's is)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(uBg, gl_FragColor.rgb, vColor.g);')   // (the sky's colour as the screen shows it, as the fog's is)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL)
       .replace(/(texture2D\( bumpMap, |dFd[xy]\( )vBumpMapUv/g, '$1(vBumpMapUv * uRep)');                // (the bump read at the picture's own repeat)
   };
-  m.customProgramCacheKey = () => `gnd${mode}|${extra.kind ?? -1}|${extra.grit ?? 0}|${extra.join ?? 0}|${extra.glass ? extra.glass.join() : ''}|${extra.dune || 0}|${extra.bg ?? 0}`;
+  m.customProgramCacheKey = () => `gnd${mode}|${extra.glass ? extra.glass.join() : ''}|${extra.dune || 0}`;
   return m;
 }
 
@@ -412,16 +417,11 @@ class Heap {
       if (this.g) this.g.push(gnd[0], gnd[1], gnd[2], gnd[3]);
     }
   }
+  // one mesh a cell of the map (gfx/cells.js), so the view draws only the ground it can see
   mesh(material, order = 0) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    if (this.g) g.setAttribute('aGnd', new THREE.Float32BufferAttribute(this.g, 4));
-    const m = new THREE.Mesh(g, material);
-    m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order;
-    return m;
+    const a = { position: [this.p, 3], uv: [this.u, 2], normal: [this.n, 3], color: [this.c, 3] };
+    if (this.g) a.aGnd = [this.g, 4];
+    return cellMesh(a, material, order);
   }
 }
 
@@ -756,13 +756,14 @@ export function buildGround(r, shared) {
   }
 
   const land = r.land || r.scene;
-  for (const t in tops) land.add(tops[t].mesh(matFor('top' + t, +t, SPAN(+t), -1, { kind: +t })));
-  land.add(waters.mesh(matFor('water', T.WATER, SPAN(T.WATER), 3)));
-  for (const t in sides) land.add(sides[t].mesh(matFor('side' + t, +t, 2.5, 4)));
+  const put = (objs) => (r.cells ? r.cells.put(objs) : land.add(...objs));   // (a group a cell of the map: gfx/cells.js)
+  for (const t in tops) put(tops[t].mesh(matFor('top' + t, +t, SPAN(+t), -1, { kind: +t })));
+  put(waters.mesh(matFor('water', T.WATER, SPAN(T.WATER), 3)));
+  for (const t in sides) put(sides[t].mesh(matFor('side' + t, +t, 2.5, 4)));
   // the layers go down after everything solid, the kinds in their order, then the grit, then the crumbling edges
-  for (const t in blends) land.add(blends[t].mesh(matFor('blend' + t, +t, SPAN(+t), 0, { kind: +t }), -60 + +t));
-  for (const g in grits) land.add(grits[g].mesh(matFor('grit' + g, GRIT[g][0], GRIT[g][1], 1, { grit: GRIT_ID[g] }), -30));
-  for (const g in lips) land.add(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
+  for (const t in blends) put(blends[t].mesh(matFor('blend' + t, +t, SPAN(+t), 0, { kind: +t }), -60 + +t));
+  for (const g in grits) put(grits[g].mesh(matFor('grit' + g, GRIT[g][0], GRIT[g][1], 1, { grit: GRIT_ID[g] }), -30));
+  for (const g in lips) put(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
 
   // the dark beyond the map's edge
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: look.fog ? look.fog[0] : look.sky ?? 0x07060a, fog: false }));

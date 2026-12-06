@@ -13,6 +13,7 @@ import { dyeBody } from './dye.js';
 import { makeSkirt, mendLegs } from './skirt.js';
 import { makeGait } from './gait.js';
 import { makeCloth } from './cloth.js';
+import { lamp as wishLamp } from './lamps.js';
 
 const mats = new Map();
 export function mat(color, opts = {}) {
@@ -278,10 +279,31 @@ export function setRest(model, state) {
   if (a && (a.state === 'idle' || a.state === was)) { a.state = ''; setAnim(model, 'idle'); }
 }
 
+// The world's view, as the renderer last placed it (world/render.js): a body in the world that it can't see is let be.
+export const VIEW = { frustum: new THREE.Frustum(), units: null };
+const _vs = new THREE.Sphere();
+function unseen(model) {
+  if (!VIEW.units || model.parent !== VIEW.units) return false;      // (the book's paper doll, the making of a hero)
+  _vs.center.copy(model.position); _vs.center.y += (model.userData.height || 1.8) * 0.5;
+  _vs.radius = (model.userData.height || 1.8) * Math.max(model.scale.x, model.scale.y) * 1.3 + 1;
+  return !VIEW.frustum.intersectsSphere(_vs);
+}
 export function animate(model, dt) {
   const a = (model.userData.anim ||= { state: 'idle', t: Math.random() * 6, hold: 0 });
   a.t += dt;
-  if (model.userData.mixer) { model.userData.mixer.update(dt); model.userData.post?.(a.state, dt); return; }
+  const u = model.userData;
+  if (u.mixer) {
+    // Out of view a body's takes go on a couple of times a second (so a blow still ends and it goes back to standing),
+    // and its legs, cloth and gear are not worked out at all: that is most of what a body costs a frame.
+    if (unseen(model)) {
+      u.lag = (u.lag || 0) + dt;
+      if (u.lag >= 0.5) { u.mixer.update(u.lag); u.lag = 0; }
+      return;
+    }
+    if (u.lag) { u.mixer.update(u.lag); u.lag = 0; }
+    u.mixer.update(dt); u.post?.(a.state, dt);
+    return;
+  }
   const p = model.userData.parts;
   if (!p) return;
   const lean = model.userData.lean || 0, zomb = model.userData.zombie;
@@ -477,7 +499,13 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
   let body = null, glow = null, held = false, token = 0, tries = 0;
   const paint = (obj) => obj.traverse((o) => {
     if (!o.isMesh) return;
-    o.frustumCulled = false;                             // a skinned mesh's bounds are its rest pose's
+    // a skinned mesh's bounds are its rest pose's: drawn only when a sphere round it twice that wide is in view, which
+    // takes in whatever a take does with its limbs (and the body lying full length when it falls)
+    if (o.isSkinnedMesh) {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      const bs = o.geometry.boundingSphere;
+      o.boundingSphere = new THREE.Sphere(bs.center.clone(), bs.radius * 2);
+    } else o.frustumCulled = false;
     o.material = o.material.clone();
     o.material.userData.own = true;                      // this body's alone (gfx/outline.js lights it as it is)
     // exports often arrive marked as blended; a body is solid unless the manifest says otherwise
@@ -525,7 +553,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
         const m = new THREE.MeshBasicMaterial({ color: def.outlineColor || 0x14121f, side: THREE.BackSide });
         m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(normal) * ${def.outline.toFixed(4)};`); };
         const hull = new THREE.SkinnedMesh(smoothed(o.geometry), m);
-        hull.bind(o.skeleton, o.bindMatrix); hull.frustumCulled = false; hull.userData.hull = true;
+        hull.bind(o.skeleton, o.bindMatrix); hull.boundingSphere = o.boundingSphere; hull.userData.hull = true;
         hull.position.copy(o.position); hull.quaternion.copy(o.quaternion); hull.scale.copy(o.scale);
         o.parent.add(hull);
       }
@@ -537,7 +565,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
       x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
       glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: g.color || '#ffb347', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: g.opacity ?? 0.55 }));
       glow.scale.setScalar(g.size || 0.5); glow.renderOrder = 5;
-      const lamp = g.light ? new THREE.PointLight(g.color || '#ffb347', g.light, 3.2, 1.4) : null;
+      const lamp = g.light ? wishLamp(g.color || '#ffb347', g.light, 3.2, 1.4, 2) : null;
       if (lamp) glow.add(lamp);
       holder.add(glow);
       glow.userData = { home: find(g.bone || 'Hips')[0], at: new THREE.Vector3(...(g.at || [0, 0, 0])), held: Object.fromEntries(Object.entries(g.held || {}).map(([st, b]) => [st, find(b)[0]])), size: g.size || 0.5, opacity: g.opacity ?? 0.55, lamp, light: g.light || 0 };

@@ -189,6 +189,7 @@ last line.
 | `src/world/ground.js` | the ground: tile tops and cliff faces, the ragged blends where two kinds of ground meet, grit along the joins, shores, each land's water |
 | `src/world/scatter.js` | stones, grass, reeds, flowers and the rest strewn over the ground, and the soft dark under trees and houses |
 | `src/gfx/ambient.js` | the air of each land: motes, fireflies, leaves, snow, dust, embers, ash and low mist |
+| `src/gfx/cells.js`, `src/gfx/lamps.js` | keeping it quick on a phone: the world cut into cells so only those in view are drawn; every point light a wish, lit by a fixed few real lights near the view |
 | `src/gfx/models.js` | the loader for real models (loaded near the party, freed far from it), and the stand-ins for kinds with none yet |
 | `src/game/explore.js` | walking, the follow chain, townsfolk, the dead spotting you |
 | `src/game/battle.js` | the fight: placement, the turn clock, skills, statuses, the AI |

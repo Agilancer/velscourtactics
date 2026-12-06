@@ -116,6 +116,11 @@ export class Edges {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.line);
     quad.frustumCulled = false;
     this.pass = new THREE.Scene(); this.pass.add(quad);
+    // The mask is drawn from a scene of its own that borrows the figures (not the world's scene with its children
+    // swapped): three.js keeps the lights per scene, and the world's lights counted differently every other render
+    // would have every lit material look its shader up again each frame.
+    this.maskScene = new THREE.Scene();
+    this.maskScene.matrixWorldAutoUpdate = false;           // (the world's render has just placed them)
     this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.size = new THREE.Vector2(); this.css = new THREE.Vector2(); this.clear = new THREE.Color(); this.v = new THREE.Vector3();
   }
@@ -165,18 +170,18 @@ export class Edges {
   // After the world is drawn: the mask, then the line over the part of the screen the figures are in.
   draw() {
     if (!this.live) return;
-    const r = this.r, gl = r.gl, scene = r.scene, cam = r.cam;
+    const r = this.r, gl = r.gl, cam = r.cam;
     gl.getDrawingBufferSize(this.size);
     if (this.mask.width !== this.size.x || this.mask.height !== this.size.y) this.mask.setSize(this.size.x, this.size.y);
-    const kids = scene.children, bg = scene.background, layers = cam.layers.mask, auto = gl.autoClear, alpha = gl.getClearAlpha();
+    const ms = this.maskScene, layers = cam.layers.mask, auto = gl.autoClear, alpha = gl.getClearAlpha();
     gl.getClearColor(this.clear);
     try {
-      // only the figures, and no background: a background colour has three.js clear before every render
-      scene.children = [r.units]; scene.background = null; gl.autoClear = false;
+      // only the figures (borrowed, not moved: they stay the world's), and no background
+      ms.children = [r.units]; gl.autoClear = false;
       gl.setRenderTarget(this.mask); gl.setClearColor(0x000000, 0); gl.clear();
-      for (const k in SIDES) { cam.layers.set(SIDES[k].layer); scene.overrideMaterial = this.paint[k]; gl.render(scene, cam); }
+      for (const k in SIDES) { cam.layers.set(SIDES[k].layer); ms.overrideMaterial = this.paint[k]; gl.render(ms, cam); }
     } finally {
-      scene.children = kids; scene.background = bg; scene.overrideMaterial = null; cam.layers.mask = layers;
+      ms.children = []; ms.overrideMaterial = null; cam.layers.mask = layers;
       gl.setRenderTarget(null); gl.setClearColor(this.clear, alpha);
     }
     // where they are, a tile round them, in CSS pixels from the bottom left
