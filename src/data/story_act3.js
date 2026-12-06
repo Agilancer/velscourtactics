@@ -8,7 +8,7 @@ export const ACT3 = [
   main('k1', 'The King’s Road', 'm12', [
     { t: 'go', zone: 'kingsroad', poi: 'kingsroad.mile', say: 'Take the road under the hill.',
       scene: [
-        ['', 'The road under the hill is paved, and wide enough for two carriages. It runs a day in the dark and comes out under a sky the colour of pewter, into country with hedges and milestones. Nothing in the fields is growing. Everything in the fields is mown.'],
+        ['', 'The road under the hill is paved, and wide enough for carriages to pass. It runs a day in the dark and comes out under a sky the colour of pewter, into country with hedges and milestones. Nothing in the fields is growing. Everything in the fields is mown.'],
         ['', 'At a milestone a dead man in a road-mender’s smock is sweeping the paving with a birch broom. He stops, takes off his cap to you, and goes on sweeping.'],
         ['Varn', 'Good day. Mind the wet patch. I’ve sanded it.'],
         ['Varn', 'Varn, your honour. I’ve this mile and the next. Had them when I was alive, and nobody’s told me otherwise. His Majesty will want the road fit when he comes home.'],
@@ -126,7 +126,7 @@ export const ACT3 = [
     { t: 'boss', zone: 'playhouse', say: 'Take the pages to the stage.',
       before: [
         ['', 'The curtain is up. The house is full of the dead of Carrowmere, row on row, lamps in their laps. On stage Lucan Ferrow, crowned, is carrying a dummy in a nightshirt up a painted hill.'],
-        ['', 'He sees the pages in your hand. He stops. In sixty thousand performances he has never stopped.'],
+        ['', 'He sees the pages in your hand. He stops. In all those performances he has never stopped.'],
         ['Lucan', 'Not from the pit. If it is done, it is done from the stage, by the company, with the lamps down. I will not have it read at them like a writ.'],
         ['Lucan', 'And I cannot. Do you understand? I put this crown on each night, and somewhere in the third act I am him. He will not have it staged. He never would. I am sorry. Places, everyone.'],
         ['', 'What stands up inside the red coat is taller than Lucan Ferrow ever was.'],
@@ -246,7 +246,7 @@ export const ACT3 = [
   main('k12', 'The Underfort', 'k11', [
     { t: 'go', zone: 'underfort', poi: 'underfort.muster', say: 'Go down into the Underfort, under the roots of the hill.',
       scene: [
-        ['', 'His knights dug the Underfort into the roots of the hill after the Door War, to guard the way to the door from the kingdom’s side. In the Hall of Oaths their shields hang in rows, red, each above a stand of arms. There are two thousand stands. The knights are at their posts beyond.'],
+        ['', 'His knights dug the Underfort into the roots of the hill after the Door War, to guard the way to the door from the kingdom’s side. In the Hall of Oaths their shields hang in rows, red, each above a stand of arms. The rows go back further than the light. The knights are at their posts beyond.'],
         ['', 'The oath they took is cut into the wall. It is short. To hold the way until the king returns, to admit no one living, and to ask no questions of the dead.'],
         [L, 'I knew these men. I danced with some of them. My husband trained half the lancers in the tilt yard at Carrowmere.'],
         [L, 'I have not told you that I had a husband.'],

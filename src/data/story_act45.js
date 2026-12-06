@@ -96,7 +96,7 @@ export const ACT4 = [
         ['Ewan Coldiron', 'I know the voice. You sound like Da. Are you still on the shovel? You should’ve got off the shovel.', 'hero:dafydd'],
         ['Ewan Coldiron', 'Nothing of us walks up top. Burned is burned. So we get no faces down here, and no door either. We sit. Somebody reads a plate up there and one of us stands up for a minute. That’s our lot.'],
         ['Ewan Coldiron', 'Three hundred of us heard our names go into the pour. Not mine. I heard them go, though. Now when that bell rings up there, three hundred stand up without meaning to. They say it’s like being sent for.', 'westbell=recast'],
-        ['Ewan Coldiron', 'Some of us went into the pour, they say. Fewer than it might’ve been. Somebody brought old bronze up from the fen to make the weight.', 'westbell=clapper'],
+        ['Ewan Coldiron', 'One row of us went into the pour, they say. The top row. Somebody brought bronze from an abbey to make up the rest. Fewer than it might’ve been. I’d like to know who.', 'westbell=clapper'],
         ['Ewan Coldiron', 'The plates are still on the wall, then. All of them. Good. It’s not much, a plate. Nobody else down here has even that. The bell’s got a crack in its voice. We hear it. Sounds like one of us.', 'westbell=cracked'],
       ], note: 'Ewan Coldiron, night shift, spoke for the three thousand of the Underforge. Nothing of the burned walks in the world, and they have no door.' },
     { t: 'boss', zone: 'ashenplane', say: 'Put out the Pyre.',
@@ -150,7 +150,7 @@ export const ACT4 = [
   main(4, 'a6', 'The Hollow Star', 'a5', [
     { t: 'go', zone: 'hollowstar', poi: 'hollowstar.shard', say: 'Follow the lanterns to where the sky is broken.',
       scene: [
-        ['', 'Past the water the grey sky has a hole in it, and through the hole hangs a star with nothing in the middle. The ground under it is black glass. The oldest dead are here, the first to come down after the way was shut. They have waited two hundred years, and it has worn them. You can see the star through some of them.'],
+        ['', 'Past the water the grey sky has a hole in it, and through the hole hangs a star with nothing in the middle. The ground under it is black glass. The oldest dead are here, the first to come down after the way was shut. They have waited longest, and it has worn them. You can see the star through some of them.'],
         ['', 'A line of them is walking, slowly, up a ramp of glass toward the star’s empty centre. Where each one reaches it there is a small light, and then nobody.'],
         ['', 'A woman with ink on her fingers sits at the foot of the ramp with a great brass instrument of rings. She moves one ring a notch for each of them.'],
         ['Ansa', 'Three hundred and twelve in the line today. It was seven a day when I began to count, and I thought seven was a scandal.'],
@@ -167,14 +167,14 @@ export const ACT4 = [
               ['', 'You stand on the ramp. The first of them stops a yard from you, an old man you can see the ground through. He looks at you for some time. Then he turns round, and the three hundred behind him turn round, and they walk back down.'],
               ['', 'As he passes Ansa he says: I hope they know what they’re about.'],
               ['Ansa', 'So do I. I’ve moved the ring back. Don’t make me a liar.'],
-            ], note: 'I stood on the ramp. Three hundred and twelve of the oldest dead went back to wait on what I do.' },
-          { id: 'letgo', name: 'Stand aside', desc: 'It is their ending to choose. Three hundred and twelve go into the star before you fight it.',
+            ], note: 'I stood on the ramp. The oldest of the dead went back to wait on what I do.' },
+          { id: 'letgo', name: 'Stand aside', desc: 'It is their ending to choose. They go into the star before you fight it.',
             scene: [
               ['', 'You stand aside. It takes most of an hour. They go up one by one, and each makes a small light, and Ansa moves her ring. A few of them nod to you as they pass. One woman stops and says: thank you for not telling me what is best.'],
               ['', 'Lisandra does not watch. She stands at the foot of the ramp with her back to it until the last light has gone.'],
               ['', 'When the ramp is empty Ansa sits with her hands in her lap.'],
               ['Ansa', 'Three hundred and twelve. I’ll write that they went of their own will, and were let.'],
-            ], note: 'I stood aside. Three hundred and twelve of the oldest dead ended themselves in the star, by their own choice. Lisandra had asked me to stop them.' },
+            ], note: 'I stood aside. The oldest of the dead ended themselves in the star, by their own choice. Lisandra had asked me to stop them.' },
         ] } },
     { t: 'boss', zone: 'hollowstar', say: 'Kill what lives in the star.',
       before: [
@@ -209,16 +209,16 @@ export const ACT4 = [
     { t: 'boss', zone: 'longwinter', say: 'Break the Last Frost at the Heart of Winter.',
       before: [
         ['', 'At the Heart of Winter stands a hill of ice, and in the middle of it, upright, a man in a captain’s cloak with one hand raised, the way an officer halts a column.'],
-        ['The Warden', 'Captain Holt. Karn Hold relief. He was to march sixty to my fort at the thaw. He halted them to wait for it, and the cold came in round him while he waited, and kept on coming.'],
+        ['The Warden', 'Captain Stannard. Karn Hold relief. He was to march sixty to my fort at the thaw. He halted them to wait for it, and the cold came in round him while he waited, and kept on coming.'],
         ['The Warden', 'Past him is the king’s court. We were never let that far. Officers only, and then only with a ticket.'],
-        ['Captain Holt', 'Relief will stand fast. We march at the thaw.'],
+        ['Captain Stannard', 'Relief will stand fast. We march at the thaw.'],
       ],
       after: [
         ['', 'The ice goes to slush, and the slush to water, and the water runs off downhill toward a red gate. The captain stands in it to his ankles.'],
-        ['Captain Holt', 'That’s the thaw. Relief will march.'],
+        ['Captain Stannard', 'That is the thaw. Relief will march.'],
         ['', 'He steps off down the slope toward the column at the regulation pace, alone, and does not look back to see who follows.'],
         ['The Warden', 'I’ll bring the column up behind you as far as the gate. Not to fight. We’ve done that.'],
-      ], note: 'The Last Frost had a man in it: Captain Holt of the Karn Hold relief, who halted for a thaw. It is broken. The Warden is bringing the soldiers up to the gate of the Red Court.' },
+      ], note: 'The Last Frost had a man in it: Captain Stannard of the Karn Hold relief, who halted for a thaw. It is broken. The Warden is bringing the soldiers up to the gate of the Red Court.' },
   ], { gold: 14000, xp: 1, items: [{ slot: 'helm', rar: 4 }] }, 'The Long Winter is crossed.'),
 
   main(4, 'a8', 'The Red Court', 'a7', [
@@ -278,7 +278,7 @@ export const ACT5 = [
         ['The Door’s Keeper', 'There. It is done. I am glad it was you.'],
         ['The Door’s Keeper', 'The gate opens to my hand. Help me up to it. And Lis. When you see the boy. Do not let his father do the talking.'],
         ['', 'He sets his palm to the iron, and it opens. He does not come through. He stays where he is, seated, watching her go.'],
-      ], note: 'Cathal Maye, the king’s champion and Lisandra’s husband, kept the last gate for two hundred years so that the prince would not learn he had died. He opened it for her.' },
+      ], note: 'Cathal Maye, the king’s champion and Lisandra’s husband, kept the last gate all this while so that the prince would not learn he had died. He opened it for her.' },
   ], { gold: 18000, xp: 1, items: [{ slot: 'armor', rar: 4 }], open: ['seat'] }, 'The last gate is open.'),
 
   main(5, 'v2', 'The Seat', 'v1', [
@@ -337,16 +337,17 @@ export const ACT5 = [
         ['Corin', 'And somebody’s singing. One of them’s out of tune, and keeps coming in under the others.', 'westbell=cracked'],
         ['The King', 'There is nothing. I looked.'],
         ['Corin', 'You looked through a hole, Father. For about a minute. You were crying.'],
-        ['', 'Nobody speaks. The king takes his hand from the door. He looks at you. He has kept this door for two hundred years, and he does not want to be the one to say.'],
+        ['', 'Nobody speaks. The king takes his hand from the door. He looks at you. He has kept this door since the day his son died, and he does not want to be the one to say.'],
         [L, 'It is yours to say, {name}. Not mine, and not his.'],
         // where the player went against her on the road
         [L, 'You carried the Magister’s book home when I said burn it.', 'asur=keep'],
         [L, 'You left the children in Sporehold. I said burn it, and I have not changed my mind.', 'sporehold=spare'],
         [L, 'You put Ferrow’s pages in the footlights. I wanted them played.', 'play=burn'],
+        [L, 'You left the names on the Foundry wall. I would have spent them.', 'westbell=cracked'],
         [L, 'You let them go up the ramp. I would have kept them waiting for this.', 'star=letgo'],
-        [L, 'You did not take my word then. Do not take it now. Say what you see.', 'asur=keep|sporehold=spare|play=burn|star=letgo'],
+        [L, 'You did not take my word then. Do not take it now. Say what you see.', 'asur=keep|sporehold=spare|westbell=cracked|play=burn|star=letgo'],
       ],
-      choice: { id: 'door', clock: false, title: 'The Last Door', sub: 'The king saw nothing behind it. His son hears something. Nobody in the room knows. Everyone who has died in two hundred years is waiting on what you say, and there is no hurry. Take as long as you need.',
+      choice: { id: 'door', clock: false, title: 'The Last Door', sub: 'The king saw nothing behind it. His son hears something. Nobody in the room knows. Everyone who has died since he shut it is waiting on what you say, and there is no hurry. Take as long as you need.',
         options: [
           { id: 'open', name: 'Open it', desc: 'The dead go through, all of them, into whatever is there. Nothing rises again. Nobody you buried will be waiting at the stair.',
             scene: [
@@ -396,7 +397,7 @@ export const ACT5 = [
         ['', 'At the threshold of your own house there is nothing. You stand on it for a while anyway.', 'door=open'],
         // the door kept shut
         ['', 'You come down out of the pines at dusk. The gate of the Hollow is barred, and they make you speak before they open it. Jory Pell is on the wall with his rattle.', 'door=shut'],
-        ['', 'Two of the dead are standing in the south pines. They are new. It is as it was. But the Bells in the cellar keep the tree line clear for a mile, and for the first time anyone can remember the Hollow knows why they rise, and where the rest of them is, and that they are not in pain.', 'door=shut'],
+        ['', 'A few of the dead are standing in the south pines. They are new. It is as it was. But the Bells in the cellar keep the tree line clear for a mile, and for the first time anyone can remember the Hollow knows why they rise, and where the rest of them is, and that they are not in pain.', 'door=shut'],
         ['', 'Somewhere beyond the hill, the one you buried is standing in a line, and is still entirely who they were. You could walk back and say good morning. People have started to.', 'door=shut'],
         // Lisandra keeps it
         ['', 'You come down out of the pines in the afternoon. The gate of the Hollow is open, with one man on it.', 'door=keeper'],
@@ -433,7 +434,7 @@ export const ACT5 = [
         ['Aggie', 'Come down a minute. Bring a lamp. I want you to tell me I’m not seeing things.'],
         ['', 'In the cellar of the Last Toll the four Bells hang still. Under them, where the floor was sound flagstone a month ago, a stair goes down. The treads are worn in the middle. It has been used a great deal, and not lately.'],
         ['Aggie', 'That wasn’t there. I’ve had this house thirty years. Don’t tell me I don’t know my own cellar.'],
-        ['Aggie', 'Two of the dead came back up it last night. Very civil. They say it’s the same dark as behind his door, and the ones who went through are on a road in it, going down, and there are things on the road that were never alive and don’t care to be walked past. They asked if somebody could see to it.', 'door=open|door=keeper'],
+        ['Aggie', 'A couple of the dead came back up it last night. Very civil. They say it’s the same dark as behind his door, and the ones who went through are on a road in it, going down, and there are things on the road that were never alive and don’t care to be walked past. They asked if somebody could see to it.', 'door=open|door=keeper'],
         ['Aggie', 'Things come up it at night and try the cellar hatch. He holds his door, you say. Nobody’s holding this one. I’ve a barrel on the hatch. I don’t think a barrel’s the answer, do you?', 'door=shut'],
         ['Aggie', 'I’m not asking. You’ve done enough for ten. I’m only saying there’s a stair, and it goes a long way, and you’re the only one I know who’s come back from anywhere.'],
         ['', 'She leaves the lamp on the top step.'],
@@ -442,11 +443,11 @@ export const ACT5 = [
 
   // ---- the Long Dark: what is met on the way down, a scene at a time, further apart the deeper it goes ----
   main(6, 'dk1', 'The First Flights', 'v4', [
-    { t: 'kill', kind: 'any', n: 30, zone: 'longdark', say: 'Go down the stair under the Last Toll, and clear what stands on it.',
+    { t: 'kill', kind: 'any', n: 25, zone: 'longdark', say: 'Go down the stair under the Last Toll, and clear what stands on it.',
       scene: [
         ['', 'Feet on the stair above you, a great many, not hurrying. A light comes round the turn. It is the lamp Aggie left on the top step, and Hester Marrow is carrying it.', 'door=open|door=keeper'],
-        ['Hester Marrow', 'Shift over, love. We’ve a long way to go, and for once I’m at the front of something.', 'door=open|door=keeper'],
-        ['', 'The forty-three go past you in file. Edmund Lark touches his cap. The last of them stops on the step above you as if he means to say something, and then goes on after the light.', 'door=open|door=keeper'],
+        ['Hester Marrow', 'Shift over, love. I went first last time and all. I’m getting used to it.', 'door=open|door=keeper'],
+        ['', 'The forty-three go past you in file. Edmund Lark touches his cap. The last of them stops on the step above you and asks after Lisandra. You tell him what you can. He nods, and goes on after the light.', 'door=open|door=keeper'],
         ['', 'The lamp goes down ahead of you a turn at a time, until it is a spark, and then the stair is dark again.', 'door=open|door=keeper'],
         ['', 'A few flights down, the wall of the stair has split, and grey light comes through the crack. On the other side is a road you know, and the line standing on it, a long way off and very near.', 'door=shut'],
         ['', 'Hester Marrow sees your lamp through the crack. She says something to the woman behind her, and forty-three faces turn your way.', 'door=shut'],
@@ -456,11 +457,12 @@ export const ACT5 = [
   ], { gold: 20000, xp: 0.3 }, 'Hester Marrow has been seen on the stair.'),
 
   main(6, 'dk2', 'Where the Stair Becomes a Road', 'dk1', [
-    { t: 'kill', kind: 'any', n: 500, zone: 'longdark', say: 'Go further down the Long Dark.',
+    { t: 'kill', kind: 'any', n: 200, zone: 'longdark', say: 'Go further down the Long Dark.',
       scene: [
         ['', 'The stair widens here into a road, and the column of the Long Winter comes down it four abreast, in step, with the frost going off them in the warmth. It takes most of an hour to pass. The Warden walks at its side, doing his rounds.', 'door=open|door=keeper'],
-        ['The Warden', 'Column of the Long Winter, going down. All files present. Nobody fell out on the stair. I counted twice. I’ll count them again at the bottom, if there’s a bottom.', 'door=open|door=keeper'],
-        ['Leif', 'Corporal Dane’s in the fourth file, sir. He waved.', 'hero:leif&door=open|hero:leif&door=keeper'],
+        ['The Warden', 'Column of the Long Winter, going down. All files present. Nobody fell out on the stair. I counted twice. I’ll count them again at the bottom, if there’s a bottom.', 'door=open'],
+        ['The Warden', 'Column of the Long Winter, going down. Short a few files. They’ve stopped up top to think it over, and she lets them. The rest present. I counted twice. I’ll count them again at the bottom, if there’s a bottom.', 'door=keeper'],
+        ['', 'In the fourth file a corporal lifts a hand to Leif, and Leif lifts his back.', 'hero:leif&door=open|hero:leif&door=keeper'],
         ['', 'He gives the word. The column steps off, and the sound of it goes on under your feet long after the last file has gone.', 'door=open|door=keeper'],
         ['', 'Somebody is coming down the stair behind you with a lantern and a rattle. It is Jory Pell, out of breath, with a loaf under his arm.', 'door=shut'],
         ['Jory', 'Aggie sent this. Said you’d forget to eat. I said you’d manage. She said take it anyway.', 'door=shut'],
@@ -472,10 +474,10 @@ export const ACT5 = [
   ], { gold: 20000, xp: 0.3 }, 'The stair is a road now.'),
 
   main(6, 'dkc', 'The Champion', 'dk2', [
-    { t: 'kill', kind: 'any', n: 600, zone: 'longdark', say: 'Go further down the Long Dark.',
+    { t: 'kill', kind: 'any', n: 300, zone: 'longdark', say: 'Go further down the Long Dark.',
       scene: [
         ['', 'A man in red plate is coming down the road at a soldier’s pace, with his helmet under his arm. It is Cathal Maye.'],
-        ['Cathal Maye', 'She asked me whether I wanted it open. In all this while, that is the first thing anyone has asked me. I said I would rather sit where I could see her. She said that was not one of the choices.'],
+        ['Cathal Maye', 'She asked me whether I wanted it open. In all this while, that is the first thing anyone has asked me. I said I would rather sit where I could see her. She said I might. I sat a year. Then I asked.'],
         ['Cathal Maye', 'So I am going on ahead. She will be a long time. The line is slower now. People stop at the door to think, and she lets them.'],
         ['Cathal Maye', 'I am to tell you the kettle in the cave is yours.'],
         ['', 'He nods to you, as one soldier to another, and goes on down.'],
@@ -483,7 +485,7 @@ export const ACT5 = [
   ], { gold: 20000, xp: 0.3 }, 'Cathal has gone on ahead.', { when: 'door=keeper' }),
 
   main(6, 'dk3', 'The King’s House', 'dk2', [
-    { t: 'kill', kind: 'any', n: 1500, zone: 'longdark', say: 'Go further down the Long Dark.',
+    { t: 'kill', kind: 'any', n: 450, zone: 'longdark', say: 'Go further down the Long Dark.',
       scene: [
         ['', 'On a landing a little old woman in a housekeeper’s cap is coming down as fast as her knees will let her, with a boy’s coat folded over her arm.', 'door=open|door=keeper'],
         ['Dame Hollis', 'Have you seen His Highness? He went on ahead without his coat. He always does. It is cold on a stair.', 'door=open|door=keeper'],
@@ -503,13 +505,13 @@ export const ACT5 = [
   ], { gold: 20000, xp: 0.3 }, 'Something of the king’s house was on the stair.'),
 
   main(6, 'dk4', 'Far Down', 'dk3', [
-    { t: 'kill', kind: 'any', n: 3000, zone: 'longdark', say: 'Go further down the Long Dark.',
+    { t: 'kill', kind: 'any', n: 700, zone: 'longdark', say: 'Go further down the Long Dark.',
       scene: [
-        ['', 'On a ledge above the road Ansa Verrin sits with her instrument on its three legs. She came through the door last, as she said she would, and she is not counting any more. She is writing.', 'door=open'],
-        ['Ansa', 'The whole count, through the gate. I shut the book on the sill. Then I thought: but where are they all going? So I came down to count them again at the bottom. There is a bottom. I can hear it from here, and I want the figure.', 'door=open'],
-        ['', 'On a ledge above the road Ansa Verrin sits with her instrument on its three legs and two books open on her knees.', 'door=keeper'],
+        ['', 'On a ledge above the road Ansa Verrin sits with her brass instrument set up beside her. She saw the end of the count at the gate, as she meant to. Now she is writing.', 'door=open'],
+        ['Ansa', 'I had the whole count through the gate, and shut the book on the sill, and then I thought: but where are they all going? Nobody has ever counted that. So I came down. There is a bottom, I can hear it from here, and I want the figure.', 'door=open'],
+        ['', 'On a ledge above the road Ansa Verrin sits with her brass instrument set up beside her and a book open on each knee.', 'door=keeper'],
         ['Ansa', 'Gone on, and gone back to think. I keep both. Every so often one of the second sort comes by after all, going down, and I move them from one book to the other.', 'door=keeper'],
-        ['Ansa', 'The three hundred and twelve you turned back on the ramp came past this morning. The old man asked me to tell you they knew what you were about, in the end.', 'star=stop&door=open|star=stop&door=keeper'],
+        ['Ansa', 'The ones you turned back on the ramp came by a while ago. There’s no telling mornings down here. The old man asked me to tell you they knew what you were about, in the end.', 'star=stop&door=open|star=stop&door=keeper'],
         ['Ansa', 'I still have the three hundred and twelve in the margin. They’d have come by here. I keep looking up.', 'star=letgo&door=open|star=letgo&door=keeper'],
         ['', 'Far below, somebody is singing. It is an old slow tune, the sort sung walking behind a coffin, and it is coming up out of the dark, not going down into it.', 'door=shut'],
         ['', 'You go on down toward it.', 'door=shut'],
@@ -517,11 +519,11 @@ export const ACT5 = [
   ], { gold: 25000, xp: 0.3 }, 'There is somebody further down.'),
 
   main(6, 'dk5', 'Further Than Anyone', 'dk4', [
-    { t: 'kill', kind: 'any', n: 5000, zone: 'longdark', say: 'Go further down the Long Dark than anyone has.',
+    { t: 'kill', kind: 'any', n: 1000, zone: 'longdark', say: 'Go further down the Long Dark than anyone has.',
       scene: [
         ['', 'On the road below, among a great many going down, someone stops and turns, and lets the others go round.', 'door=open|door=keeper'],
         ['', 'It is your father, in the shirt you buried him in. He has a stone in his hand that he picked up on the stair for no reason, the way he always did. He says he wanted to see you once without a line behind him. Then he tells you to get back up, and he means it kindly.', 'buried=father&door=open|buried=father&door=keeper'],
-        ['', 'It is the one you married. They knew your step again. You still cannot touch. They walk beside you down three flights without a word, which was always the best of it, and at the next turn they take it and you do not.', 'buried=spouse&door=open|buried=spouse&door=keeper'],
+        ['', 'It is the one you married. They knew your step again. You still cannot touch. They walk beside you down flight after flight without a word, which was always the best of it, and at the next turn they take it and you do not.', 'buried=spouse&door=open|buried=spouse&door=keeper'],
         ['', 'It is your daughter, and the old woman still has her by the hand. She tells you she is counting the steps, and that she is on a thousand and four, and that she will tell you the whole number when you come. You say her name again.', 'buried=daughter&door=open|buried=daughter&door=keeper'],
         ['', 'A wind comes up the stair from below. Under the Hollow Star the wind from behind his door smelled of nothing at all. This one smells of rain on a road.', 'door=shut'],
         ['', 'You stand in it a while before you go back up.', 'door=shut'],

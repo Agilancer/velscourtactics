@@ -14,7 +14,7 @@ export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 /** What the party carries for the story, by key, as the journal names it. */
 export const STORY_ITEMS = {
-  seal_ring: 'The Warden’s seal ring',
+  seal_ring: 'The Dry King’s seal ring',
   clapper: 'The clapper of the abbey bell',
   bell_north: 'The Bell of the North',
   bell_east: 'The Bell of the East',
@@ -36,6 +36,8 @@ export const STORY_ITEMS = {
   token: 'A holed stone on a cord',
   dispatch: 'The last dispatch',
   petition: 'The rebels’ petition',
+  relief_order: 'The Karn Hold relief order',
+  plumb_ring: 'A ring with a plumb-line mark',
 };
 
 export { OPENING_CHOICE, LORE, STORY_NPCS, ZONE_SUBS, BOSS_LINES, HOLLOW_LORDS, NAME_PROPOSALS };
