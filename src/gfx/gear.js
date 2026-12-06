@@ -84,7 +84,7 @@ const BONES = { handR: /(RightHand|hand_r)$/, armR: /(RightForeArm|lowerarm_r)$/
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
 
 // The rig of a real model. def: its manifest entry; idle: its idle clip, whose first frame it is posed in to measure.
-export function fitGear(holder, obj, def = {}, idle = null, grip = null) {
+export function fitGear(holder, obj, def = {}, idle = null, grip = null, pole = null) {
   const b = {};
   obj.traverse((o) => { if (o.isBone) for (const [k, re] of Object.entries(BONES)) if (!b[k] && re.test(o.name)) b[k] = o; });
   const u = holder.userData;
@@ -110,7 +110,7 @@ export function fitGear(holder, obj, def = {}, idle = null, grip = null) {
     k: (u.height || 1.6) / BM_HEIGHT, busy,
     R: side(b.handR, b.armR, -1), L: side(b.handL, b.armL, 1),
     chest: b.chest ? { bone: b.chest, at: at(b.chest), to: toLocal(b.chest) } : null,
-    grip, hold: def.hold || null,
+    grip, hold: def.hold || null, pole,
     stow: b.chest && b.hips ? measure(holder, obj, inv, at(b.chest), at(b.hips), u.height || 1.6) : null,
   };
   if (u.rig.stow) {
@@ -188,7 +188,9 @@ function place(rig, look) {
   const grip = (f) => f.h.clone().add(f.h.clone().sub(f.e).setLength(0.075 * k));   // the palm, a hand's width past the wrist
   let side = 'R', onArm = false, pos, q;
   switch (look.hold) {
-    case 'pole': pos = grip(rig.R); q = basis(v3(0, 1, 0.15), FWD); break;              // upright, leaning a touch ahead
+    case 'pole': pos = grip(rig.R);                                                    // upright, leaning a touch ahead, or
+      q = rig.pole ? basis(v3(rig.pole[0], rig.pole[1], rig.pole[2]), UP) : basis(v3(0, 1, 0.15), FWD);   // as the bank says (a guard)
+      break;
     case 'bow': side = 'L'; pos = grip(rig.L); q = basis(v3(0, 1, 0.1), v3(0, 0, -1)); break;   // upright, string to the back
     case 'kite': case 'tower': {
       side = 'L'; onArm = true; const f = rig.L;

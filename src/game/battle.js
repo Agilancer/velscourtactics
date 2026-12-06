@@ -1018,7 +1018,12 @@ export class Battle {
         sfx.win(); music.stinger('triumph'); sub = `Won · ${this.slain.length} put down`;
         this.r.fx.stop(0.18); this.r.fx.flash('#fff3d0', 0.45); this.show.end();
         this.show.splash('Victory', `${this.slain.length} put down`, 'win'); hold = 1300;
-        for (const u of heroes) if (u.alive) { setRest(u.model, 'idle'); setAnim(u.model, 'cheer'); this.show.cheer(u); }
+        // (not all on one beat: four bows in unison look drilled)
+        heroes.filter((u) => u.alive).forEach((u, i) => {
+          setRest(u.model, canPlay(u.model, 'easy') ? 'easy' : 'idle');     // at ease, the gear still in hand
+          const go = () => { setAnim(u.model, 'cheer'); this.show.cheer(u); };
+          if (i) setTimeout(go, 100 + Math.random() * 300); else go();
+        });
       } else {
         // a stalemate (see stalemate): what was put down still counts, and nobody is stood back up for free
         sfx.sheath(); this.show.end(); sub = 'No way across';
@@ -1150,7 +1155,7 @@ export class Battle {
       u.bar.lastChild.style.width = u.maxmp ? (100 * u.mp / u.maxmp) + '%' : '0';
     }
     // how each of them stands while waiting: reeling if stunned, bent double if nearly done for, braced if guarding
-    if (!this.over) for (const u of this.units) if (u.alive) setRest(u.model, this.has(u, 'stun') ? 'stunned' : u.hp < u.maxhp * 0.3 ? 'wounded' : this.has(u, 'guard') ? 'guard' : 'idle');
+    if (!this.over) for (const u of this.units) if (u.alive) setRest(u.model, this.has(u, 'stun') ? 'stunned' : u.hp < u.maxhp * 0.3 ? 'wounded' : this.has(u, 'guard') ? 'guard' : canPlay(u.model, 'ready') ? 'ready' : 'idle');
     const a = this.active, mode = this.sel.mode;
     const focus = this.camAt ? this.camAt : (mode === 'target' || mode === 'move' || mode === 'place' || mode === 'menu') && this.cursor ? { x: this.cursor.x, y: this.w.y(this.cursor.x, this.cursor.z), z: this.cursor.z } : a ? a.model.position : this.origin;
     this.r.follow(focus.x, focus.y || 0, focus.z, cam * (this.camAt ? 1.4 : 0.6));
