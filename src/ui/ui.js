@@ -159,7 +159,8 @@ export class UI {
       const d = $('#dread'); d.innerHTML = `<i></i>${dreadWord(st.dread)}`; d.className = 'd' + Math.min(4, Math.floor(st.dread / 25));
     }
     // the story's steps in hand first (game/quests.js), then the Watch's paper
-    const told = trackerLines(st, 3).map((t) => `<div class="story q-${t.line}"><i class="ic ic-${t.line === 'main' ? 'qready' : 'qbusy'}"></i>${esc(t.say || t.name)}${t.prog ? ` <b>${t.prog[0]}/${t.prog[1]}</b>` : ''}</div>`).join('');
+    // (a step that wants a place in this zone says which way it lies, until the party is there)
+    const told = trackerLines(st, 3).map((t) => { const way = t.poi && g.quests?.bearing(t.poi); return `<div class="story q-${t.line}"><i class="ic ic-${t.line === 'main' ? 'qready' : 'qbusy'}"></i>${esc(t.say || t.name)}${t.prog ? ` <b>${t.prog[0]}/${t.prog[1]}</b>` : ''}${way ? ` <small class="way">${way}</small>` : ''}</div>`; }).join('');
     const act = QUESTS.filter((q) => st.quests[q.id]?.state === 'active').sort((a, b) => questReady(st, b) - questReady(st, a)).slice(0, told ? 2 : 4);
     const lines = told + act.map((q) => { const r = questReady(st, q); return `<div class="${r ? 'ready' : ''}"><i class="ic ic-${r ? 'qready' : 'qbusy'}"></i>${esc(q.name)} <b>${questProgress(st, q)}/${questNeed(q)}</b></div>`; }).join('');
     if (lines !== this.lines) { this.lines = lines; $('#tracker').innerHTML = lines; }
@@ -241,7 +242,8 @@ export class UI {
       const prev = g.mode; g.mode = 'talk';
       let i = 0, timer = null, spoke = null, held = null;
       const voice = (who) => { if (spoke) g.explore?.speak(spoke, false); spoke = who; if (who && prev === 'explore') g.explore?.speak(who, true); };
-      const end = (v) => { voice(null); clearTimeout(timer); this.bubbles.drop(held); bar.classList.add('hide'); this.onAct = this.onTap = this.onAuto = null; if (g.mode === 'talk') g.mode = prev === 'talk' ? 'explore' : prev; if (g.mode === 'explore') g.explore?.updatePrompt(); res(v); };
+      const end = (v) => { voice(null); clearTimeout(timer); this.bubbles.drop(held); bar.classList.add('hide'); this.onAct = this.onTap = this.onAuto = this.onManual = null; if (g.mode === 'talk') g.mode = prev === 'talk' ? 'explore' : prev; if (g.mode === 'explore') g.explore?.updatePrompt(); res(v); };
+      this.onManual = () => clearTimeout(timer);         // (auto-play stood down: the player reads at their own pace)
       const show = () => {
         const [who, raw] = lines[i], last = i === lines.length - 1, text = raw.replace('{name}', g.st?.name || '');
         voice(who);
@@ -263,26 +265,35 @@ export class UI {
       show();
     });
   }
-  // A fork: a few cards to choose from. Under auto-play it chooses the first for itself when the time is up
-  // (`secs`), unless the player has chosen by then. Resolves with the option's value.
-  choose(title, sub, options, secs = 12) {
+  // A fork: a few cards to choose from. Under auto-play a clock runs (`secs`) and the first is chosen when it is up,
+  // unless the player has chosen by then; while it runs the first card is marked as auto-play's and `autoSub` is said
+  // under the title. No clock (secs 0): it waits for the player, auto-play or not. Auto-play turned on or off while
+  // it is up starts or stops the clock (main.js toggleAuto: onAuto, onManual). Resolves with the option's value.
+  choose(title, sub, options, secs = 12, autoSub = '') {
     const g = this.g, box = $('#choose');
     return new Promise((res) => {
       const prev = g.mode; g.mode = 'talk';
       let timer = null;
-      const end = (v) => { clearTimeout(timer); box.classList.add('hide'); box.innerHTML = ''; this.onAct = null; if (g.mode === 'talk') g.mode = prev === 'talk' ? 'explore' : prev; res(v); };
-      box.innerHTML = `<div class="panel fork"><h2>${esc(title)}</h2><p class="sub">${esc(sub)}</p><div class="forks"></div><i class="clock"><u></u></i></div>`;
+      const end = (v) => { clearTimeout(timer); box.classList.add('hide'); box.innerHTML = ''; this.onAct = this.onAuto = this.onManual = null; if (g.mode === 'talk') g.mode = prev === 'talk' ? 'explore' : prev; res(v); };
+      box.innerHTML = `<div class="panel fork"><h2>${esc(title)}</h2><p class="sub">${esc(sub)}<span class="autosub"></span></p><div class="forks"></div><i class="clock"><u></u></i></div>`;
       const row = box.querySelector('.forks');
-      options.forEach((o, k) => {
-        const c = el('button', 'pickcard' + (k === 0 ? ' first' : ''), `${o.pic || `<span class="pic round lit"><img src="${ic('quest')}" alt=""></span>`}<div><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></div>`);
+      options.forEach((o) => {
+        const c = el('button', 'pickcard', `${o.pic || `<span class="pic round lit"><img src="${ic('quest')}" alt=""></span>`}<div><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></div>`);
         c.onclick = () => { sfx.ui(); end(o.value ?? o); };
         row.append(c);
       });
       box.classList.remove('hide');
       this.onAct = () => row.firstChild.click();
-      const clock = box.querySelector('.clock');
-      if (g.st?.auto) { clock.firstChild.style.animationDuration = secs + 's'; clock.classList.add('run'); timer = setTimeout(() => row.firstChild.click(), secs * 1000); }
-      else clock.remove();
+      const clock = box.querySelector('.clock'), said = box.querySelector('.autosub');
+      const arm = () => {
+        if (!secs || timer) return;
+        row.firstChild.classList.add('first'); said.textContent = autoSub; clock.style.display = '';
+        clock.classList.remove('run'); void clock.offsetWidth; clock.firstChild.style.animationDuration = secs + 's'; clock.classList.add('run');
+        timer = setTimeout(() => row.firstChild.click(), secs * 1000);
+      };
+      const disarm = () => { clearTimeout(timer); timer = null; row.firstChild.classList.remove('first'); said.textContent = ''; clock.classList.remove('run'); clock.style.display = 'none'; };
+      this.onAuto = arm; this.onManual = disarm;
+      if (g.st?.auto && secs) arm(); else disarm();
     });
   }
 

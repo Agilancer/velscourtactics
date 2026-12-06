@@ -12,17 +12,20 @@
 //     go     { zone, poi? }            be there
 //     find   { zone, poi }             the same, said as a thing found
 //     talk   { npc, zone?, poi? }      speak to someone standing in the world
-//     kill   { kind | 'any', n, zone? }
+//     kill   { kind | 'any', n, zone?, poi? }   with a poi, only kills made there count, and if too few of the dead
+//                                              stand there the step stands them up there (HOLLOW_SPOTS for the Hollow)
 //     boss   { zone, kind?, before?, after? }   whoever holds the place is down (kind: one of the Hollow's own lords)
 //     bring  { item, n?, npc?, poi?, zone? }    carry a story item to someone
 //     have   { hero } | { party: n }
 //     wait   { days }
-//     choice { choice: { id, title, sub, options: [{ id, name, desc, set?, give?, scene?, note? }] } }
-//   A choice's first option is what auto-play takes when its clock runs out.
+//     choice { choice: { id, title, sub, clock?, options: [{ id, name, desc, when?, set?, give?, take?, scene?, note? }] } }
+//   A choice's first option is what auto-play takes when its clock runs out; `clock: false` and auto-play waits for the
+//   player however long it takes. An option's give and take are a story item or a list of them (take after its scene).
 // A scene is a list of lines [who, text, when?]: who '' is the story's own voice; `when` is a condition, so a line can
 // belong to a companion who may not be there ('hero:leif') or to a road not taken ('warden=truth').
 // A condition: terms joined by & (all) or | (any): 'flag', '!flag', 'flag=value', 'hero:id' (walking with you),
-//   'has:id' (has joined), 'done:quest', 'item:key'.
+//   'has:id' (has joined), 'done:quest', 'item:key', and 'N+:a,b,c' (at least N of the comma-separated terms hold,
+//   each any of the others: '3+:item:petition,done:k10,play=stage').
 //
 // What the rest of the game calls (all safe to call when nothing is waiting):
 //   quests.onTalk(npc)            before an npc's ordinary lines; resolves true if the story took the conversation
@@ -39,6 +42,8 @@ import { makeItem, tierForLevel, itemName } from '../data/items.js';
 import * as PARTY from './party.js';
 import { note, fresh } from './chronicle.js';
 import { ZONE, ZONES, canEnter } from '../world/zones.js';
+import { TOWN, N as MAPN } from '../world/map.js';
+import { KIND } from '../data/enemies.js';
 import { pick } from '../core/util.js';
 import { music } from '../core/music.js';
 import { sfx } from '../core/audio.js';
@@ -46,6 +51,31 @@ import { sfx } from '../core/audio.js';
 const { partyHeroes, lead, gainXp, recruit, save } = PARTY;
 const LINE_ORDER = { main: 0, companion: 1, side: 2 };
 const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+// ---- the Hollow's own places that its map does not name (the story's: 'hollow.ashgrove'), worked out from the map
+// the same way every time: near where `at` says, on open ground the start can reach, off the road. `r` is how far
+// from it a fight still counts as there (a kill step's poi). The ruins, the square and the rest are in locate().
+export const HOLLOW_SPOTS = {
+  ashgrove: { name: 'Ashgrove', at: (w) => { const x = TOWN.x1 + 24; return { x, z: w.roads.e(x) + 6 }; }, r: 13 },
+  splitpine: { name: 'The Split Pine', at: () => ({ x: TOWN.x0 + 3, z: TOWN.z1 + 10 }), r: 11 },
+  woodline: { name: 'The Woodcutters’ Line', at: () => ({ x: TOWN.x1 - 6, z: TOWN.z0 - 10 }), r: 11 },
+  cryptwood: { name: 'The Crypt Wood', at: (w) => ({ x: Math.round((w.crypt.x * 3 + TOWN.x1 * 2) / 5), z: Math.round((w.crypt.z * 3 + TOWN.z0 * 2) / 5) }), r: 12 },
+};
+function hollowSpot(w, name) {
+  const S = HOLLOW_SPOTS[name];
+  if (!S || !w.roads || !w.reach) return null;
+  const memo = (w.storySpots ||= {});
+  if (memo[name] !== undefined) return memo[name];
+  const c = S.at(w), open = (x, z) => w.inMap(x, z) && w.reach[w.I(x, z)] && w.walkable(x, z) && !w.road[w.I(x, z)] && !w.inTown(x, z, 4);
+  let best = null, most = -1;
+  for (let rad = 0; rad <= 10 && most < 20; rad++) for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad || !open(c.x + dx, c.z + dz)) continue;
+    let room = 0;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (open(c.x + dx + a, c.z + dz + b)) room++;
+    if (room > most) { most = room; best = { x: c.x + dx, z: c.z + dz }; }
+  }
+  return (memo[name] = best && { ...best, r: S.r, name: S.name });
+}
 
 // ---- the save ----
 /** The story's part of the save, mended if a field is missing (party.js migrate() gives a new save its blank). */
@@ -71,6 +101,8 @@ export function cond(st, c) {
     if (t.startsWith('has:')) return !!st.heroes[t.slice(4)];
     if (t.startsWith('done:')) return s.q[t.slice(5)]?.state === 'done';
     if (t.startsWith('item:')) return (s.items[t.slice(5)] || 0) > 0;
+    const most = /^(\d+)\+:(.*)$/.exec(t);                // 'N+:a,b,c': at least N of the terms hold
+    if (most) return most[2].split(',').filter((x) => x.trim() && term(x)).length >= +most[1];
     if (t.includes('=')) { const [k, v] = t.split('='); return String(s.flags[k] ?? '') === v; }
     return !!s.flags[t];
   };
@@ -133,9 +165,10 @@ export function boardOpen(st, q) {
   return !homes.length || homes.some((z) => st.zones?.[z.id]?.seen);
 }
 
-/** The HUD's tracker: the story's quests in hand, the main road first, as [{ name, say, prog, line }]. */
+/** The HUD's tracker: the story's quests in hand, the main road first, as [{ name, say, prog, line, poi }] (poi: the
+ * place the step wants, if it names one: Quests.bearing says which way it lies). */
 export function trackerLines(st, n = 3) {
-  return activeQuests(st).filter((a) => a.step).slice(0, n).map((a) => ({ name: a.q.name, say: a.say, prog: a.prog, line: a.q.line }));
+  return activeQuests(st).filter((a) => a.step).slice(0, n).map((a) => ({ name: a.q.name, say: a.say, prog: a.prog, line: a.q.line, poi: a.step.poi || null }));
 }
 
 const ready = (st, q) => list(q.after).every((id) => questDone(st, id)) && cond(st, q.when) && (!q.hero || !!st.heroes[q.hero]);
@@ -188,21 +221,22 @@ export class Quests {
     this.idle = 0;
     await this.g.ui.dialog(lines);
   }
-  /** A fork in the story. It waits for the player; under auto-play a minute's clock runs and the first is taken. */
+  /** A fork in the story. It waits for the player; under auto-play a minute's clock runs and the first is taken (not
+   * for a choice with `clock: false`: that one waits for the player, auto-play or not). */
   async choose(c) {
     const g = this.g, st = this.st, sto = this.sto;
     if (sto.flags[c.id] != null) return;
-    const opts = c.options.filter((o) => cond(st, o.when));
-    const sub = (c.sub || '') + (st.auto ? ' Auto-play will take the first in a minute. Choose now if you want a say.' : '');
-    let got = await g.ui.choose(c.title, sub, opts.map((o) => ({ name: o.name, desc: o.desc, value: o })), 60);
+    const opts = c.options.filter((o) => cond(st, o.when)), secs = c.clock === false ? 0 : 60;
+    let got = await g.ui.choose(c.title, c.sub || '', opts.map((o) => ({ name: o.name, desc: o.desc, value: o })), secs, secs ? ' Auto-play will take the first in a minute. Choose now if you want a say.' : '');
     if (!got || !got.id) got = opts[0];
     sto.flags[c.id] = got.id;
     for (const k in got.set || {}) sto.flags[k] = got.set[k];
-    if (got.give) sto.items[got.give] = (sto.items[got.give] || 0) + 1;
+    for (const k of list(got.give)) sto.items[k] = (sto.items[k] || 0) + 1;
     sto.picks.push({ id: c.id, pick: got.id, day: st.day });
     if (got.note) this.keep(c.quest, got.note);
     save(st);
     await this.play(got.scene);
+    for (const k of list(got.take)) sto.items[k] = Math.max(0, (sto.items[k] || 0) - 1);
   }
   keep(qid, text) {
     const s = qid && this.sto.q[qid];
@@ -322,6 +356,7 @@ export class Quests {
     const p = Array.isArray(w.pois) ? w.pois.find((o) => o.id === id) : w.pois?.[id] || w.poi?.(id);
     if (p && p.x != null) return { x: p.x, z: p.z, r: p.r || 4 };
     if (zone !== 'hollow') return null;
+    if (HOLLOW_SPOTS[name]) return hollowSpot(w, name);
     const reg = { fort: 1, court: 2, abbey: 3, halt: 4 }[name];
     if (reg) { const pl = w.places?.find((o) => o.region === reg); return pl ? { x: pl.cx, z: pl.cz, r: Math.max(pl.w, pl.d) / 2 + 5 } : null; }
     if (name === 'well' && w.well) return { x: w.well.x, z: w.well.z, r: 1.5 };
@@ -332,6 +367,14 @@ export class Quests {
     return null;
   }
   near(id) { const p = this.locate(id), L = this.g.explore?.leader; return !!p && !!L && Math.max(Math.abs(L.x - p.x), Math.abs(L.z - p.z)) <= p.r; }
+  /** Which way a place lies from the party, in a word the tracker can show ('north-east'), or '' if it is here, in
+   * another zone, or nowhere the world knows. */
+  bearing(id) {
+    const p = id && this.locate(id), L = this.g.explore?.leader;
+    if (!p || !L || this.near(id)) return '';
+    const a = Math.atan2(-(p.z - L.z), p.x - L.x) * 180 / Math.PI;        // (-z is north, +x east)
+    return ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'][((Math.round(a / 45) % 8) + 8) % 8];
+  }
   // a place the world does not have: it is taken as reached after a little while in its zone, so the story is never stuck
   lost(id) { return id.split('.')[0] === zoneNow(this.st) && !this.locate(id) && this.idle > 10; }
 
@@ -373,20 +416,62 @@ export class Quests {
     this.sto.seen[hit.key + ':before'] = st.day;
     return this.play(hit.step.before);
   }
-  onBattleEnd(how, report = {}) {
+  /** A fight is over (main.js endBattle, before the party is stood up again: the leader is still where it began).
+   * slain: the ids of the dead it put down. */
+  onBattleEnd(how, report = {}, slain = []) {
     const st = this.st, sto = this.sto, zone = zoneNow(st);
     if (how === 'win') for (const id of report.lords || []) { sto.bosses[zone + ':' + id] = st.day; if (zone !== 'hollow') sto.bosses[zone] = st.day; }
-    this.sync();
+    this.sync(slain);
+    for (const id in st.slain) if (id.startsWith('story:')) delete st.slain[id];     // (the story's own come and go)
   }
-  /** The kills since last looked, counted toward whatever steps want them (and only in the zone they name). */
-  sync() {
+  /** The kills since last looked, counted toward whatever steps want them: only in the zone they name, and for a step
+   * bound to a place, only a fight there (or the dead the step stood up there, wherever they were put down). */
+  sync(slain = []) {
     const st = this.st, sto = this.sto, zone = zoneNow(st);
     const delta = {}; let any = 0;
     for (const k in st.kills) { const d = st.kills[k] - (sto.kills[k] || 0); if (d > 0) { delta[k] = d; any += d; sto.kills[k] = st.kills[k]; } }
     if (!any) return;
     for (const { q, s, step } of activeQuests(st)) {
       if (!step || step.t !== 'kill' || (step.zone && step.zone !== zone)) continue;
-      s.n = (s.n || 0) + (step.kind === 'any' ? any : list(step.kind).reduce((a, k) => a + (delta[k] || 0), 0));
+      let n = step.kind === 'any' ? any : list(step.kind).reduce((a, k) => a + (delta[k] || 0), 0);
+      if (step.poi && this.locate(step.poi) && !this.near(step.poi)) n = Math.min(n, slain.filter((id) => String(id).startsWith(`story:${q.id}:`)).length);
+      s.n = (s.n || 0) + n;
+    }
+  }
+
+  // ---- the dead a kill step bound to a place wants, stood up there if there are too few ----
+  /** How many of the dead a step could count stand at its place now, and the place: { p, have, left }. */
+  standing(q, s, step) {
+    const p = this.locate(step.poi), ex = this.g.explore;
+    if (!p || !ex) return null;
+    const kinds = step.kind === 'any' ? null : list(step.kind);
+    const have = ex.foes.filter((f) => f.alive !== false && (!kinds || kinds.includes(f.z.id)) && Math.max(Math.abs(f.x - p.x), Math.abs(f.zz - p.z)) <= p.r).length;
+    return { p, have, left: Math.max(0, step.n - (s.n || 0)) };
+  }
+  raise() {
+    const g = this.g, st = this.st, ex = g.explore, w = g.world, zone = zoneNow(st);
+    if (!ex || !w || ex.busy) return;
+    for (const { q, s, step } of activeQuests(st)) {
+      if (!step || step.t !== 'kill' || !step.poi || (step.zone && step.zone !== zone) || step.poi.split('.')[0] !== zone) continue;
+      const at = this.standing(q, s, step);
+      if (!at || at.have >= at.left) continue;
+      const { p } = at, L = ex.leader, kind = KIND[step.kind === 'any' ? 'shambler' : list(step.kind)[0]] ?? 0;
+      // in threes, a few paces apart, so one fight is not all of them; never under the party's nose
+      const top = lead(st).lvl + 1, lvl = Math.max(1, Math.min(top, 1 + 2 * Math.max(0, Math.min(4, Math.floor((Math.hypot(p.x - TOWN.cx, p.z - TOWN.cz) - 24) / 11)))));
+      const GROUPS = [[0, 0], [6, 2], [-5, 4], [2, -6], [-6, -3], [5, 7]];
+      const taken = new Set(ex.foes.map((f) => f.x + ',' + f.zz));
+      const free = (x, z, room) => w.inMap(x, z) && (!w.reach || w.reach[w.I(x, z)]) && w.walkable(x, z) && !(w.inTown && w.inTown(x, z, 4)) && !taken.has(x + ',' + z) && !ex.npcAt.has(z * MAPN + x)
+        && Math.max(Math.abs(x - L.x), Math.abs(z - L.z)) > room && Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) <= p.r && !ex.actors.some((a) => a.x === x && a.z === z);
+      // (out of sight of the party if there is room; if it is standing in the middle of the place, a little nearer)
+      for (let made = 0, room = 7; room >= 4 && made < at.left - at.have; room -= 3) for (let slot = 0; made < at.left - at.have && slot < GROUPS.length * 3; slot++) {
+        const [gx, gz] = GROUPS[Math.floor(slot / 3)], ox = gx + (slot % 3) - 1, oz = gz + ((slot % 3) === 1 ? 1 : 0);
+        let spot = null;
+        for (let rad = 0; rad <= 2 && !spot; rad++) for (let dz = -rad; dz <= rad && !spot; dz++) for (let dx = -rad; dx <= rad; dx++) if (free(p.x + ox + dx, p.z + oz + dz, room)) { spot = [p.x + ox + dx, p.z + oz + dz]; break; }
+        if (!spot) continue;
+        this.raised = (this.raised || 0) + 1;
+        ex.addFoe(`story:${q.id}:${this.raised}`, kind, Math.min(top, lvl + (made % 2)), spot[0], spot[1], this.raised);
+        taken.add(spot[0] + ',' + spot[1]); made++;
+      }
     }
   }
 
@@ -396,6 +481,7 @@ export class Quests {
     if (!this.st || g.mode !== 'explore' || !g.explore || g.explore.busy) return;
     if (zoneNow(this.st) !== this.zone) this.onZone(zoneNow(this.st));
     this.idle += dt;
+    if ((this.raiseT = (this.raiseT ?? 1) - dt) <= 0) { this.raiseT = 1.5; if (!this.busy) this.raise(); }
     if ((this.t -= dt) > 0) return;
     this.t = 0.35;
     if (!this.busy) this.pump();
@@ -486,9 +572,11 @@ export class Quests {
         return { why, detail: q.name, targets: [{ x: Math.round(p.x), z: Math.round(p.z) }], near: Math.max(1, Math.min(6, Math.floor(p.r))), act: () => { this.onPoi(t.poi); } };
       }
       if (t.type === 'kill') {
-        const kinds = list(t.kind);
-        const foes = ex.foes.filter((f) => (t.kind === 'any' || kinds.includes(f.z.id)) && f.level <= lvl + nerve + 1);
+        const kinds = list(t.kind), at = t.poi ? this.locate(t.poi) : null;
+        // (a step bound to a place: the dead there, or the road to it while there are none to be seen)
+        const foes = ex.foes.filter((f) => (t.kind === 'any' || kinds.includes(f.z.id)) && f.level <= lvl + nerve + 1 && (!at || Math.max(Math.abs(f.x - at.x), Math.abs(f.zz - at.z)) <= at.r));
         if (foes.length) return { why, detail: q.name, targets: foes.map((f) => ({ x: f.x, z: f.zz })), act: null, near: 3, wild: true };
+        if (at && !this.near(t.poi)) return { why, detail: `${q.name}: ${at.name || 'the place'}`, targets: [{ x: at.x, z: at.z }], near: 4, act: null };
       }
       if (t.type === 'boss') {
         const step = q.steps[this.sto.q[q.id].step];

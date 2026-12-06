@@ -52,6 +52,7 @@ button { -webkit-tap-highlight-color: transparent; }
 #tracker div { float: none; clear: none; margin-top: 0; }
 #tracker div.story { max-width: 320px; text-align: right; line-height: 1.25; }
 #tracker div.story.q-main { color: var(--gold); }
+#tracker div.story .way { font-style: italic; opacity: .8; white-space: nowrap; }
 .row.story .qlog { display: block; margin-top: 3px; opacity: .78; font-size: .86em; }
 .row.story .qlog em { display: block; font-style: italic; }
 #hud.fight #tracker, #hud.fight #roster { display: none; }

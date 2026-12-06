@@ -257,12 +257,21 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
   const { QUESTS: STORY, QUEST, LORE, STORY_NPCS, STORY_ITEMS, OPENING_CHOICE, BOSS_LINES } = S;
   const TYPES = ['go', 'find', 'talk', 'kill', 'boss', 'bring', 'have', 'wait', 'choice'];
   const kindOk = (k) => k === 'any' || KIND[k] != null || PENDING[k] != null;
-  // (the Hollow's ruins and square are found by the engine from its map: game/quests.js locate)
-  const poiOk = (p) => !!ZONE[p.split('.')[0]]?.pois.some((o) => o.id === p) || ['fort', 'court', 'abbey', 'halt', 'square', 'cellar'].some((n) => p === 'hollow.' + n);
+  // (the Hollow's ruins and square, and the story's own places in its pines, are found by the engine from its map:
+  // game/quests.js locate, HOLLOW_SPOTS)
+  const { HOLLOW_SPOTS } = await import('../src/game/quests.js');
+  const poiOk = (p) => !!ZONE[p.split('.')[0]]?.pois.some((o) => o.id === p) || ['fort', 'court', 'abbey', 'halt', 'square', 'cellar', ...Object.keys(HOLLOW_SPOTS)].some((n) => p === 'hollow.' + n);
+  { const { buildZone } = await import('../src/world/build.js'), { Quests } = await import('../src/game/quests.js'), hw = buildZone('hollow');
+    const qs = new Quests({ world: hw, st: { zone: 'hollow' }, explore: null });
+    for (const n in HOLLOW_SPOTS) { const p = qs.locate('hollow.' + n); ok(p && hw.reach[hw.I(p.x, p.z)] && !hw.inTown(p.x, p.z, 4), `the Hollow's place ${n} is somewhere the party can walk to, out in the pines (${p && [p.x, p.z]})`); } }
   ok(STORY.length === Object.keys(QUEST).length, 'story quest ids are unique');
   // what a condition may name: a choice and its options, a flag something sets, an item something gives
   const choices = {}, flags = new Set(), given = new Set(), takes = new Set();
-  const addChoice = (c, where) => { ok(c.id && !choices[c.id], `${where}: a choice id of its own (${c.id})`); choices[c.id] = new Set(c.options.map((o) => o.id)); flags.add(c.id); for (const o of c.options) { for (const k in o.set || {}) flags.add(k); if (o.give) given.add(o.give); } };
+  const addChoice = (c, where) => {
+    ok(c.id && !choices[c.id], `${where}: a choice id of its own (${c.id})`); choices[c.id] = new Set(c.options.map((o) => o.id)); flags.add(c.id);
+    ok(c.clock === undefined || c.clock === false, `${where}: a choice's clock is left alone or false`);
+    for (const o of c.options) { for (const k in o.set || {}) flags.add(k); for (const k of [o.give].flat().filter(Boolean)) given.add(k); for (const k of [o.take].flat().filter(Boolean)) takes.add(k); }
+  };
   addChoice(OPENING_CHOICE, 'the opening');
   for (const q of STORY) for (const st of q.steps) {
     for (const k in st.set || {}) flags.add(k);
@@ -275,6 +284,8 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
     if (!c) return;
     for (const t0 of c.split(/[|&]/)) {
       const t = t0.trim().replace(/^!/, '');
+      const most = /^(\d+)\+:(.*)$/.exec(t);              // 'N+:a,b,c': at least N of them
+      if (most) { const terms = most[2].split(',').map((x) => x.trim()).filter(Boolean); ok(+most[1] >= 1 && +most[1] <= terms.length, `${where}: ${t} asks for no more than it lists`); for (const x of terms) condOk(x, where); continue; }
       if (t.startsWith('hero:') || t.startsWith('has:')) ok(HEROES[t.split(':')[1]], `${where}: ${t} is one of the heroes`);
       else if (t.startsWith('done:')) ok(QUEST[t.slice(5)], `${where}: ${t} is a quest`);
       else if (t.startsWith('item:')) ok(given.has(t.slice(5)), `${where}: ${t} is given somewhere`);

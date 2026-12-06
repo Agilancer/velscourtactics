@@ -107,7 +107,7 @@ class Game {
     this.tweens = this.tweens.filter((tw) => tw.t < 1);
     if (this.mode === 'title') { const t = performance.now() / 9000; this.r.follow(this.world.well.x + Math.cos(t) * 9, 0, this.world.well.z + Math.sin(t) * 7, dt); }
     else if (this.battle) this.battle.update(fdt, dt);
-    else if (this.explore) { this.auto.update(dt); this.explore.update(dt); if (this.mode === 'explore') this.cryptWatch(); this.quests.update(dt); }
+    else if (this.explore) { this.auto.update(dt); this.explore.update(dt); if (this.vista) this.frameVista(dt); if (this.mode === 'explore') this.cryptWatch(); this.quests.update(dt); }
     if (this.st) { this.banter.update(dt); if (this.explore) this.st.clock = (this.st.clock || 0) + real; }   // (the clock expeditions are out on)
     this.r.tick(dt);
     this.r.fx.pace = pace;
@@ -153,16 +153,32 @@ class Game {
     this.ui.setAuto(st.auto ? 'Thinking' : null);
     if (st.flags.opened) this.offerBoon();                // a boon still owed when the game was put down
   }
+  // The first night is on the Long Road where it comes down out of the pines, short of the trees round the Hollow:
+  // Lisandra walking beside the player, the view leaning down the road to the roofs while she talks and asks, then
+  // back to the party, who go on from there (the first errand is in the pines behind them; then down into the Hollow).
   async opening() {
-    const st = this.st;
+    const st = this.st, w = this.world, ex = this.explore;
     music.intro();
+    if (w.inst === 'hollow' && (w.inTown(ex.leader.x, ex.leader.z, 4) || Math.max(Math.abs(ex.leader.x - w.start.x), Math.abs(ex.leader.z - w.start.z)) > 12)) ex.teleport(w.start.x, w.start.z);
+    recruit(st, 'lisandra');
+    this.partyChanged(false);
+    const L = ex.leader, gate = { x: w.roads ? w.roads.s(TOWN.z1) : TOWN.cx, z: TOWN.z1 };
+    this.vista = { x: L.x + (gate.x - L.x) * 0.7, z: L.z + (gate.z - L.z) * 0.7, k: 0, to: 1 };
     await this.ui.dialog(OPENING);
     music.endIntro(5);
     st.flags.opened = true;
-    recruit(st, 'lisandra');
-    this.partyChanged(false);
     save(st);
     await this.quests.opening();                          // (who you buried, and the first errand)
+    this.vista.to = 0;
+  }
+  // the opening's view: from the party toward the Hollow (k 0..1) and back, eased, over the camera's own following
+  frameVista(dt) {
+    const v = this.vista, L = this.explore?.leader?.model.position;
+    if (!v || !L) return;
+    v.k += Math.sign(v.to - v.k) * Math.min(Math.abs(v.to - v.k), dt / 1.8);
+    const e = v.k * v.k * (3 - 2 * v.k);
+    this.r.follow(L.x + (v.x - L.x) * e, L.y, L.z + (v.z - L.z) * e, 0, true);
+    if (!v.to && !v.k) this.vista = null;
   }
 
   // ---- auto-play ----
@@ -175,7 +191,7 @@ class Game {
     this.ui.refresh(); save(this.st);
     // (the book stays open over the game when auto-play comes on: that is where the player's own work is done)
     if (this.st.auto) { if (this.mode === 'menu') this.ui.float(); if (this.battle) this.battle.takeOver(); if (this.mode === 'talk') (this.ui.onAuto || this.ui.onAct)?.(); }
-    else { this.ui.land(); this.battle?.drawCall(); }
+    else { this.ui.land(); this.battle?.drawCall(); this.ui.onManual?.(); }
   }
   autoPause() { if (this.st?.auto) this.auto.hold(); }
   /** Debug: the party to a zone, whatever its gate says (game.goto('karnhold'), game.goto('longdark@5')). */
@@ -411,7 +427,7 @@ class Game {
   endBattle(how, pos, slain, report = {}) {
     const st = this.st;
     if (how === 'apart') this.auto.noteApart(report.standing || []);
-    this.quests.onBattleEnd(how, report);                 // (kills counted where they were made, before any carrying home)
+    this.quests.onBattleEnd(how, report, slain);          // (kills counted where they were made, before any carrying home)
     this.battle = null; this.mode = 'explore';
     this.ui.battleMode(false);
     if (how === 'lose') {
@@ -471,7 +487,7 @@ class Game {
   // ---- scores to settle: whichever of the dead did the most to put the party down gets a name, a level and a price ----
   makeRival(k, where) {
     const st = this.st;
-    if (k.lord || String(k.id).startsWith('gate')) return;
+    if (k.lord || /^(gate|story)/.test(String(k.id))) return;   // (the story's own dead are stood up for one errand)
     let r = st.rivals[k.id];
     const z = ZOMBIES[KIND[k.kind]];
     if (r) { r.wins++; r.lvl = Math.max(r.lvl, Math.min(r.lvl + 1, lead(st).lvl + 3)); r.day = st.day; r.bounty = Math.round(r.bounty * 1.4); }   // (it grows, but not past three levels over the leader)
