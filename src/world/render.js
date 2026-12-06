@@ -12,6 +12,7 @@ import { buildScatter, buildShadows, treeKind } from './scatter.js';
 import { buildStructures } from './structures.js';
 
 const CAM = new THREE.Vector3(20, 16.5, 20), UP = new THREE.Vector3(), GREY = new THREE.Color(0xa0a4b0);  // the camera's offset from what it looks at
+const EXPOSURE = 1.3;     // the film's exposure under every look (a look's own `exposure` scales it)
 const RISE = CAM.y / CAM.x;                    // how fast a ray toward the camera climbs per tile of x and z
 
 // The crypt's stone and bone (bm's catacomb textures, assets/tex/crypt), and how many tiles one repeat covers.
@@ -35,7 +36,9 @@ function matte(obj) {
 // per material (a tree's trunk, then its crown), on plain Lambert surfaces, with its size. Null if it can't be had.
 const propCache = new Map(), propGeos = new Set();
 const LID_OPEN = 1.85;                                            // how far back an open chest's lid stands (radians)
+let propUsed = null;                                              // the props the world being built asks for
 function loadProp(key) {
+  propUsed?.add(key);
   if (!propCache.has(key)) propCache.set(key, new GLTFLoader().loadAsync(`assets/props/${key}.glb`).then((gltf) => {
     const parts = [];
     gltf.scene.updateMatrixWorld(true);
@@ -247,6 +250,8 @@ export class Renderer {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
+    // a film's curve over the light, so snow and fire roll off instead of clipping (each look sets its exposure)
+    this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x07060a);
     this.zoom = 11; // world units of height on screen
@@ -255,6 +260,7 @@ export class Renderer {
     this.target = new THREE.Vector3(world.start.x, 0, world.start.z);
     this.loader = new THREE.TextureLoader();
     this.texCache = new Map();
+    this.keepTex = new Set(); this.keepProp = new Set();      // the Hollow's pictures and models, never let go
     this.faders = [];     // trees and buildings that go see-through when someone stands behind them
     this.units = new THREE.Group();
     this.scene.add(this.units);
@@ -286,6 +292,9 @@ export class Renderer {
   // and stops. The party, the dead, the highlights and the fight's effects are the scene's own and stay.
   setWorld(world) {
     const old = this.land;
+    const wasHollow = this.world && (!this.world.zone || this.world.zone.id === 'hollow');
+    if (old && wasHollow) { for (const k of this.texCache.keys()) this.keepTex.add(k); for (const k of propCache.keys()) this.keepProp.add(k); }   // (all the Hollow's, loaded since too)
+    this.texUsed = new Set(); propUsed = new Set();
     if (old) {
       this.scene.remove(old);
       old.traverse((o) => {
@@ -308,6 +317,7 @@ export class Renderer {
     this.buildCrypt();
     this.buildChests();
     this.built = buildStructures(this, this.shared);
+    this.evictTextures(world);
     this.ambient.first = true;
     if (this.fx) this.fx.world = null;               // (the effects keep the day's light to dim it: it has changed)
     if (this.hlGroup) this.clearHighlights();
@@ -319,8 +329,10 @@ export class Renderer {
     const dk = look.dark ? 3.2 : 1;
     this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2] * dk;
     if (look.dark) this.hemi.color.lerp(GREY, 0.4);
+    if (look.dark || look.plane) this.hemi.groundColor.lerp(this.hemi.color, look.dark ? 0.45 : 0.3);   // (walls take the floor's light back)
     this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1] * dk * 0.9;
     this.rim.color.setHex(L.rim[0]); this.rim.intensity = L.rim[1];
+    this.gl.toneMappingExposure = EXPOSURE * (look.exposure ?? (look.dark ? 1.3 : look.plane ? 1.15 : 1));   // (the film's toe is deep: under a roof, open it up)
     this.scene.background.setHex(look.fog ? look.fog[0] : look.sky ?? 0x07060a);
     // fog by how far past the middle of the view a thing lies (the camera stands CAM away from what it looks at)
     const far = CAM.length();
@@ -328,7 +340,31 @@ export class Renderer {
     this.fogBase = look.fog || null;
   }
 
+  // The pictures a world left behind and the next does not use are let go (they load again if wanted); the Hollow's
+  // are always kept, as every road comes back to it.
+  evictTextures(world) {
+    const used = propUsed;
+    propUsed = null;
+    if (!world.zone || world.zone.id === 'hollow') { for (const k of this.texUsed) this.keepTex.add(k); for (const k of used) this.keepProp.add(k); return; }
+    for (const [k, t] of this.texCache) {
+      if (this.texUsed.has(k) || this.keepTex.has(k)) continue;
+      t.dispose();
+      this.texCache.delete(k);
+    }
+    // the scenery's models likewise: their pictures and shapes freed, to be loaded again if a later world wants them
+    for (const [k, pr] of propCache) {
+      if (used.has(k) || this.keepProp.has(k)) continue;
+      propCache.delete(k);
+      pr.then((p) => {
+        if (!p || propCache.has(k)) return;
+        for (const m of p.mats) { m.map?.dispose(); m.dispose(); }
+        propGeos.delete(p.geo); p.geo.dispose();
+      });
+    }
+  }
+
   tex(path, repeat = true) {
+    this.texUsed?.add(path);
     if (!this.texCache.has(path)) {
       const t = this.loader.load('assets/' + path);
       t.colorSpace = THREE.SRGBColorSpace;

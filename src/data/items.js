@@ -6,15 +6,22 @@ import { growth } from './scale.js';
 import { CLASSES } from './classes.js';
 import { BUILD, buildsFor, UNIQUES, uniquesAt, ruleText } from './mods.js';
 
-// [name, the level it asks]. The first five keep the multipliers they always had; past them a tier is worth what its
-// level is (scale.js growth) a little less than in step (growth to the power 0.76): kit is most of a hero's numbers
-// early and about a third of them by 200, where the tree and the level carry the rest (tools/pace.mjs prints it).
+// [name, the level it asks]. A tier is worth what its level is (scale.js growth) a little less than in step (growth to
+// the power 0.76): kit is most of a hero's numbers early and about a third of them by 200, where the tree and the
+// level carry the rest (tools/pace.mjs prints it).
 const TIER_LIST = [['Rusted', 1], ['Iron', 3], ['Steel', 5], ['Tempered', 8], ['Mithril', 11], ['Gravesteel', 15], ['Bellbronze', 20],
   ['Cold Iron', 26], ['Wyrmbone', 33], ['Starmetal', 41], ['Ashforged', 50], ['Saltglass', 60], ['Hallowed', 71], ['Oathbound', 83],
   ['Nightsilver', 96], ['Sunsteel', 110], ['Deepforged', 125], ['Stormwrought', 141], ['Kingsgrave', 158], ['Doorwarden', 176], ['Tollwrought', 195]];
-const OLD_MULT = [1, 1.6, 2.3, 3.2, 4.3];
+// mult: what a tier's numbers are, by the level it comes in at (a tenth more than the last at least). The first five
+// were a staircase once (1, 1.6, 2.3, 3.2, 4.3: half again every two or three levels), which made kit two levels
+// behind worth a third less at some levels and the same at others; they now climb as the rest do. worth: what it costs
+// and sells for, the old staircase kept, so that the first shops' prices stand.
+const OLD_WORTH = [1, 1.6, 2.3, 3.2, 4.3];
 export const TIERS = [];
-for (const [name, lvl] of TIER_LIST) { const i = TIERS.length; TIERS.push({ name, lvl, mult: i < 5 ? OLD_MULT[i] : +Math.max(TIERS[i - 1].mult * 1.1, 1.9 * growth(lvl) ** 0.76).toFixed(2) }); }
+for (const [name, lvl] of TIER_LIST) {
+  const i = TIERS.length, mult = +(i ? Math.max(TIERS[i - 1].mult * 1.1, 1.9 * growth(lvl) ** 0.76) : 1.9 * growth(lvl) ** 0.76).toFixed(2);
+  TIERS.push({ name, lvl, mult, worth: i < 5 ? OLD_WORTH[i] : Math.max(mult, TIERS[i - 1].worth * 1.1) });
+}
 // base: how much more a piece's own numbers are for its rarity. Mythic falls only from elites and lords, far out.
 export const RARITY = [
   { name: 'Common', color: '#e8e8e8', affixes: 0, sockets: 1, base: 1 },
@@ -57,10 +64,11 @@ const flat = (tier) => 1 + Math.min(20, tier) * 0.12;
 
 // [name, isPrefix, stat, amount at the first tier]. Kept small against a piece's own numbers, so a Common piece of the
 // level is not far behind a Rare one: a find's worth is mostly its tier, its rarity a little more, its affixes flavour.
+// (Speed is rolled seldom, LEAN below, as every point of it is about a turn more in ten.)
 export const AFFIXES = [
-  ['Vicious', true, 'atk', 1.2], ['Sage’s', true, 'mag', 1.2], ['Stalwart', true, 'def', 0.9], ['Warding', true, 'res', 0.9],
-  ['Swift', true, 'spd', 0.4], ['Keen', true, 'crit', 2], ['of the Bear', false, 'hp', 5.5], ['of the Well', false, 'mp', 6],
-  ['of the Leech', false, 'leech', 2], ['of the Hollow', false, 'res', 1.2], ['of the Anvil', false, 'def', 1.2], ['of the Pines', false, 'spd', 0.35],
+  ['Vicious', true, 'atk', 0.5], ['Sage’s', true, 'mag', 0.5], ['Stalwart', true, 'def', 0.45], ['Warding', true, 'res', 0.45],
+  ['Swift', true, 'spd', 0.4], ['Keen', true, 'crit', 1], ['of the Bear', false, 'hp', 2.25], ['of the Well', false, 'mp', 6],
+  ['of the Leech', false, 'leech', 1], ['of the Hollow', false, 'res', 0.6], ['of the Anvil', false, 'def', 0.6], ['of the Pines', false, 'spd', 0.35],
 ];
 
 // Eight grades of gem. The first three are the old ones; the rest are cut from them at the camp's bench (three make
@@ -93,12 +101,14 @@ export const CONSUMABLES = {
 export const consumPrice = (k, lvl) => Math.round(CONSUMABLES[k].price * (1 + (growth(lvl) - 1) * 0.5));
 
 // kind: a weapon type, an armor weight, 'helm', 'ring' or 'amulet'. fix: { stat } pins what a ring is of; { cls } says
-// who it is for (its affixes lean their way, and a build affix it rolls suits them); { mod } gives it that build affix.
+// who it is for (its affixes lean their way, and a build affix it rolls suits them); { mod } gives it that build affix;
+// { lvl } is the level it was made or found at, which lifts it within its tier toward the next (so that a piece from
+// two levels ago is a little behind, not a whole tier behind or not at all).
 export function makeItem(kind, tier = 0, rarity = 0, r = Math.random, fix = null) {
   tier = Math.max(0, Math.min(TIERS.length - 1, tier)); rarity = Math.max(0, Math.min(RARITY.length - 1, rarity));
   const T = TIERS[tier], it = { uid: uid('i'), kind, tier, rarity, plus: 0, affixes: [], gems: [], sockets: 0, base: {} };
   if (fix?.cls) it.for = fix.cls;
-  const m = T.mult * RARITY[rarity].base;
+  const m = T.mult * RARITY[rarity].base * withinTier(tier, fix?.lvl);
   // a weapon's look (data/gear.js) is rolled apart from `r`, so seeded loot stays what it was
   if (WEAPONS[kind]) { it.slot = 'weapon'; it.base[WEAPONS[kind].stat] = Math.round(WEAPONS[kind].pow * m); it.baseName = nameAt(WEAPONS[kind].names, tier); it.look = rollLook(kind, tier); }
   else if (ARMORS[kind]) {
@@ -121,6 +131,11 @@ export function makeItem(kind, tier = 0, rarity = 0, r = Math.random, fix = null
   return it;
 }
 const BUILD_CHANCE = [0, 0, 0.2, 0.35, 0.6, 1];
+/** How far a piece made at level `lvl` stands above its tier's first: by the level, as tiers go, never past the next. */
+export const withinTier = (tier, lvl) => {
+  const T = TIERS[tier], next = TIERS[tier + 1]?.mult || T.mult * 1.1;
+  return lvl > T.lvl ? Math.min(next / T.mult, (growth(lvl) / growth(T.lvl)) ** 0.76) : 1;
+};
 const CLASS_BUILDS = {};
 /** A build affix for a class (one that changes at least two of its skills), or any if none is named. */
 export function rollBuild(cls, r = Math.random) {
@@ -164,9 +179,9 @@ let WEARERS = [];
 /** The classes in the party now (party.js keeps it current); finds lean their way. */
 export const setWearers = (classes) => { WEARERS = (classes || []).filter((c) => CLASSES[c]); };
 const LEAN = {
-  atk: { atk: 4, crit: 2.5, spd: 1.5, hp: 1.5, def: 1, res: 0.7, leech: 1.5, mp: 0.3, mag: 0 },
-  mag: { mag: 4, mp: 2, crit: 1.5, spd: 1.5, res: 1.5, hp: 1, def: 0.7, leech: 0.3, atk: 0 },
-  wall: { def: 3, res: 2, hp: 3, atk: 2, spd: 1, crit: 0.7, leech: 1, mp: 0.3, mag: 0 },
+  atk: { atk: 4, crit: 2.5, spd: 0.25, hp: 1.5, def: 1, res: 0.7, leech: 1.5, mp: 0.3, mag: 0 },
+  mag: { mag: 4, mp: 2, crit: 1.5, spd: 0.25, res: 1.5, hp: 1, def: 0.7, leech: 0.3, atk: 0 },
+  wall: { def: 3, res: 2, hp: 3, atk: 2, spd: 0.2, crit: 0.7, leech: 1, mp: 0.3, mag: 0 },
 };
 const leanOf = (cls) => { const C = CLASSES[cls]; if (!C) return null; if (C.primary === 'vit') return LEAN.wall; return LEAN[WEAPONS[C.weapon[0]]?.stat === 'mag' || C.basic === 'mag' ? 'mag' : 'atk']; };
 const weighted = (pool, w, r) => {
@@ -184,8 +199,8 @@ export function addAffix(it, r = Math.random, cls = it.for) {
     && !(wst === 'atk' && (a[2] === 'mag' || a[2] === 'mp')) && !(wst === 'mag' && a[2] === 'atk'));
   if (!pool.length) return false;
   const a = weighted(pool, leanOf(cls), r);
-  // (the first five tiers as they always were; past them by the tier's own worth)
-  const by = a[2] === 'mp' ? 1 + it.tier * 0.6 : SCALED[a[2]] ? (it.tier < 5 ? 1 + it.tier : TIERS[it.tier].mult) : flat(it.tier);
+  // (by the tier's own numbers, as the piece's are)
+  const by = a[2] === 'mp' ? 1 + it.tier * 0.6 : SCALED[a[2]] ? TIERS[it.tier].mult : flat(it.tier);
   it.affixes.push([a[0], a[1], a[2], Math.max(1, Math.ceil(a[3] * by * (0.8 + r() * 0.4)))]);
   return true;
 }
@@ -200,7 +215,7 @@ export const itemLevel = (it) => it.req || TIERS[it.tier]?.lvl || 1;
 
 export function itemStats(it) {
   const s = {};
-  const mul = 1 + 0.04 * it.plus;      // (+5 is a fifth more: the forge tops a piece up, it does not make it another)
+  const mul = 1 + 0.03 * it.plus;      // (+10 is about a third more: the forge tops a piece up, it does not make it another)
   for (const k in it.base) s[k] = Math.round(it.base[k] * mul);
   for (const a of it.affixes) s[a[2]] = (s[a[2]] || 0) + a[3];
   for (const g of it.gems) if (g) { const gi = gemInfo(g); s[gi.stat] = (s[gi.stat] || 0) + gi.val; }
@@ -209,12 +224,12 @@ export function itemStats(it) {
 
 export function itemValue(it) {
   const base = it.slot === 'weapon' ? 40 : it.slot === 'armor' ? 36 : it.slot === 'helm' ? 24 : 55;
-  return Math.round(base * TIERS[it.tier].mult * (1 + it.rarity * 0.7) * (1 + it.plus * 0.25) + it.sockets * 30);
+  return Math.round(base * TIERS[it.tier].worth * (1 + it.rarity * 0.7) * (1 + it.plus * 0.25) + it.sockets * 30);
 }
 export const sellValue = (it) => Math.round(itemValue(it) * 0.4);
 export const enhanceCost = (it) => Math.round(itemValue(it) * 0.35 * (1 + it.plus * 0.5)) + 20;
 export const enchantCost = (it) => Math.round(itemValue(it) * 0.5) + 60;
-export const socketCost = (it) => Math.round(120 * (it.sockets + 1) * (it.sockets + 1) * (1 + TIERS[it.tier].mult * 0.25));
+export const socketCost = (it) => Math.round(120 * (it.sockets + 1) * (it.sockets + 1) * (1 + TIERS[it.tier].worth * 0.25));
 export const maxSockets = (it) => (it.slot === 'ring' || it.slot === 'amulet' ? 1 : RARITY[it.rarity].sockets);
 /** The dust a piece comes to at the camp's bench (game/camp.js), and what tempering it up a tier costs. */
 export const dustFor = (it) => Math.max(1, Math.round((1 + it.tier) * (1 + it.rarity * 1.5) * (1 + it.plus * 0.2)));
@@ -236,7 +251,7 @@ export function itemLines(it) {
   for (const k in s) out.push(`+${s[k]} ${STAT_NAMES[k]}`);
   if (it.mod) out.push(ruleText(it.mod));
   if (it.unique) out.push(ruleText(it.unique));
-  if (it.set) out.push(`Of ${STARTER_SETS[it.set] || 'an old kit'}`);
+  if (it.set) out.push(`Part of ${(STARTER_SETS[it.set] || 'an old kit').replace(/^The /, 'the ')}`);
   if (itemLevel(it) > 1) out.push(`Needs level ${itemLevel(it)}`);
   if (sk) out.push(`${sk.name} cut`);
   if (it.sockets) out.push('Sockets: ' + Array.from({ length: it.sockets }, (_, i) => (it.gems[i] ? gemInfo(it.gems[i]).full : 'empty')).join(', '));
@@ -264,7 +279,7 @@ export function rollLoot(level, r = Math.random, opts = {}) {
       // two finds in three are for someone in the party, and half of those in their own weapon or weight
       const who = WEARERS.length && r() < 0.67 ? pick(WEARERS, r) : null, C = CLASSES[who];
       const kind = C && r() < 0.5 ? pick([...C.weapon, C.armor], r) : pick(kinds, r);
-      out.items.push(makeItem(kind, tier, rar, r, who ? { cls: who } : null));
+      out.items.push(makeItem(kind, tier, rar, r, { cls: who, lvl: tier === tierForLevel(level) ? level : 0 }));
     }
   }
   if (r() < 0.12 + (opts.luck || 0) * 0.2) out.gems.push(pick(Object.keys(GEMS), r) + Math.max(0, gemGradeFor(level) - (r() < 0.75 ? 1 : 0)));

@@ -785,7 +785,7 @@ export class Show {
     // words over two who stand close, out at the same moment, don't print over each other: the later steps up a line
     // (or aside, when the strip is in the way)
     if (f.word && placed) {
-      f.w ||= f.e.firstElementChild?.offsetWidth || 90;
+      if (!f.w || this.t - f.born < 0.6) f.w = f.e.firstElementChild?.offsetWidth || f.w || 90;   // (measured while the face may still be loading)
       for (let i = 0; i < 5; i++) {
         const q = placed.find((o) => Math.abs(o.born - f.born) < 0.5 && Math.abs(o.x - x) < (o.w + f.w) / 2 + 6 && Math.abs(o.y - y) < 22);
         if (!q) break;

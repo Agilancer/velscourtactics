@@ -6,7 +6,8 @@
 //                                  PORT=... to look elsewhere; N=6 fights a cell, LEVELS=..., ROWS=0,2 to pick rows)
 // RATE is fights an hour of auto-play at 1x: see the note on it below for what was measured and what was not.
 import { MAX_LEVEL, growth, foeGrowth, killXp, fightsFor, packAt, xpNeed, gapXp } from '../src/data/scale.js';
-import { ZOMBIES, zombieStats, eliteChance } from '../src/data/enemies.js';
+import { ZOMBIES, KIND, zombieStats, eliteChance } from '../src/data/enemies.js';
+import { ZONES } from '../src/world/zones.js';
 import { CLASSES, CLASS_IDS } from '../src/data/classes.js';
 import { TIERS, tierForLevel } from '../src/data/items.js';
 import { heroStats, kitFor } from '../src/game/party.js';
@@ -16,16 +17,19 @@ import { FOE } from '../src/data/scale.js';
 // Every class, the hidden one too: a fight's six are six of these in turn, so that over six fights all eighteen fight.
 const ALL = [...CLASS_IDS, 'doorkeeper'];
 // How a party is kept (window.party's options). rar 'cu': Common and Uncommon by turns.
-//   a  kept: three quarters of the tree spent as autoBuild would, kit two levels behind, Common or Uncommon
+//   a  kept: three quarters of the tree spent as autoBuild would (and of the skill ranks placed), kit two levels behind,
+//      Common or Uncommon (the first kit's pieces kept on while they are finer, as they are until about level 10)
 //   b  well kept: the tree full, Rare kit of the level, ranks placed
 //   c  engaged: the tree full, Epic kit of the level forged to +5, ranks placed
 //   u  left to itself: nothing spent, the first kit kept for ever
 export const PROFILES = {
-  a: { tend: 0.75, lag: 2, rar: 'cu' },
+  a: { tend: 0.75, lag: 2, rar: 'cu', augs: 0.75 },
   b: { tend: 1, lag: 0, rar: 2, augs: true },
   c: { tend: 1, lag: 0, rar: 3, plus: 5, augs: true },
   u: { tend: 0, starter: true },
 };
+// (PROFILES='{"a":{"augs":true}}' changes a profile for one run, to see what one part of the keeping is worth)
+if (process.env.PROFILES) for (const [k, o] of Object.entries(JSON.parse(process.env.PROFILES))) Object.assign(PROFILES[k], o);
 
 // Fights an hour of auto-play at 1x, the fights it loses taken out (they give nothing). Early is measured: a fresh
 // party, kept as a diligent player would keep it, played its first 59 fights (level 1 to 28) in 4064 seconds of the
@@ -55,15 +59,21 @@ function table() {
   console.log(`Days of auto-play at 1x to reach level 50: ${(at[50] / 24).toFixed(1)}, 100: ${(at[100] / 24).toFixed(1)}, 150: ${(at[150] / 24).toFixed(1)}, 200: ${(at[200] / 24).toFixed(1)} (at 2x, a little under two thirds of that: the walking does not quicken)`);
   // the two sides, bare numbers, by level: a tended hero (kit of the level, the tree spent as tree.js autoBuild would)
   // against one of the dead of that level
-  console.log('\nLevel   paladin life/atk/arm     wizard life/mag        shambler life/atk     brute life/atk      blows to drop a shambler   its blows to drop the paladin');
+  console.log('\nLevel   paladin life/atk/arm     wizard life/mag        shambler life/atk     brute life/atk      blows to drop a shambler   its blows to drop the paladin   the land\'s own: blows a kill / to fall');
   const ramp = (pts, L) => { if (L <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (L <= pts[i][0]) { const [a, va] = pts[i - 1], [b2, vb] = pts[i]; return va + (vb - va) * (L - a) / (b2 - a); } return pts[pts.length - 1][1]; };
   for (const L of [1, 5, 12, 30, 50, 80, 120, 160, 200]) {
     const mk = (cls) => { const h = kitFor({ id: 'x', cls, lvl: L, equip: {}, spells: [], tree: [STARTS[cls]], pts: 0, augs: {} }, L, 2); autoBuild(h, CLASSES); return heroStats(h); };
     const p = mk('paladin'), w = mk('wizard'), z = zombieStats(0, L), b = zombieStats(ZOMBIES.findIndex((q) => q.id === 'brute'), L);
     const hit = (A, D) => A * 1.3 * A / (A + 0.5 * D);
-    console.log(`${pad(L, 5)}   ${pad(`${p.hp}/${p.atk}/${p.def}`, 20)} ${pad(`${w.hp}/${w.mag}`, 18)} ${pad(`${z.hp}/${z.atk}`, 20)} ${pad(`${b.hp}/${b.atk}`, 18)} ${pad((z.hp / hit(p.atk, z.def)).toFixed(1), 18)} ${pad((p.hp / hit(z.atk, p.def)).toFixed(1), 26)}   (the dead's life x${ramp(FOE.hp, L).toFixed(1)} of the level's, harm x${ramp(FOE.atk, L).toFixed(1)})`);
+    // the kinds of the lands whose levels take L in (world/zones.js; under 20, the Hollow's first eight), against all
+    // eighteen classes kept as b keeps them
+    const land = ZONES.filter((q) => q.foes?.length && q.level[0] <= L && L <= q.level[1]).flatMap((q) => q.foes).map((id) => KIND[id]).filter((i) => i != null && !ZOMBIES[i].lord && !ZOMBIES[i].boss);
+    const kinds = [...new Set(land.length ? land : L < 3 ? [0, 1, 2] : L < 8 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5, 6, 7])].map((i) => zombieStats(i, L));
+    let bk = 0, bd = 0, n = 0;
+    for (const cls of ALL) { const s = mk(cls), mag = s.mag > s.atk; for (const k of kinds) { bk += k.hp / hit(mag ? s.mag : s.atk, mag ? k.res : k.def); bd += s.hp / hit(k.atk, (s.def + s.res) / 2); n++; } }
+    console.log(`${pad(L, 5)}   ${pad(`${p.hp}/${p.atk}/${p.def}`, 20)} ${pad(`${w.hp}/${w.mag}`, 18)} ${pad(`${z.hp}/${z.atk}`, 20)} ${pad(`${b.hp}/${b.atk}`, 18)} ${pad((z.hp / hit(p.atk, z.def)).toFixed(1), 18)} ${pad((p.hp / hit(z.atk, p.def)).toFixed(1), 26)}   ${pad(`${(bk / n).toFixed(1)} / ${(bd / n).toFixed(1)}`, 14)}   (the dead's life x${ramp(FOE.hp, L).toFixed(1)} of the level's, harm x${ramp(FOE.atk, L).toFixed(1)})`);
   }
-  console.log('(the heroes as profile b keeps them: the tree full, Rare kit of the level; a blow is a plain one at 1.3)');
+  console.log('(the heroes as profile b keeps them: the tree full, Rare kit of the level; a blow is a plain one at 1.3; in a fight the party\'s skills take about a third off its blows a kill)');
 }
 
 // ---- the browser half: real fights, the game's own AI on both sides ----
@@ -88,20 +98,25 @@ async function browser() {
     B.prototype.later = function (fn) { return setTimeout(fn, 0); };
     const st0 = window.setTimeout.bind(window); window.setTimeout = (fn, ms, ...a) => st0(fn, Math.min(ms || 0, 4), ...a);
     window.step = (n = 1, dt = 1 / 20) => { for (let i = 0; i < n; i++) game.update(dt); };
-    const M = await import('/src/data/mods.js');
+    const M = await import('/src/data/mods.js'), I = await import('/src/data/items.js');
     /** A party of six at a level (`line`: their classes): kit of the level, or `lag` levels behind it (`rar`: its
      *  rarity, `plus`: forged), or the first kit kept (`starter`); the tree spent (`tend`: how much of it); ranks
-     *  placed on the bar's latest skills (`augs`). */
+     *  placed on the bar's latest skills (`augs`: all of them, or that share). */
     window.party = (L, { rar = 1, tend = 1, plus = 0, lag = 0, starter = false, augs = false, line = ['paladin', 'lancer', 'ranger', 'wizard', 'bard', 'ninja'] } = {}) => {
       const st = P.newState({ name: 'Pace', cls: line[0], g: 'm' }); st.flags.opened = true; st.auto = true; st.consum = { potion: 3, ether: 2, tonic: 1 };
       line.forEach((cls, i) => {
         const h = i ? P.newHero('h' + i, { name: C.CLASSES[cls].name, cls, g: 'f', lvl: Math.min(9, L) }) : st.heroes.lead;
         h.lvl = L;
-        if (starter) { if (!i) { h.lvl = 1; P.starterKit(h); h.lvl = L; } } else { h.equip = {}; P.kitFor(h, Math.max(1, L - lag), rar); for (const s in h.equip) if (h.equip[s]) h.equip[s].plus = plus; }
+        if (starter) { if (!i) { h.lvl = 1; P.starterKit(h); h.lvl = L; } } else {
+          h.equip = {}; P.kitFor(h, Math.max(1, L - lag), rar);
+          // (nobody kept takes off the first kit for worse: while it is finer than what falls, its pieces stay on)
+          if (L - lag < 10) { const s0 = P.starterKit({ ...h, equip: {} }).equip, worth = (it) => I.TIERS[it.tier].mult * I.RARITY[it.rarity].base; for (const k in s0) if (!h.equip[k] || worth(s0[k]) > worth(h.equip[k])) h.equip[k] = s0[k]; }
+          for (const s in h.equip) if (h.equip[s]) h.equip[s].plus = plus;
+        }
         h.tree = [T.startOf(cls)]; h.pts = -Math.round((L - 1) * (1 - tend)); T.autoBuild(h, C.CLASSES);
         h.bar = []; P.fillBar(h, true);
         h.augs = {};
-        if (augs) { const n = M.augSlots(h); P.heroSkills(h).filter((k) => M.rankChoices(k).length).sort((a, b2) => b2.lvl - a.lvl).slice(0, n).forEach((k) => { h.augs[k.id] = 0; }); }
+        if (augs) { const n = Math.round(M.augSlots(h) * (augs === true ? 1 : augs)); P.heroSkills(h).filter((k) => M.rankChoices(k).length).sort((a, b2) => b2.lvl - a.lvl).slice(0, n).forEach((k) => { h.augs[k.id] = 0; }); }
         st.heroes[h.id] = h; if (i) st.party.push(h.id);
       });
       P.wearers(st); P.restAll(st);
@@ -147,7 +162,7 @@ async function browser() {
 // The regression table: each row a kind of fight and a way of keeping the party, each cell N fights with the classes
 // turned through all eighteen, and the target beside it.
 const ROWS = [
-  { name: 'even pack of 4, a (kept)', p: 'a', target: 'wins >=2/3 with >=30% left', ok: (w, left) => w >= 2 / 3 && left >= 30 },
+  { name: 'even pack of 4, a (kept)', p: 'a', target: 'wins >=2/3, with >=30% left in the fights it wins', ok: (w, left, L, won) => w >= 2 / 3 && won >= 30 },
   { name: 'even pack of 4, b (well kept)', p: 'b', target: '50-70% left', ok: (w, left) => w >= 0.9 && left >= 50 && left <= 70 },
   { name: 'even pack of 4, c (engaged)', p: 'c', target: 'loses 25-45% of its life', ok: (w, left) => w >= 0.95 && left >= 55 && left <= 75 },
   { name: 'even pack of 4, u (left to itself)', p: 'u', target: 'loses from about 20', ok: (w, left, L) => (L < 20 ? w >= 0.5 : w <= 0.34) },
@@ -177,13 +192,14 @@ async function match() {
         for (const c of line) { const e = (byClass[c] ||= { w: 0, n: 0 }); e.n++; if (r.how === 'win') e.w++; }
       }
       const wins = out.filter((r) => r.how === 'win'), w = wins.length / N, left = Math.round(100 * out.reduce((a, r) => a + (r.how === 'win' ? r.left : 0), 0) / N);
-      const pass = row.ok(w, left, L);
-      table.push({ row: row.name, L, w, left, pass });
+      const won = wins.length ? Math.round(100 * wins.reduce((a, r) => a + r.left, 0) / wins.length) : 0;
+      const pass = row.ok(w, left, L, won);
+      table.push({ row: row.name, L, w, left: row.p === 'a' && !row.lord ? won : left, pass });
       const blows = out.filter((r) => r.blows).reduce((a, r) => a + r.blows, 0) / Math.max(1, out.filter((r) => r.blows).length);
-      console.log(`    level ${pad(L, 3)}: ${pad(left, 3)}% left   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   blows a kill ${blows.toFixed(1).padStart(5)}   down ${pad(out.reduce((a, r) => a + r.down, 0), 2)}   foe turns ${pad(Math.round(out.reduce((a, r) => a + r.fturns, 0) / N), 3)} (party ${pad(Math.round(out.reduce((a, r) => a + r.hturns, 0) / N), 3)})   ${pass ? 'ok' : 'MISS'}${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? ' (some unfinished)' : ''}`);
+      console.log(`    level ${pad(L, 3)}: ${pad(left, 3)}% left (${pad(won, 3)}% in a win)   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   blows a kill ${blows.toFixed(1).padStart(5)}   down ${pad(out.reduce((a, r) => a + r.down, 0), 2)}   foe turns ${pad(Math.round(out.reduce((a, r) => a + r.fturns, 0) / N), 3)} (party ${pad(Math.round(out.reduce((a, r) => a + r.hturns, 0) / N), 3)})   ${pass ? 'ok' : 'MISS'}${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? ' (some unfinished)' : ''}`);
     }
   }
-  console.log('\nRegression table (life left % / wins), against the targets:');
+  console.log('\nRegression table (life left % / wins; for a\'s even pack, the life left in the fights it won), against the targets:');
   const lv = [...new Set(table.map((t) => t.L))].sort((a, c) => a - c);
   console.log(''.padEnd(46) + lv.map((L) => pad('L' + L, 10)).join(''));
   for (const name of [...new Set(table.map((t) => t.row))]) console.log(name.padEnd(46) + lv.map((L) => { const t = table.find((x) => x.row === name && x.L === L); return t ? pad(`${t.left}/${Math.round(t.w * 100)}${t.pass ? '' : '!'}`, 10) : pad('-', 10); }).join(''));

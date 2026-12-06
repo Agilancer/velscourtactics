@@ -22,12 +22,12 @@ export { xpNeed, MAX_LEVEL };
 export function kitFor(h, lvl = h.lvl, rarity = 0) {
   const C = CLASSES[h.cls], t = tierForLevel(lvl), r = Math.random, caster = C.primary === 'int', cls = h.cls;
   const ringOf = { str: 'atk', dex: 'atk', vit: 'def', int: 'mag' }[C.primary];
-  h.equip.weapon = makeItem(C.weapon[0], t, rarity, r, { cls });
-  h.equip.armor = makeItem(C.armor, t, rarity, r, { cls });
-  h.equip.helm = makeItem('helm', t, rarity, r, { cls });
-  if (caster || lvl >= 5) h.equip.amulet = makeItem('amulet', t, rarity, r, { cls });
-  if (!caster || lvl >= 5) h.equip.ring1 = makeItem('ring', t, rarity, r, { stat: ringOf, cls });
-  if (lvl >= 12) h.equip.ring2 = makeItem('ring', t, rarity, r, { stat: /front|wall|soak/i.test(C.role) ? 'def' : 'crit', cls });
+  h.equip.weapon = makeItem(C.weapon[0], t, rarity, r, { cls, lvl });
+  h.equip.armor = makeItem(C.armor, t, rarity, r, { cls, lvl });
+  h.equip.helm = makeItem('helm', t, rarity, r, { cls, lvl });
+  if (caster || lvl >= 5) h.equip.amulet = makeItem('amulet', t, rarity, r, { cls, lvl });
+  if (!caster || lvl >= 5) h.equip.ring1 = makeItem('ring', t, rarity, r, { stat: ringOf, cls, lvl });
+  if (lvl >= 12) h.equip.ring2 = makeItem('ring', t, rarity, r, { stat: /front|wall|soak/i.test(C.role) ? 'def' : 'crit', cls, lvl });
   return h;
 }
 /** A class's first kit (items.js STARTER_SETS): tier 2, Rare, worn from level 1, the build affix on its weapon. Ahead

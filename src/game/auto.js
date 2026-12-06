@@ -4,7 +4,9 @@
 // Teach it anything new you add to the world: a new kind of errand is one more entry in goals().
 import { N, TOWN } from '../world/map.js';
 import { QUESTS } from '../data/enemies.js';
-import { PARTY_MAX, heroStats, partyHeroes, questReady, lead, partyPower } from './party.js';
+import { PARTY_MAX, heroStats, partyHeroes, questReady, lead, partyPower, chores } from './party.js';
+import { note } from './chronicle.js';
+import { tierForLevel } from '../data/items.js';
 import { ordersOf, DESTS } from './doctrine.js';
 import { boardOpen } from './quests.js';
 
@@ -12,13 +14,23 @@ export class Auto {
   constructor(g) { this.g = g; this.path = []; this.goal = null; this.holdT = 0; this.failT = 0; this.lost = []; this.apart = { day: 0, ids: new Set() }; }
   reset() { this.path = []; this.goal = null; }
   // A lost fight: where it started, and the leader's level then.
-  // The second loss at a level says so, and what is put off for it.
+  // The second loss at a level says so, and what is put off for it, and names the work that would mend it (points on
+  // the tree, ranks to place, better kit in the bag, kit worn well under the level): a toast, and a line in the
+  // chronicle for whoever comes back to it.
   noteLoss(x, z) {
-    const lvl = lead(this.g.st).lvl;
-    this.lost.push({ x, z, lvl, zone: this.g.st.zone }); if (this.lost.length > 8) this.lost.shift();
-    if (this.lost.filter((l) => l.lvl >= lvl).length === 2 && this.g.st.auto) {
-      const o = ordersOf(this.g.st);
-      this.g.ui?.toast(`Two fights lost at this level. Auto-play keeps to easier ground until the party is stronger${o.dest === 'lords' ? ': the lords can wait' : ''}.`);
+    const st = this.g.st, lvl = lead(st).lvl;
+    this.lost.push({ x, z, lvl, zone: st.zone }); if (this.lost.length > 8) this.lost.shift();
+    if (this.lost.filter((l) => l.lvl >= lvl).length === 2 && st.auto) {
+      const o = ordersOf(st), hs = partyHeroes(st), c = hs.map((h) => chores(st, h)), owed = [];
+      const pts = c.reduce((a, q) => a + q.pts, 0), aug = c.reduce((a, q) => a + q.aug, 0), up = c.some((q) => q.up);
+      const old = hs.filter((h) => { const w = Object.values(h.equip).filter(Boolean); return w.length && w.reduce((a, it) => a + it.tier, 0) / w.length <= tierForLevel(h.lvl) - 2; });
+      if (pts) owed.push(`${pts} point${pts > 1 ? 's' : ''} unspent on the tree`);
+      if (aug) owed.push(`${aug} skill rank${aug > 1 ? 's' : ''} to place`);
+      if (up) owed.push('better kit in the bag');
+      if (old.length) owed.push(`${old.map((h) => h.name).slice(0, 2).join(' and ')}${old.length > 2 ? ' and others' : ''} in kit well under the level`);
+      const t = `Two fights lost at this level. Auto-play keeps to easier ground until the party is stronger${o.dest === 'lords' ? ': the lords can wait' : ''}.`;
+      this.g.ui?.toast(owed.length ? `${t} Owed: ${owed.join('; ')}.` : t);
+      note(st, 'loss', owed.length ? `Two fights lost at level ${lvl}. Owed: ${owed.join('; ')}.` : `Two fights lost at level ${lvl}; auto-play keeps to easier ground.`);
     }
   }
   // A fight where nobody could get at anybody: leave those ones be for the rest of the day, or it starts over.

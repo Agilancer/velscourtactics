@@ -542,14 +542,14 @@ Every model made this way has the common sixteen: `Idle`, `Walk`, `Run`, `Hop`, 
 
 | Class (models made) | Its own clips |
 |---|---|
-| Paladin (`paladin_m`, `paladin_f`) | `Swing` (plain attack), `Smite`, `Bolt` (Holy Bolt), `Bless` (Blessed Light), `Wave` (Consecration), `Shield_Bash` (unused) |
-| Ranger (`ranger_m`, `ranger_f`) | `Shoot` (plain attack, Quick Shot, Multishot), `Volley` (Rain of Arrows), `Call` (Wolf Pack) |
-| Wizard (`wizard_m`, `wizard_f`) | `Bolt` (plain attack, Fire Bolt), `Wave` (Frost Nova), `Meteor`; Chain Lightning uses `Cast` |
-| Barbarian (`barbarian_m`, `barbarian_f`) | `Swing` (plain attack), `Bash`, `Leap`, `Whirl` (Whirlwind), `Slam` (Earthquake) |
-| Necromancer (`necromancer_m`) | `Bolt` (plain attack, Bone Spike), `Raise` (Raise Skeleton), `Curse` (Weaken); Corpse Explosion uses `Cast` |
-| Dragoon (`dragoon_m`) | `Thrust` (plain attack, Lance Jab), `Leap` (Jump, Dragon Dive), `Breath` (Dragon Breath) |
-| Death Knight (`death_knight_m`) | `Swing` (plain attack, Frost Strike), `Bolt` (Death Coil), `Raise` (Raise Ghoul), `Smite` (Obliterate) |
-| Carrion Witch (`carrion_witch_f`) | `Bolt` (plain attack, Rot Bolt), `Wave` (Crow Swarm), `Hex` (Voodoo Doll); Toxic Rain uses `Cast` |
+| Paladin (`paladin_m`, `paladin_f`) | `Swing` (plain attack), `Smite`, `Bolt` (Bolt of Light), `Bless` (Blessed Light), `Wave` (Hallowed Ground), `Shield_Bash` (unused) |
+| Ranger (`ranger_m`, `ranger_f`) | `Shoot` (plain attack, Quick Shot, Fan of Arrows), `Volley` (Rain of Arrows), `Call` (Wolf Pack) |
+| Wizard (`wizard_m`, `wizard_f`) | `Bolt` (plain attack, Fire Bolt), `Wave` (Hoar Ring), `Meteor`; Chain Lightning uses `Cast` |
+| Barbarian (`barbarian_m`, `barbarian_f`) | `Swing` (plain attack), `Bash`, `Leap`, `Whirl` (Axe Wheel), `Slam` (Earthquake) |
+| Necromancer (`necromancer_m`) | `Bolt` (plain attack, Bone Spike), `Raise` (Grave Servant), `Curse` (Weaken); Burst Grave uses `Cast` |
+| Dragoon (`dragoon_m`) | `Thrust` (plain attack, Lance Jab), `Leap` (Up and Over, Wyrm Drop), `Breath` (Dragon Breath) |
+| Death Knight (`death_knight_m`) | `Swing` (plain attack, Cold Cut), `Bolt` (Life Thief), `Raise` (Something Hungry), `Smite` (Winter’s Edge) |
+| Carrion Witch (`carrion_witch_f`) | `Bolt` (plain attack, Rot Bolt), `Wave` (Crow Swarm), `Hex` (Voodoo Doll); Foul Rain uses `Cast` |
 | Bard (`bard_m`) | `Strum` (plain attack, Plucked Note), `Ballad` (Ballad of Valor, Lullaby), `Bless` (Hymn of Mending) |
 
 Thirteen models have been made this way, in two batches. None holds a weapon yet (section 4), and none has
@@ -598,10 +598,10 @@ summon needs its manifest entry before it can be seen. New branches in
 
 | Branch | Its own clips |
 |---|---|
-| `totem_master` | `Bolt` (plain attack, Spirit Strike), `Slam` (Earth Shock), `Plant` (Healing and Searing Totem: a post lifted, raised overhead and driven into the ground) |
+| `totem_master` | `Bolt` (plain attack, Spirit Strike), `Slam` (The Ground Answers), `Plant` (Mending and Spitting Posts: a post lifted, raised overhead and driven into the ground) |
 | `slime_lord` | `Swing` (plain attack), `Bolt` (Slime Ball), `Slam` (Body Slam, the leap), `Split` (Slimeling: shaken all over, a lump let go), `Wave` (Acid Splash) |
 | `dragon_knight` | `Swing` (plain attack, Flame Slash), `Breath` (Fire Breath, the dragoon's), `Scales` (Dragon Scales: arms crossed, then thrown wide), `Call` (Summon Whelp) |
-| `gunner` | `Shoot` (plain attack, Pistol Shot), `Fan` (Bullet Hell: four shots swept across), `Lob` (Grenade, underarm), `Deploy` (Gun Turret: down on the knees) |
+| `gunner` | `Shoot` (plain attack, Pistol Shot), `Fan` (Hail of Lead: four shots swept across), `Lob` (Grenade, underarm), `Deploy` (Gun Turret: down on the knees) |
 | `skeleton`, `ghoul`, `squire` | `Swing`, `Rake` (both hands up, then raking down), `Thrust` |
 
 The slime lords hold their arms 22 degrees out (round as a cask), the dragon knights and totem masters 15. The slime
@@ -725,8 +725,8 @@ The same route as the sixth batch (pictures in `art/concepts/v2/`); the Blender 
 
 **The ninja** (`ninja_m`, `ninja_f`) has a branch of its own in `retarget.py`, built on named hand positions (wind,
 cut, through, jab, cock, fling): `Slash` (attack, Venom Edge), `Cuts` (Hundred Cuts, Last Cut: both hands in turn,
-then a double jab), `Stars` (Throwing Stars, Caltrops: three flat throws), `Smoke` (Smoke Bomb, Vanish: the ball
-raised, a dash, a crouch behind the arm) and `Step` (Shadow Step: low, then a cut out of it). The picture asked for
+then a double jab), `Stars` (Throwing Stars, Caltrops: three flat throws), `Smoke` (Clay Smoke, Gone: the ball
+raised, a dash, a crouch behind the arm) and `Step` (Behind You: low, then a cut out of it). The picture asked for
 the knives sheathed at the small of the back, since an A-pose 3D step drops held weapons; in the game the knives come
 from the gear. They cross in an X on the back, gear like the gunner's bandoliers. `ninja_m_t1` and `ninja_f_t1`
 (bm bodies) are out of the manifest, so these show at tiers 1 and 2.

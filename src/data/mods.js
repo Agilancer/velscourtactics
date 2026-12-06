@@ -51,7 +51,7 @@ export function rankChoices(sk) {
   if (!sk || sk.basic) return [];
   const fit = RANKS.filter((r) => r[3](sk)).map((r) => RANK[r[0]]);
   if (fit.length <= 2) return fit;
-  const h = hash(sk.id), a = h % fit.length, b = (a + 1 + ((h >> 5) % (fit.length - 1))) % fit.length;
+  const h = hash(sk.id), a = h % fit.length, b = (a + 1 + ((h >>> 5) % (fit.length - 1))) % fit.length;
   return [fit[a], fit[b]];
 }
 

@@ -22,80 +22,8 @@ function northDoor(c, def, x, z, len = 4, t = T.FLOOR) {
 const backOf = (z) => z.exits.find((e) => e.back), onOf = (z) => z.exits.find((e) => !e.back);
 
 // ---------------------------------------------------------------- caves ----
-export function genCave(zone, seed) {
-  const c = grid(zone, seed), { r, look } = c, I = c.I;
-  const open = new Uint8Array(N * N), hold = new Uint8Array(N * N);
-  rect(c.x0 + 3, c.z0 + 3, c.x1 - 3, c.z1 - 3, (x, z) => { open[I(x, z)] = r() < 0.47 ? 1 : 0; });
-  for (let it = 0; it < 5; it++) {
-    const nx = new Uint8Array(N * N);
-    rect(c.x0 + 3, c.z0 + 3, c.x1 - 3, c.z1 - 3, (x, z) => { let n = 0; for (const [dx, dz] of D8) n += open[I(x + dx, z + dz)]; nx[I(x, z)] = n >= 5 || (n === 4 && open[I(x, z)]) ? 1 : 0; });
-    open.set(nx);
-  }
-  const room = (cx, cz, rad, lumpy = 1.4) => disc(cx, cz, rad + 1, (x, z, d) => { if (c.inside(x, z, 3) && d <= rad + (vnoise(x * 0.5, z * 0.5, seed + 3) - 0.5) * lumpy) { open[I(x, z)] = 1; hold[I(x, z)] = 1; } });
-  const tunnel = (a, b, wide = 1.5) => {
-    let x = a.x, z = a.z, guard = 0;
-    while ((Math.abs(x - b.x) > 1 || Math.abs(z - b.z) > 1) && guard++ < 600) {
-      const dx = b.x - x, dz = b.z - z, ang = Math.atan2(dz, dx) + (vnoise(x * 0.09, z * 0.09, seed + 5) - 0.5) * 2.2;
-      x += Math.cos(ang) * 0.9; z += Math.sin(ang) * 0.9;
-      disc(Math.round(x), Math.round(z), wide + vnoise(x * 0.3, z * 0.3, seed + 6) * 0.9, (X, Z) => { if (c.inside(X, Z, 3)) { open[I(X, Z)] = 1; hold[I(X, Z)] = 1; } });
-    }
-  };
-  const sd = r() < 0.5 ? -1 : 1;
-  const P = { entry: { x: c.cx, z: c.z1 - 9 }, way: { x: c.cx + sd * 13, z: c.z1 - 20 }, pool: { x: c.cx - sd * 20, z: c.cz + 12 }, side: { x: c.cx + sd * 26, z: c.cz - 6 },
-    mid: { x: c.cx + sd * 4, z: c.cz + 2 }, arena: { x: c.cx - sd * 8, z: c.z0 + 21 }, out: { x: c.cx - sd * 8, z: c.z0 + 7 } };
-  room(P.entry.x, P.entry.z, 5); room(P.way.x, P.way.z, 4.2); room(P.pool.x, P.pool.z, 8); room(P.side.x, P.side.z, 6.5); room(P.mid.x, P.mid.z, 6); room(P.arena.x, P.arena.z, 10.5, 1); room(P.out.x, P.out.z, 3.5);
-  tunnel(P.entry, P.way); tunnel(P.way, P.mid, 1.8); tunnel(P.entry, P.pool); tunnel(P.pool, P.mid); tunnel(P.mid, P.side); tunnel(P.mid, P.arena, 2); tunnel(P.pool, P.arena); tunnel(P.arena, P.out, 1.6);
-  tunnel(P.side, { x: c.cx + sd * 30, z: c.z0 + 16 }); tunnel({ x: c.cx + sd * 30, z: c.z0 + 16 }, P.arena);
-  // the floor: stone with drifts of the cave's other ground, ledges where the noise lifts it, pools in the low hollows
-  rect(c.x0, c.z0, c.x1, c.z1, (x, z) => {
-    const i = I(x, z);
-    if (!open[i]) return;
-    const n = fbm(x, z, seed + 9, 0.06), lift = hold[i] ? 0 : n > 0.66 ? 2 : n > 0.6 ? 1 : 0;
-    floor(c, x, z, vnoise(x * 0.14, z * 0.14, seed + 11) > 0.6 ? T.FLOOR : T.CAVE, lift);
-    if (!hold[i] && vnoise(x * 0.12, z * 0.12, seed + 13) > 0.74 && lift === 0) { c.type[i] = T.WATER; c.block[i] = 1; }
-  });
-  disc(P.pool.x, P.pool.z, 3.8, (x, z, d) => { const i = I(x, z); if (d < 3.4 + (vnoise(x * 0.6, z * 0.6, seed + 15) - 0.5)) { c.type[i] = T.WATER; c.block[i] = 1; } });
-  disc(P.arena.x, P.arena.z, 6.2, (x, z, d) => { c.type[I(x, z)] = d < 3 ? T.FLOOR : T.CAVE; c.h[I(x, z)] = 0; });
-  fixSteps(c);
-  // the mouths, then only what the way in can reach is kept
-  const back = southDoor(c, backOf(zone), P.entry.x, P.entry.z + 5, c.z1 - 1 - (P.entry.z + 5), T.CAVE);
-  if (onOf(zone)) northDoor(c, onOf(zone), P.out.x, P.out.z - 3, P.out.z - 3 - (c.z0 + 1), T.CAVE);
-  flood(c, back.spawn);
-  rect(c.x0, c.z0, c.x1, c.z1, (x, z) => { const i = I(x, z); if (c.type[i] !== T.VOID && c.type[i] !== T.WATER && !c.reach[i]) { c.type[i] = T.VOID; c.block[i] = 1; } });
-  rect(c.x0, c.z0, c.x1, c.z1, (x, z) => { const i = I(x, z); if (c.type[i] === T.WATER && !D8.some(([dx, dz]) => c.reach[I(x + dx, z + dz)])) c.type[i] = T.VOID; });
-  wallUp(c, 2, 3);
-  // what stands in it: the waystone, the arena's ring, and along the walls stone teeth and whatever gives light
-  c.waystone = { x: P.way.x, z: P.way.z }; c.block[I(P.way.x, P.way.z)] = 1;
-  c.arena = { x: P.arena.x, z: P.arena.z, r: 8 };
-  c.pois = { arena: P.arena, pool: P.pool, side: P.side };
-  for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28 + 0.3, x = Math.round(P.arena.x + Math.cos(a) * 8), z = Math.round(P.arena.z + Math.sin(a) * 8); if (!c.block[I(x, z)] && k % 5) (k % 2 ? fire(c, x, z, look.crystal ? 'crystal' : look.shroom ? 'shroom' : 'brazier', { big: 1 }) : kit(c, 'stalagmite', x, z, { h: 2.2 })); }
-  // whatever keeps the arena has made a lair of it, off to the side of the way through (which runs north from the middle)
-  { const A = P.arena, at = (dx, dz) => ({ x: A.x + dx, z: A.z + dz }), free = (p) => !c.block[I(p.x, p.z)] && c.reach[I(p.x, p.z)];
-    const s = sd || 1, seat = at(5 * s, -3), heap = look.reg === 2;
-    if (free(seat)) kit(c, heap ? 'throne' : look.crystal ? 'crystal' : look.shroom ? 'shroom' : 'altar', seat.x, seat.z, { face: [-s, 1], big: 1 });
-    for (const [dx, dz, k] of [[3, -5, 'crate'], [7, -1, 'barrel'], [6, -6, 'barrel'], [-6, -2, 'crate'], [-4, -6, 'barrel']]) { const p = at(dx * s, dz); if (free(p)) kit(c, heap ? k : look.crystal ? 'crystal' : 'stalagmite', p.x, p.z, { turn: dx > 0 ? 1 : 0, h: 1.4 }); }
-    for (let k = 0; k < 10; k++) { const a = k * 2.4 + 0.7, d = 2.5 + (k % 4); const p = at(Math.round(Math.cos(a) * d), Math.round(Math.sin(a) * d)); if (free(p) && Math.abs(p.x - A.x) > 1) kit(c, k % 3 ? 'bones' : 'rubble', p.x, p.z, { solid: false }); }
-  }
-  fire(c, P.entry.x - 3, P.entry.z + 2, 'brazier'); fire(c, P.entry.x + 3, P.entry.z + 2, 'brazier'); fire(c, P.way.x + 2, P.way.z - 2, 'brazier');
-  if (c.reach[I(P.side.x, P.side.z)]) { chest(c, P.side.x, P.side.z - 2); fire(c, P.side.x - 3, P.side.z, look.crystal ? 'crystal' : 'brazier'); kit(c, 'bones', P.side.x + 2, P.side.z + 1, { solid: false }); c.lair.push(P.side); }
-  const deadEnds = [];
-  rect(c.x0 + 2, c.z0 + 2, c.x1 - 2, c.z1 - 2, (x, z) => {
-    const i = I(x, z);
-    if (c.block[i] || !c.reach[i] || hold[i] && c.dist[i] < 12 || c.noStand?.has(i)) return;
-    const walls = D4.filter(([dx, dz]) => c.wall[I(x + dx, z + dz)]).length, opens = D8.filter(([dx, dz]) => !c.block[I(x + dx, z + dz)]).length;
-    if (walls === 3 && c.dist[i] > 30) deadEnds.push({ x, z });
-    if (!walls || opens < 4) return;
-    const v = r();
-    if (v < 0.03) kit(c, 'stalagmite', x, z, { h: 0.8 + r() * 1.6 });
-    else if (v < 0.052 && !c.lights.some((l) => Math.hypot(l.x - x, l.z - z) < 7)) fire(c, x, z, look.crystal ? 'crystal' : look.shroom ? 'shroom' : 'torch', { reach: 6.5, color: look.crystal || look.shroom ? look.glow : look.fire });
-    else if (v < 0.07) kit(c, look.shroom ? 'shroom' : 'rubble', x, z, { solid: false, small: 1 });
-  });
-  flood(c, back.spawn);
-  for (const d of deadEnds.slice(0, 3)) if (c.reach[I(d.x, d.z)] && D4.some(([dx, dz]) => c.reach[I(d.x + dx, d.z + dz)] && !c.block[I(d.x + dx, d.z + dz)])) { chest(c, d.x, d.z); }
-  flood(c, back.spawn);
-  populate(c, { packs: zone.packs || 16, gap: 11, clear: 14 });
-  return seal(c);
-}
+// (world/gen_cave.js: chambers of the zone's own number, size and place, each kind of cave in its own shape)
+export { genCave } from './gen_cave.js';
 
 // ---------------------------------------------------------------- rooms ----
 // A room: { x0, z0, x1, z1 } inside its walls. Dressed by role, everything set down in pairs about its middle.

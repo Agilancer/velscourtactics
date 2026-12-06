@@ -312,8 +312,10 @@ export class Quests {
     if (step.banter) this.react(step.banter);
   }
   async finish(q) {
-    const g = this.g, st = this.st, sto = this.sto, s = sto.q[q.id], r = q.reward || {};
+    const g = this.g, r = q.reward || {};
     await this.play(q.outro);
+    const st = this.st, sto = this.sto, s = sto?.q?.[q.id];   // (read after the scene: a save loaded meanwhile has its own)
+    if (!s) return;
     s.state = 'done';
     delete fresh(st).story?.[q.id];
     const got = [];

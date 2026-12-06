@@ -330,33 +330,38 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
     // glass: dark and smoky, a sheen of the sky running across it in long bands, the light caught in streaks and
     // the crazing of old cracks
     float gS = texture2D(uNoise, vGP * 0.017 + uTime * 0.0015).b * 0.7 + texture2D(uNoise, vGP * 0.05).r * 0.3;
-    float gSheen = smoothstep(0.45, 0.85, gS);
+    float gBand = 0.5 + 0.5 * sin((vGP.x + vGP.y) * 0.16 + (gS - 0.5) * 4.0);       // the sky's light lying across it
+    float gSheen = smoothstep(0.35, 0.95, gBand) * (0.55 + 0.45 * gS);
     float gCraze = 1.0 - smoothstep(0.0, 0.025, abs(texture2D(uNoise, vGP * 0.27 + 0.4).g - 0.5));
-    float gGlint = pow(max(texture2D(uNoise, vGP * 1.7 + uTime * 0.004).a * texture2D(uNoise, vGP * 2.3 - uTime * 0.003).r - 0.42, 0.0) * 4.0, 3.0);
-    gC *= 0.6;
-    totalEmissiveRadiance += vColor.r * (GLASS_SKY * (0.03 + 0.2 * gSheen) + GLASS_SUN * (0.6 * gGlint + 0.06 * gCraze));
+    vec2 gCell = floor(vGP * 2.0), gIn = fract(vGP * 2.0) - 0.5;
+    float gH = fract(sin(dot(gCell, vec2(12.9898, 78.233))) * 43758.5453);
+    float gGlint = step(0.93, gH) * smoothstep(0.12, 0.0, length(gIn - (vec2(gH, fract(gH * 7.3)) - 0.5) * 0.6))
+                 * (0.5 + 0.5 * sin(uTime * 1.7 + gH * 40.0));
+    gC = mix(gC, vec3(dot(gC, vec3(0.3, 0.4, 0.3))), 0.4) * 0.42;
+    totalEmissiveRadiance += vColor.r * (GLASS_SKY * (0.02 + 0.26 * gSheen) + GLASS_SUN * (0.9 * gGlint + 0.05 * gCraze));
   }
   #endif
   diffuseColor.rgb *= gC;
 #endif`;
 
+const srgb3 = (hex) => `vec3(${[16, 8, 0].map((b) => (((hex >> b) & 255) / 255).toFixed(4)).join(', ')})`;
 const vec3s = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 const FRAG_NORMAL = /* glsl */`
 #ifdef GND_DUNE
 {
   // sand laid by one wind: long crescent ridges, a gentle back and a steep slip face, and ripples over them
-  vec2 gq = mat2(0.86, -0.5, 0.5, 0.86) * vGP;
-  #define DUNE(p, q) (pow(smoothstep(0.0, 0.82, fract(q.x * 0.075 + texture2D(uNoise, p * 0.017).r * 1.7)) * (1.0 - smoothstep(0.82, 1.0, fract(q.x * 0.075 + texture2D(uNoise, p * 0.017).r * 1.7))), 1.4) * 1.6 * (0.55 + 0.6 * texture2D(uNoise, p * 0.011 + 0.3).g) + 0.035 * sin(q.x * 3.1 + texture2D(uNoise, p * 0.09).b * 9.0))
+  vec2 gq = -(mat2(0.86, -0.5, 0.5, 0.86) * vGP);                 // (the slip faces turned from the sun)
+  #define DUNE(p, q) (pow(smoothstep(0.0, 0.82, fract(q.x * 0.1 + texture2D(uNoise, p * 0.017).r * 1.7)) * (1.0 - smoothstep(0.84, 1.0, fract(q.x * 0.1 + texture2D(uNoise, p * 0.017).r * 1.7))), 1.4) * 1.6 * (0.55 + 0.6 * texture2D(uNoise, p * 0.011 + 0.3).g) + 0.035 * sin(q.x * 3.1 + texture2D(uNoise, p * 0.09).b * 9.0))
   float gE = 0.12, gH0 = DUNE(vGP, gq);
   vec2 gpx = vGP + vec2(gE, 0.0), gpz = vGP + vec2(0.0, gE);
-  float gHx = DUNE(gpx, (mat2(0.86, -0.5, 0.5, 0.86) * gpx)), gHz = DUNE(gpz, (mat2(0.86, -0.5, 0.5, 0.86) * gpz));
+  float gHx = DUNE(gpx, (-(mat2(0.86, -0.5, 0.5, 0.86) * gpx))), gHz = DUNE(gpz, (-(mat2(0.86, -0.5, 0.5, 0.86) * gpz)));
   vec3 gWn = vec3(-(gHx - gH0) / gE, 0.0, -(gHz - gH0) / gE) * GND_DUNE;
   normal = normalize(normal + (viewMatrix * vec4(gWn, 0.0)).xyz);
 }
 #endif`;
 function groundMaterial(map, mode, shared, rep, grade, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true });
-  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_KIND: extra.kind ?? -1, GND_GRIT: extra.grit ?? 0, GND_JOIN: extra.join ?? 0, GND_BG: vec3s(extra.bg ?? 0) };
+  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_KIND: extra.kind ?? -1, GND_GRIT: extra.grit ?? 0, GND_JOIN: extra.join ?? 0, GND_BG: srgb3(extra.bg ?? 0) };
   if (extra.glass) Object.assign(m.defines, { GND_GLASS: 1, GLASS_SKY: vec3s(extra.glass[0]), GLASS_SUN: vec3s(extra.glass[1]) });
   if (extra.dune) m.defines.GND_DUNE = extra.dune.toFixed(2);
   if (mode === 4) { m.bumpMap = map; m.bumpScale = 1.6; }
@@ -368,7 +373,7 @@ function groundMaterial(map, mode, shared, rep, grade, extra = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD).replace('#include <map_fragment>', FRAG_MAP)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.r;')
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = mix(GND_BG, gl_FragColor.rgb, vColor.g);')
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(GND_BG, gl_FragColor.rgb, vColor.g);')   // (the sky's colour as the screen shows it, as the fog's is)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL)
       .replace(/(texture2D\( bumpMap, |dFd[xy]\( )vBumpMapUv/g, '$1(vBumpMapUv * uRep)');                // (the bump read at the picture's own repeat)
   };
@@ -667,7 +672,7 @@ export function buildGround(r, shared) {
   };
   // the face between two pieces, from the near one's top down to the far one's (pa, pb: [x, z]; nrm: toward the camera)
   const foot = (d) => (d > 4.4 ? 0.04 : d > 0.6 ? 0.62 : 0.76);
-  const face = (pa, pb, o, ta, tb, ba, bb, nrm) => {
+  const face = (pa, pb, o, ta, tb, ba, bb, nrm, lit = false) => {
     let da = ta - ba, db = tb - bb;
     if (da <= 0.004 && db <= 0.004) return;
     if (da < 0 || db < 0) {                                     // the near side stands higher along only part of it
@@ -682,7 +687,7 @@ export function buildGround(r, shared) {
     const Q = (y0, y1, y2, y3) => [[pa[0], y0, pa[1], u(pa), y0], [pa[0], y1, pa[1], u(pa), y1], [pb[0], y2, pb[1], u(pb), y2], [pb[0], y3, pb[1], u(pb), y3]];
     // the top's own ground turned down over the edge (turf, sand, snow), then the face proper, darker toward its foot
     heap(sides, o.wet ? (o.base ?? o.side) : o.t, false).wall(Q(ta, ma, mb, tb), [sa * 1.05, sa * 0.85, sb * 0.85, sb * 1.05], nrm);
-    if (ma > ba + 0.002 || mb > bb + 0.002) heap(sides, o.side, false).wall(Q(ma, ba, bb, mb), [sa, sa * foot(da), sb * foot(db), sb], nrm);
+    if (ma > ba + 0.002 || mb > bb + 0.002) heap(sides, o.side, false).wall(Q(ma, ba, bb, mb), [sa, sa * (lit ? 0.7 : foot(da)), sb * (lit ? 0.7 : foot(db)), sb], nrm);   // (over the fire, its glow on the foot)
   };
   // the far side of a face: a piece, or what is there instead (nothing, a wall, the fire, the edge of the map)
   const NX = [1, 0, 0], NZ = [0, 0, 1], ND = [0.7071, 0, 0.7071];
@@ -694,7 +699,7 @@ export function buildGround(r, shared) {
     else if (fWhy === 'void') { const drop = o.t === T.PLANK ? 0.3 : 5; ba = ta - drop; bb = tb - drop; }
     else if (fWhy === 'lava') { ba = Math.min(ta, fLow); bb = Math.min(tb, fLow); }
     else return;
-    face(pa, pb, o, ta, tb, ba, bb, nrm);
+    face(pa, pb, o, ta, tb, ba, bb, nrm, fWhy === 'lava');
   };
 
   // ---- every corner of the grid: its four tiles' quarters, and the faces between them ----

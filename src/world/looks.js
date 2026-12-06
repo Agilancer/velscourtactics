@@ -32,8 +32,8 @@ export const LOOKS = {
     tex: { [T.ROAD]: Z + 'road_gravel_c.webp' }, tone: { [T.ROAD]: [0.4, 0.6, [1, 0.9, 0.85]] }, wall: { tex: 'tex/block_c.webp', h: 2.2 }, prop: 'ruin_ash', spire: 'spire_basalt', fire: 0xff6a20, set: 'deep', bed: 'fire', face: T.BASALT },
   dunes: { reg: 2, sky: 0x140e0a, fog: [0xa8845a, 14, 42], light: { hemi: [0xc8b498, 0x3a2818, 1.2], sun: [0xffe0a8, 1.6], rim: [0xd8b890, 0.8] }, air: { dust: 1, mist: 0.2 }, trees: [['dead', 1]], dens: 0.02,
     tex: { [T.ICE]: D + '07_salt_flat.png', [T.ROAD]: D + '05_desert_gravel.png' }, tone: { [T.ICE]: [0.55, 0.42, [0.8, 1.0, 0.92]] },
-    sideTex: { [T.REDROCK]: D2 + '10_banded_cliff_stone.png', [T.ROCK]: D2 + '10_banded_cliff_stone.png' },
-    dune: [T.SAND, T.CLAY], duneK: 0.55, glass: T.ICE, glassSky: 0x8aa0b4, glassSun: 0xffe8c0,
+    sideTex: { [T.REDROCK]: D + '09_red_canyon_rock.png', [T.ROCK]: D + '09_red_canyon_rock.png', [T.SAND]: D + '09_red_canyon_rock.png' },
+    dune: [T.SAND, T.CLAY], duneK: 2.2, glass: T.ICE, glassSky: 0x8aa0b4, glassSun: 0xffe8c0,
     wall: { tex: D2 + '11_mudbrick_wall.png', h: 2.0 }, prop: 'ruin_badlands', spire: 'spire_hoodoo', set: 'pines', bed: 'waste' },
   coast: { reg: 3, base: T.GRASS3, sky: 0x080c10, fog: [0x4a5c64, 12, 40], light: { hemi: [0x90a8c0, 0x242a24, 1.15], sun: [0xe8e8d8, 1.25], rim: [0x9fc0d4, 0.9] }, air: { mist: 0.9, rain: 0.6 }, trees: [['dead', 2], ['oak', 1]], dens: 0.2, sea: true,
     tex: { [T.SAND]: D + '05_desert_gravel.png', [T.ROAD]: Z + 'wharf_deck_c.webp' }, tone: { [T.SAND]: [0.5, 0.9, [0.95, 1, 1]] }, water: [0.07, 0.15, 0.2, 0.3, 0.36, 0.36, 0],
@@ -90,10 +90,10 @@ export const LOOKS = {
     tex: { [T.FLOOR]: Z + 'oxblood_marble_c.webp', [T.FLOOR2]: Z + 'gothic_rug_c.webp', [T.FLAGS]: Z + 'inlay_c.webp', [T.ASH]: Z + 'bloodstone_c.webp', [T.BASALT]: Z + 'obsidian_c.webp', [T.ROAD]: Z + 'blood_tiles_c.webp', [T.PLANK]: Z + 'inlay_c.webp' },
     tone: { [T.FLOOR]: [1, 1.3, [1, 1, 1]], [T.FLOOR2]: [1.1, 1.6, [1.2, 0.9, 0.9]], [T.FLAGS]: [1, 1.7, [1, 1, 1]], [T.ASH]: [0.8, 1.2, [1, 1, 1]], [T.ROAD]: [0.7, 0.75, [1, 1, 1]] },
     wall: { tex: Z + 'keep_basalt_c.webp', h: 3.0, low: 0.5 }, curtain: { tex: Z + 'keep_wall_c.webp', h: 3.8, low: 0.9, tint: 0xd0a0a8 }, set: 'deep', bed: 'void' },
-  seat: { reg: 4, plane: true, sky: 0x08040a, fog: [0x14081a, 12, 36], light: { hemi: [0x9080a8, 0x180c20, 0.95], sun: [0xf0d0ff, 0.95], rim: [0x9060c0, 0.8] }, air: { voidmotes: 1, motes: 0.3 }, trees: [], dens: 0, fire: 0xd0a0ff, glow: 0xc090ff,
+  seat: { reg: 4, plane: true, exposure: 1.3, sky: 0x08040a, fog: [0x14081a, 12, 36], light: { hemi: [0x9080a8, 0x30203c, 1.0], sun: [0xf0d0ff, 0.95], rim: [0x9060c0, 0.8] }, air: { voidmotes: 1, motes: 0.3 }, trees: [], dens: 0, fire: 0xd0a0ff, glow: 0xc090ff,
     tex: { [T.FLOOR]: Z + 'inlay_c.webp', [T.FLOOR2]: Z + 'gothic_rug_c.webp', [T.FLAGS]: Z + 'mausoleum_marble_c.webp', [T.ASH]: Z + 'obsidian_c.webp', [T.BASALT]: Z + 'obsidian_c.webp', [T.ROAD]: Z + 'mausoleum_marble_c.webp', [T.PLANK]: Z + 'inlay_c.webp' },
     tone: { [T.FLOOR]: [1, 1.8, [1, 1, 1]], [T.FLOOR2]: [1.1, 1.6, [1.1, 0.9, 1.1]], [T.FLAGS]: [0.6, 0.7, [0.95, 0.95, 1.05]], [T.ROAD]: [0.6, 0.6, [0.95, 0.95, 1.05]], [T.ASH]: [1, 1.5, [1, 1, 1]] },
-    wall: { tex: Z + 'keep_smooth_c.webp', h: 3.2, low: 0.5, tint: 0xd8d0e8 }, curtain: { tex: Z + 'keep_smooth_c.webp', h: 4.0, low: 0.9, tint: 0xc8c0e0 }, set: 'deep', bed: 'void' },
+    wall: { tex: Z + 'keep_smooth_c.webp', h: 3.2, low: 0.5, tint: 0xf4ecff }, curtain: { tex: Z + 'keep_smooth_c.webp', h: 4.0, low: 0.9, tint: 0xe8e0ff }, set: 'deep', bed: 'void' },
 
   // ---- a dead city ----
   city: { reg: 0, sky: 0x07080b, fog: [0x20262e, 11, 36], light: { hemi: [0x8090b0, 0x241c18, 1.0], sun: [0xffd8b0, 1.05], rim: [0x8fa8d0, 0.85] }, air: { mist: 0.9, motes: 0.3, rain: 0.25 }, trees: [['dead', 1]], dens: 0.04, fire: 0xffc070, glow: 0xffd890,

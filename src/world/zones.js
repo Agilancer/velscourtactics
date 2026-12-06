@@ -21,9 +21,9 @@ const chain = (act, sides, list) => list.map((z, k) => ({ ...z, act: z.act ?? ac
 const NORTH = chain(2, ['s', 'n'], [
   Z('frostgate', 'Frostgate Pass', 'The road goes up. Nothing else does', 'mountain', 'alpine', 20, 27, [132, 150], ['kobold', 'werewolf', 'harpy'], 'werewolf', { kind: 'harpy_queen' },
     { pois: [P('frostgate.shrine', 'The Wayside Shrine', 'camp'), P('frostgate.bridge', 'The Rope Bridge', 'bridge'), P('frostgate.eyrie', 'The Eyrie', 'arena')] }),
-  Z('karnhold', 'Karn Hold', 'The garrison never left', 'keep', 'keep_cold', 27, 34, [104, 118], ['ghoul', 'bone_knight', 'plague_knight'], 'plague_knight', { kind: 'bone_knight', name: 'Castellan Orrin Karn' },
+  Z('karnhold', 'Karn Hold', 'The garrison never left', 'keep', 'keep_cold', 27, 34, [150, 200], ['ghoul', 'bone_knight', 'plague_knight'], 'plague_knight', { kind: 'bone_knight', name: 'Castellan Orrin Karn' },
     { pois: [P('karnhold.gate', 'The Gatehouse', 'gate'), P('karnhold.hall', 'The Great Hall', 'arena'), P('karnhold.undercroft', 'The Undercroft', 'undercroft'), P('karnhold.chapel', 'The Garrison Chapel', 'chapel')] }),
-  Z('deeps', 'The Deeps', 'Cold water, and something turning in it', 'cave', 'icecave', 34, 42, [104, 112], ['spider', 'kobold_armored', 'worm'], 'kobold_armored', { kind: 'worm', name: 'The Old Borer' },
+  Z('deeps', 'The Deeps', 'Cold water, and something turning in it', 'cave', 'icecave', 34, 42, [132, 140], ['spider', 'kobold_armored', 'worm'], 'kobold_armored', { kind: 'worm', name: 'The Old Borer' },
     { pois: [P('deeps.falls', 'The Frozen Falls', 'pool'), P('deeps.nest', 'The Nest', 'side'), P('deeps.bore', 'The Bore', 'arena')] }),
   Z('skyreach', 'The Skyreach', 'Where the bell was carried, and by whom', 'mountain', 'peak', 42, 50, [140, 156], ['harpy', 'dragonling', 'goatman'], 'goatman', { kind: 'dragon_black' },
     { tag: 't', bell: 'north', pois: [P('skyreach.stair', 'The Thousand Steps', 'camp'), P('skyreach.belfry', 'The High Belfry', 'side'), P('skyreach.roost', 'The Roost', 'arena')] }),
@@ -31,21 +31,21 @@ const NORTH = chain(2, ['s', 'n'], [
 const EAST = chain(2, ['w', 'e'], [
   Z('glasssea', 'The Glass Sea', 'Sand that remembers being a city', 'desert', 'dunes', 20, 27, [150, 132], ['husk', 'slinger', 'kobold'], 'slinger', { kind: 'possessed_knight', name: 'The Dry King’s Heir' },
     { tag: 'v', pois: [P('glasssea.oasis', 'The Last Well', 'oasis'), P('glasssea.ruin', 'The Buried Gate', 'ruin'), P('glasssea.court', 'The Heir’s Court', 'arena')] }),
-  Z('warrens', 'The Warrens', 'Dug by small hands, a long time', 'cave', 'warren', 27, 34, [104, 104], ['goblin', 'kobold', 'spider'], 'kobold', { kind: 'goblin', name: 'King Under the Sand', look: 'goblin_red_armored' },
+  Z('warrens', 'The Warrens', 'Dug by small hands, a long time', 'cave', 'warren', 27, 34, [136, 128], ['goblin', 'kobold', 'spider'], 'kobold', { kind: 'goblin', name: 'King Under the Sand', look: 'goblin_red_armored' },
     { pois: [P('warrens.market', 'The Thieves’ Market', 'side'), P('warrens.cistern', 'The Cistern', 'pool'), P('warrens.throne', 'The Heap', 'arena')] }),
   Z('asur', 'Sunken Asur', 'The sand took the streets. The cellars kept', 'dungeon', 'sandcrypt', 34, 42, [128, 144], ['mannequin', 'necromancer', 'ghoul'], 'necromancer', { kind: 'necro_lord' },
     { plan: { layout: 'street', hall: 'nave' }, pois: [P('asur.archive', 'The Archive', 'treasure'), P('asur.baths', 'The Baths', 'pool'), P('asur.sanctum', 'The Sanctum', 'arena')] }),
   // (the spec lists the king's possessed knights here, but the Bell of the East hangs in it: the bell is hers, so
   // his men stand down for the Hold's old bone knights)
-  Z('saltthrone', 'The Salt Throne', 'A seat nobody was meant to take', 'keep', 'keep_salt', 42, 50, [108, 120], ['bone_knight', 'mannequin', 'evil_wizard'], 'evil_wizard', { kind: 'dragon_undead' },
+  Z('saltthrone', 'The Salt Throne', 'A seat nobody was meant to take', 'keep', 'keep_salt', 42, 50, [128, 140], ['bone_knight', 'mannequin', 'evil_wizard'], 'evil_wizard', { kind: 'dragon_undead' },
     { tag: 't', bell: 'east', pois: [P('saltthrone.gate', 'The Salt Gate', 'gate'), P('saltthrone.hall', 'The Throne Hall', 'arena'), P('saltthrone.cells', 'The Brine Cells', 'undercroft'), P('saltthrone.chapel', 'The Bell Loft', 'chapel')] }),
 ]);
 const SOUTH = chain(2, ['n', 's'], [
-  Z('blackvigil', 'Blackvigil Keep', 'They watched the water. It came anyway', 'keep', 'keep_fen', 20, 27, [104, 118], ['drowner', 'plague_knight', 'ghoul'], 'plague_knight', { kind: 'red_knight', name: 'Ser Aldous Vane' },
+  Z('blackvigil', 'Blackvigil Keep', 'They watched the water. It came anyway', 'keep', 'keep_fen', 20, 27, [128, 156], ['drowner', 'plague_knight', 'ghoul'], 'plague_knight', { kind: 'red_knight', name: 'Ser Aldous Vane' },
     { pois: [P('blackvigil.gate', 'The Causeway Gate', 'gate'), P('blackvigil.hall', 'The Vigil Hall', 'arena'), P('blackvigil.undercroft', 'The Flooded Stores', 'undercroft'), P('blackvigil.chapel', 'The Watch Chapel', 'chapel')] }),
   Z('vaults', 'The Drowned Vaults', 'Everything worth keeping, under the tide', 'dungeon', 'vault', 27, 34, [136, 128], ['drowner', 'leechmother', 'crab'], 'leechmother', { kind: 'crab', name: 'The Great Shell' },
     { plan: { layout: 'vaults', hall: 'pit' }, pois: [P('vaults.strongroom', 'The Strongroom', 'treasure'), P('vaults.sluice', 'The Sluice', 'pool'), P('vaults.deep', 'The Deep Vault', 'arena')] }),
-  Z('sporehold', 'Sporehold', 'It grows on what is left of them', 'cave', 'fungal', 34, 42, [108, 108], ['possessed', 'child', 'spider'], 'possessed', { kind: 'flesh_demon' },
+  Z('sporehold', 'Sporehold', 'It grows on what is left of them', 'cave', 'fungal', 34, 42, [128, 136], ['possessed', 'child', 'spider'], 'possessed', { kind: 'flesh_demon' },
     { pois: [P('sporehold.garden', 'The Pale Garden', 'side'), P('sporehold.nursery', 'The Nursery', 'pool'), P('sporehold.heart', 'The Heart', 'arena')] }),
   Z('tidewrack', 'The Tidewrack Coast', 'The sea gives back what it cannot use', 'land', 'coast', 42, 50, [150, 140], ['crab', 'harpy', 'werebat'], 'werebat', { kind: 'bone_hydra' },
     { tag: 't', bell: 'south', pois: [P('tidewrack.wreck', 'The Wreck', 'ruin'), P('tidewrack.light', 'The Dead Light', 'camp'), P('tidewrack.strand', 'The Bell Strand', 'arena')] }),
@@ -83,9 +83,9 @@ const MIDDLE = chain(3, ['s', 'n'], [
     { tag: 'v', pois: [P('marches.field', 'The Field of Standards', 'camp'), P('marches.works', 'The Siege Works', 'ruin'), P('marches.lair', 'The Green Hollow', 'arena')] }),
 ]);
 const PLANES = chain(4, ['s', 'n'], [
-  Z('threshold', 'The Threshold', 'The first step is the same for everyone', 'plane', 'threshold', 100, 106, [120, 156], ['ghoul', 'child', 'witch'], 'witch', { kind: 'necro_lord', name: 'The Doorward' },
+  Z('threshold', 'The Threshold', 'The first step is the same for everyone', 'plane', 'threshold', 100, 106, [128, 168], ['ghoul', 'child', 'witch'], 'witch', { kind: 'necro_lord', name: 'The Doorward' },
     { gate: 'act3', pois: [P('threshold.steps', 'The Worn Steps', 'first'), P('threshold.queue', 'The Waiting Place', 'mid'), P('threshold.arch', 'The Waiting Arch', 'arena')] }),
-  Z('mourningrift', 'The Mourning Rift', 'A church with the roof gone and nothing over it', 'plane', 'rift', 106, 114, [140, 148], ['bone_knight', 'witch', 'night_demon'], 'night_demon', { kind: 'abyssal_mouth', name: 'The Choir' },
+  Z('mourningrift', 'The Mourning Rift', 'A church with the roof gone and nothing over it', 'plane', 'rift', 106, 114, [140, 160], ['bone_knight', 'witch', 'night_demon'], 'night_demon', { kind: 'abyssal_mouth', name: 'The Choir' },
     { pois: [P('mourningrift.nave', 'The Broken Nave', 'first'), P('mourningrift.cloister', 'The Cloister', 'mid'), P('mourningrift.altar', 'The Black Altar', 'arena')] }),
   Z('ashenplane', 'The Ashen Plane', 'Where the ones who burned have been waiting', 'plane', 'ashen', 112, 120, [148, 144], ['cinder', 'slagback', 'dragonling'], 'dragonling', { kind: 'dragon_red', name: 'The Pyre' },
     { pois: [P('ashenplane.shore', 'The Cinder Shore', 'first'), P('ashenplane.stacks', 'The Stacks', 'mid'), P('ashenplane.pyre', 'The Pyre', 'arena')] }),
@@ -95,11 +95,11 @@ const PLANES = chain(4, ['s', 'n'], [
     { pois: [P('hollowstar.shard', 'The First Shard', 'first'), P('hollowstar.orrery', 'The Orrery', 'mid'), P('hollowstar.core', 'The Core', 'arena')] }),
   Z('longwinter', 'The Long Winter', 'The ones who froze are still on the road', 'plane', 'winter', 130, 138, [140, 148], ['rimewalker', 'driftling', 'gravehart'], 'gravehart', { kind: 'dragon_undead', name: 'The Last Frost' },
     { pois: [P('longwinter.drift', 'The Drift', 'first'), P('longwinter.column', 'The Stopped Column', 'mid'), P('longwinter.heart', 'The Heart of Winter', 'arena')] }),
-  Z('redcourt', 'The Red Court', 'He kept a court for the ones who would not leave him', 'keep', 'redcourt', 136, 144, [108, 120], ['dread_knight', 'dread_lancer', 'possessed_knight'], 'dread_lancer', { kind: 'dread_knight', name: 'The Lord Chamberlain' },
+  Z('redcourt', 'The Red Court', 'He kept a court for the ones who would not leave him', 'keep', 'redcourt', 136, 144, [132, 132], ['dread_knight', 'dread_lancer', 'possessed_knight'], 'dread_lancer', { kind: 'dread_knight', name: 'The Lord Chamberlain' },
     { tag: 'v', pois: [P('redcourt.gate', 'The Court Gate', 'gate'), P('redcourt.hall', 'The Hall of Petitions', 'arena'), P('redcourt.cells', 'The Withdrawing Rooms', 'undercroft'), P('redcourt.chapel', 'The Silent Gallery', 'chapel')] }),
   Z('lastdoor', 'The Last Door', 'Two hundred years of knocking', 'dungeon', 'lastdoor', 144, 148, [112, 156], ['dread_knight', 'night_demon', 'necro_lord'], 'necro_lord', { kind: 'possessed_knight', name: 'The Door’s Keeper' },
     { plan: { layout: 'hands', hall: 'nave' }, tag: 'v', act: 5, pois: [P('lastdoor.hall', 'The Hall of Hands', 'pool'), P('lastdoor.keys', 'The Key Room', 'treasure'), P('lastdoor.door', 'The Door', 'arena')] }),
-  Z('seat', 'The Seat', 'He has not stood up since', 'keep', 'seat', 148, 150, [108, 120], ['dread_knight', 'dread_lancer', 'possessed_knight'], 'dread_knight', { kind: 'dread_knight', name: 'The King', giant: 1.4, final: true },
+  Z('seat', 'The Seat', 'He has not stood up since', 'keep', 'seat', 148, 150, [116, 164], ['dread_knight', 'dread_lancer', 'possessed_knight'], 'dread_knight', { kind: 'dread_knight', name: 'The King', giant: 1.4, final: true },
     { tag: 'v', act: 5, pois: [P('seat.gate', 'The Open Gate', 'gate'), P('seat.hall', 'The Seat', 'arena'), P('seat.cells', 'The Counting Room', 'undercroft'), P('seat.chapel', 'The Empty Chapel', 'chapel')] }),
   Z('longdark', 'The Long Dark', 'It does not end. Go as far as you like', 'delve', 'delve', 150, 200, [84, 92], ['night_demon', 'bone_knight', 'flesh_demon', 'evil_wizard', 'dread_knight', 'worm', 'goatman', 'necro_lord'], 'armored_giant', { kind: 'abyssal_mouth' },
     { act: 6, endless: true, pois: [P('longdark.stair', 'The Stair Down', 'first'), P('longdark.deep', 'The Deep', 'arena')] }),

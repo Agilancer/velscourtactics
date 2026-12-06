@@ -218,7 +218,7 @@ export function seal(c) {
   return {
     N, seed: c.seed, type, h, block, road, reach, region, trees: c.trees, buildings: [], well: { x: -9, z: -9 }, board: { x: -9, z: -9 }, decor: [], knolls: c.knolls, chests: c.chests,
     packs: c.packs, props: c.props, places: c.places, start: c.start, lisandraSpot: c.start, crypt: null,
-    zone, inst: instOf(zone), look, enclosed: ENCLOSED.has(zone.kind) || !!look.dark, wall: c.wall, wallKind: c.wallKind || null, kit: c.kit, lights: c.lights, exits: c.exits, waystone: c.waystone || null, pois,
+    zone, inst: instOf(zone), look, enclosed: ENCLOSED.has(zone.kind) || !!look.dark, wall: c.wall, wallKind: c.wallKind || null, wallVar: c.wallVar || null, kit: c.kit, lights: c.lights, exits: c.exits, waystone: c.waystone || null, pois,
     arena: c.arena || null, warps: c.warps, dist: c.dist, far: c.far, bounds: { x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1 },
     // the layout, for whoever dresses it (world/structures.js, gen_sets.js): the plan's name, its rooms (with what each
     // is for), doorways and stairs, the spots left along a road for a landmark, a keep's towers and gates, the hidden

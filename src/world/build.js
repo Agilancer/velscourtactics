@@ -6,6 +6,7 @@ import { LOOKS } from './looks.js';
 import { genOpen } from './gen_open.js';
 import { genCave, genDungeon, genFortress, genPlane } from './gen_in.js';
 import { genKeep, genCity } from './gen_built.js';
+import { dress } from './gen_sets.js';
 import { FOLK } from '../data/cast.js';
 
 const GEN = { land: genOpen, mountain: genOpen, desert: genOpen, cave: genCave, dungeon: genDungeon, fortress: genFortress, plane: genPlane, keep: genKeep, city: genCity };
@@ -16,6 +17,7 @@ export function buildZone(inst = 'hollow') {
   if (zone.id === 'hollow') return hollow();
   const w = (GEN[zone.kind] || genCave)(zone, hash(instOf(zone)));
   if (zone.waystone === false) w.waystone = null;
+  dress(w);           // its named places, its arena, the land's own pieces (world/gen_sets.js)
   return w;
 }
 
@@ -67,5 +69,7 @@ function hollow() {
   const inn = w.buildings.find((b) => b.id === 'inn');
   w.pois = { 'hollow.well': { id: 'hollow.well', name: 'The Well', x: w.well.x, z: w.well.z }, 'hollow.inn': { id: 'hollow.inn', name: 'The Last Toll', x: inn.front.x, z: inn.front.z },
     'hollow.crypt': { id: 'hollow.crypt', name: 'The Old Crypt', x: w.crypt.x, z: w.crypt.z }, 'hollow.hill': { id: 'hollow.hill', name: 'The Hill', x: hill.x, z: hill.z } };
+  w.stand = stand;
+  dress(w);           // the Last Toll's four bell frames (world/gen_sets.js)
   return w;
 }

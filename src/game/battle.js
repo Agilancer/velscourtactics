@@ -1516,7 +1516,13 @@ export class Battle {
     const low = framed ? framed.shift : !this.camAt && focus === a?.model.position && mode !== 'over' ? 0.25 : 0;
     this.r.shift += (low - this.r.shift) * (1 - Math.exp(-cam * 4));
     const ban = this.show.ban;
-    if (ban?.b.isConnected) { const m = ban.u.model, p = this.r.project(m.position.x, m.position.y + (m.userData.height || 1.5) + 0.12, m.position.z); ban.b.style.left = p.x + 'px'; ban.b.style.top = p.y + 'px'; }
+    if (ban?.b.isConnected) {
+      const m = ban.u.model, p = this.r.project(m.position.x, m.position.y + (m.userData.height || 1.5) + 0.12, m.position.z);
+      // (over their head, but never up over the turn strip: it hangs from just under it when they stand high)
+      const now = performance.now();
+      if (!this.stripT || now - this.stripT > 500) { this.stripT = now; this.stripB = this.hud.querySelector(':scope > .bt-order')?.getBoundingClientRect().bottom || 0; ban.h = ban.b.offsetHeight || 34; }
+      ban.b.style.left = p.x + 'px'; ban.b.style.top = Math.max(p.y, this.stripB + (ban.h || 34) + 16) + 'px';
+    }
     if (this.cursor && mode !== 'wait' && mode !== 'over') this.r.setCursor(this.cursor.x, this.cursor.z); else this.r.setCursor(null);
     if (a && a.alive && mode !== 'place' && mode !== 'over') this.r.setTurnRing(Math.round(a.model.position.x), Math.round(a.model.position.z));
     this.r.updateFade(this.units.filter((u) => u.alive).map((u) => ({ x: u.model.position.x, z: u.model.position.z, y: u.model.position.y })), this.b);

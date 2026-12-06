@@ -274,7 +274,7 @@ function itemCard(ui, h) {
     const rate = ui.inTown() ? 1 : courierRate(st), by = rate > 1 ? ' by courier' : '', gp = (n) => `<i class="ic ic-gold"></i>${n}`;
     const cost = (n) => Math.round(n * rate), forge = el('div', 'acts forge');
     const fb = (label, title, fn, off) => { const x = el('button', 'btn sm' + (off ? ' off' : ''), label); x.title = title; if (!off) x.onclick = () => { fn(); ui.g.fixAll(); ui.draw?.(); }; forge.append(x); };
-    fb(it.plus >= 10 ? 'Hammered +10' : `Hammer +${it.plus + 1} ${gp(cost(enhanceCost(it)))}`, 'Each + adds a tenth to what the piece does', () => { if (ui.pay(cost(enhanceCost(it)))) { it.plus++; sfx.forge(); } }, it.plus >= 10);
+    fb(it.plus >= 10 ? 'Hammered +10' : `Hammer +${it.plus + 1} ${gp(cost(enhanceCost(it)))}`, 'Ten of them make the piece about a third better', () => { if (ui.pay(cost(enhanceCost(it)))) { it.plus++; sfx.forge(); } }, it.plus >= 10);
     fb(it.affixes.length >= 4 ? 'Enchanted' : `Enchant ${gp(cost(enchantCost(it)))}`, 'Adds a property', () => { if (ui.pay(cost(enchantCost(it)))) { addAffix(it); it.rarity = Math.max(it.rarity, Math.min(4, it.affixes.length)); sfx.enchant(); } }, it.affixes.length >= 4);
     if (it.sockets < maxSockets(it)) fb(`Socket ${gp(cost(socketCost(it)))}`, 'Drills a socket for a gem', () => { if (ui.pay(cost(socketCost(it)))) { it.sockets++; sfx.forge(true); } });
     card.append(el('small', 'forgenote', rate > 1 ? `Forge work${by}: ${Math.round((rate - 1) * 100)}% over the Hollow’s price out here.` : 'Forge work, at the Hollow’s price.'), forge);
@@ -339,7 +339,7 @@ function skillsTab(ui, right, h) {
   const C = CLASSES[h.cls], known = knownSkills(h), bar = heroSkills(h), onBar = new Set(bar.map((k) => k.id));
   h.bar = bar.map((k) => k.id);
   const slots = augSlots(h), free = augsFree(h), nextAug = AUG_LEVELS.find((l) => l > h.lvl);
-  right.append(el('div', 'note', `${esc(first(h))} takes eight skills into a fight. Tap one on the bar to take it off; tap one below to put it on.${C.points ? ` ${POINTS[C.points] || 'Points'}: every other skill builds a point, up to five; a skill that spends them hits a quarter harder for each.` : ''}${slots ? ` Ranks: ${slots - free} of ${slots} placed${free ? ` <i class="dot"></i>` : ''}. Each skill can take one of two; change them as often as you like.` : h.lvl >= 100 ? ` The first rank on a skill comes at level ${AUG_LEVELS[0]}.` : ''}${slots && nextAug ? ` Another at ${nextAug}.` : ''}`));
+  right.append(el('div', 'note', `${esc(first(h))} takes eight skills into a fight. Tap one on the bar to take it off; tap one below to put it on.${C.points ? ` ${POINTS[C.points] || 'Points'}: every other skill builds a point, up to five; a skill that spends them hits a quarter harder for each.` : ''}${slots ? ` Ranks: ${slots - free} of ${slots} placed.${free ? ` <i class="dot"></i>` : ''} Each skill can take one of two; change them as often as you like.` : h.lvl >= 100 ? ` The first rank on a skill comes at level ${AUG_LEVELS[0]}.` : ''}${slots && nextAug ? ` Another at ${nextAug}.` : ''}`));
   const row = el('div', 'skbar');
   for (let i = 0; i < BAR_SIZE; i++) {
     const k = bar[i], x = el('button', 'skslot' + (k ? '' : ' empty'), k ? `${skillPic(k, true)}<small>${esc(k.name)}</small>` : '<span class="pic round"></span><small>empty</small>');

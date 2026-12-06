@@ -268,7 +268,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; color: var(--dim); } .keys kbd { margin-right: 8px; }
 
 /* ---- the fight's additions: what whoever is up means to do, the call, the threat, the objective ---- */
-.bt-intent { position: absolute; left: 50%; top: 204px; transform: translateX(-50%); z-index: 3; padding: 2px 14px 3px; border-radius: 13px; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+.bt-intent { position: absolute; left: 50%; top: 152px; transform: translateX(-50%); z-index: 3; padding: 2px 14px 3px; border-radius: 13px; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
   background: rgba(8, 6, 4, .78); box-shadow: 0 0 0 1px var(--line); font-size: .84rem; color: var(--text); animation: rise .2s ease-out; }
 .bt-intent:empty { display: none; }
 .bt-intent b { font-family: var(--font-head); font-size: .8rem; }
@@ -432,8 +432,8 @@ button { -webkit-tap-highlight-color: transparent; }
 /* what a skill comes to in this hero's hands, and its rank (one of two, from level 130) */
 .skl .sksum { display: block; margin-top: 3px; font-size: 11.5px; color: #cfc4a8; } .skl .sksum .dmg { color: #ff9a7a; } .skl .sksum .heal { color: #8fe08a; }
 .skl .skrank { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
-.skl .skrank .btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 48%; line-height: 1.15; padding: 4px 8px; }
-.skl .skrank .btn small { font-size: 10.5px; opacity: .8; font-weight: normal; }
+.skl .skrank .btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 48%; line-height: 1.2; padding: 3px 6px; white-space: normal; height: auto; }
+.skl .skrank .btn small { display: block; margin-top: 2px; font: 400 11px/1.25 var(--font-body, sans-serif); text-transform: none; letter-spacing: 0; font-variant: normal; opacity: .85; font-weight: normal; color: #d8ccb0; }
 .skl .skrank .btn.on { border-color: var(--gold-lt); box-shadow: 0 0 0 1px var(--gold-lt) inset; color: var(--gold-lt); }
 .skl .skrank .btn:disabled { opacity: .45; }
 .newtag.rank { background: #6a4a12; color: #ffd98a; }
