@@ -23,7 +23,20 @@ PX = 96
 
 # a pick that reads wrong, pinned: skill id -> source ('vs:<icon id>' or 'bm:<name>')
 OVERRIDES = {
+    # the scrolls: bm's emblem pictures say them plainly
+    'renew': 'bm:renew', 'greater_mend': 'bm:sanctuary', 'quicken': 'bm:fleet', 'turn_the_dead': 'bm:turn', 'banish': 'bm:well',
+    'chain_spark': 'bm:fork', 'frost_shards': 'bm:frost', 'stone_shard': 'bm:stone', 'barrier': 'bm:stoneskin',
+    # the tree's
+    'chain_hook': 'vs:ninja.1.2', 'smoke_veil': 'vs:rogue.1.smoke_and_mirrors', 'time_lock': 'bm:stasis', 'arcane_barrier': 'bm:rune', 'stone_wall': 'bm:monolith',
+    'throwing_stars': 'vs:ninja.2.0',
+    # the doorkeeper has no atlas of its own: lanterns, candles, a door of gold
+    'lantern_light': 'vs:carrion_witch.3.5', 'candlelight': 'bm:wisp', 'lamplight': 'vs:monk.1.1', 'the_lock': 'vs:death_knight.0.2',
+    'open_the_door': 'vs:lancer.3.3', 'the_long_watch': 'vs:monk.1.3',
+    # the dead's
+    'chain_sweep': 'vs:necromancer.3.5',
 }
+# pictures never used: a sign that reads as a modern symbol
+EXCLUDE = {'vs:necromancer.2.7'}
 
 DUMP = r'''
 const C = await import(process.argv[1] + '/src/data/classes.js');
@@ -94,6 +107,7 @@ def load_sources():
     for f in sorted(os.listdir(BM)):
         n = f[:-5]
         src['bm:' + n] = dict(key='bm:' + n, file='bm_' + n, path=os.path.join(BM, f), cls=None, type='spell', name=n, el=None, kind=None, w=words(n), dw=set())
+    for k in EXCLUDE: src.pop(k, None)
     return src
 
 def score(k, s):
@@ -111,10 +125,18 @@ def score(k, s):
         v += 12 if e == s['el'] else -6 if e != 'phys' and s['el'] != 'phys' else -2
     if s['kind'] and s['kind'] in kinds_of(k): v += 10
     if s['type'] == 'talent': v -= 3
+    if k['group'] in ('foe', 'lord'):
+        v += DARK.get(s['cls'], 0)
+        if s['el'] == 'holy' and el_of(k) != 'holy': v -= 25
     if k.get('cls'):
         if s['cls'] == k['cls']: v += 26
         if s['type'] == 'ultimate' and s['cls'] == k['cls'] and k['lvl'] >= 115: v += 40
     return v
+
+# the dead's pictures come from the darker classes (no shining knights, lutes or pistols for a ghoul's bite)
+DARK = {'necromancer': 9, 'death_knight': 9, 'carrion_witch': 8, 'barbarian': 5, 'rogue': 4, 'dragon_knight': 4, 'slime_lord': 4, 'wizard': 2,
+        'arcane_sorcerer': 2, 'ranger': 1, 'totem_master': 1, 'dragoon': 0, None: 2}
+NOT_FOR_FOES = {'paladin', 'lancer', 'bard', 'monk', 'gunner', 'ninja', 'boomerang_knight'}
 
 def assign(skills, src):
     taken, pick = set(), {}
@@ -136,14 +158,20 @@ def assign(skills, src):
     spare = ['monk', 'rogue']
     run(by('class'), lambda k: [s for s in vs if s['cls'] == k['cls'] or (k['cls'] == 'doorkeeper' and s['cls'] in spare)])
     run(by('class'), lambda k: vs)
-    rest = by('tree') + by('spell') + by('lord') + by('foe')
-    run(rest, lambda k: list(src.values()))
+    run(by('tree') + by('spell'), lambda k: list(src.values()))
+    run(by('lord') + by('foe'), lambda k: [s for s in src.values() if s['cls'] not in NOT_FOR_FOES])
+    run(by('lord') + by('foe'), lambda k: list(src.values()))
     return pick
 
+def flat(im):
+    if im.mode in ('RGBA', 'LA', 'P'):
+        im = im.convert('RGBA'); bg = Image.new('RGBA', im.size, (14, 12, 12, 255)); bg.alpha_composite(im); return bg.convert('RGB')
+    return im.convert('RGB')
+
 def cut(s, sheets):
-    if 'path' in s: im = Image.open(s['path']).convert('RGB')
+    if 'path' in s: im = flat(Image.open(s['path']))
     else:
-        if s['sheet'] not in sheets: sheets[s['sheet']] = Image.open(f"{VS}/ui/skills/{s['sheet']}.png").convert('RGB')
+        if s['sheet'] not in sheets: sheets[s['sheet']] = flat(Image.open(f"{VS}/ui/skills/{s['sheet']}.png"))
         sh = sheets[s['sheet']]; c = sh.width // s['cols']; r, col = s['cell']
         im = sh.crop((col * c, r * c, col * c + c, r * c + c))
     return im.resize((PX, PX), Image.LANCZOS)
@@ -160,7 +188,7 @@ def main():
         used[s['file']] = s
     for f, s in used.items():
         p = os.path.join(OUT, f + '.webp')
-        if not os.path.exists(p): cut(s, sheets).save(p, 'WEBP', quality=84, method=6)
+        cut(s, sheets).save(p, 'WEBP', quality=84, method=6)
     for f in os.listdir(OUT):
         if f.endswith('.webp') and f[:-5] not in used: os.remove(os.path.join(OUT, f))
     ids = {k['id']: src[pick[k['id']]]['file'] for k in skills if k['id'] in pick}
@@ -169,12 +197,15 @@ def main():
     js = f'''// Every skill's own picture (assets/ui/skills/*.webp), keyed by skill id. Made by tools/skillicons.py from VELSCOUR's
 // painted skill atlases and bm's spell pictures: run it again when skills are added or renamed. A class skill whose id
 // is not here yet (renamed since) wears the picture of the skill that stood in its place in the class (BY_SLOT).
+import {{ CLASSES }} from './classes.js';
 const U = 'assets/ui/skills/';
 export const SKILL_ICON = {obj(ids)};
 export const BY_SLOT = {obj(slots)};
 /** The picture for a skill (cls and slot: its class and place in the class, for a skill renamed since), or null. */
 export function skillIcon(sk, cls, slot) {{
-  const f = SKILL_ICON[sk?.id] || (cls != null && slot != null ? BY_SLOT[cls + ':' + slot] : null);
+  let f = SKILL_ICON[sk?.id];
+  if (!f && sk && cls == null) for (const [c, C] of Object.entries(CLASSES)) {{ const i = C.skills.findIndex((k) => k.id === sk.id); if (i >= 0) {{ cls = c; slot = i; break; }} }}
+  if (!f && cls != null && slot != null) f = BY_SLOT[cls + ':' + slot];
   return f ? U + f + '.webp' : null;
 }}
 '''
@@ -184,18 +215,21 @@ export function skillIcon(sk, cls, slot) {{
     if len(sys.argv) > 1: sheet(skills, pick, src, sys.argv[1])
 
 def sheet(skills, pick, src, path):
-    cols, cw, ch = 12, 112, 140
+    cols, cw, ch, per = 12, 112, 140, 96
+    for p0 in range(0, len(skills), per):
+        page(skills[p0:p0 + per], pick, src, path.replace('.png', f'_{p0 // per}.png'), cols, cw, ch)
+
+def page(skills, pick, src, path, cols, cw, ch):
     rows = (len(skills) + cols - 1) // cols
     im = Image.new('RGB', (cols * cw, rows * ch), (20, 18, 16)); dr = ImageDraw.Draw(im)
     for i, k in enumerate(skills):
         x, y = (i % cols) * cw, (i // cols) * ch
         s = src.get(pick.get(k['id']))
         if s: im.paste(Image.open(os.path.join(OUT, s['file'] + '.webp')).convert('RGB'), (x + 8, y + 4))
-        dr.text((x + 4, y + 102), (k.get('cls') or k['group'])[:16], fill=(150, 140, 120))
+        dr.text((x + 4, y + 102), (k.get('cls') or k.get('by') or k['group'])[:16], fill=(150, 140, 120))
         dr.text((x + 4, y + 116), k['name'][:18], fill=(235, 225, 200))
         dr.text((x + 4, y + 128), (s['name'] if s else '-')[:18], fill=(120, 170, 120))
     im.save(path)
-    print('sheet', path)
 
 if __name__ == '__main__':
     main()

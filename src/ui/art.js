@@ -3,6 +3,7 @@
 // are the stylesheet's (css/style.css); this is what goes inside them.
 import { iconFor } from '../data/gear.js';
 import { RARITY } from '../data/items.js';
+import { skillIcon } from '../data/skillicons.js';
 
 const U = 'assets/ui/';
 export const ic = (n) => `${U}icons/${n}.webp`;
@@ -74,7 +75,9 @@ const SKILL_ART = {
 const SCHOOL = { fire: 'school_fire', cold: 'school_ice', storm: 'school_lightning', arcane: 'school_arcane', shadow: 'school_arcane', holy: 'school_utility', light: 'school_utility' };
 const KIND_IC = { heal: 'role_heal', buff: 'guard', phys: 'role_dps' };
 /** The picture for a skill or a scroll's spell. */
-export function skillArt(sk) {
+export function skillArt(sk, cls, slot) {
+  const own = skillIcon(sk, cls, slot);   // its own painted picture (src/data/skillicons.js)
+  if (own) return own;
   if (SKILL_ART[sk.id]) return spellArt(SKILL_ART[sk.id]);
   if (sk.el === 'poison' || sk.el === 'acid') return spellArt('plague');
   if (SCHOOL[sk.el]) return ic(SCHOOL[sk.el]);

@@ -25,9 +25,9 @@ export const SIDES2 = [
     { t: 'find', poi: 'kingsroad.bridge', say: 'Cut down the living prisoner and get her off the road.',
       scene: [
         ['', 'She is perhaps fifteen, the colour of a mushroom, and she has a sack of windfall crab apples tied to her belt that nobody thought to take.'],
-        ['Girl', 'I came up for these. There’s a tree by the bridge. The little ones have never had fruit.'],
-        ['Girl', 'My da’s in the end cage, by the Toll House. They had him a month before they had me. He’s still moving. You saw.'],
-        ['Girl', 'We sink ours. Weighted, at the outfall, so they can’t go up the ladder and swear. He never swore. But he’d be warm, up in the city. They feed them up there.'],
+        ['Moll', 'I came up for these. There’s a tree by the bridge. The little ones have never had fruit.'],
+        ['Moll', 'My da’s in the end cage, by the Toll House. They had him a month before they had me. He’s still moving. You saw.'],
+        ['Moll', 'We sink ours. Weighted, at the outfall, so they can’t go up the ladder and swear. He never swore. But he’d be warm, up in the city. They feed them up there.'],
       ],
       choice: { id: 'gibbet', title: 'The end cage', sub: 'Her father is dead in a gibbet by the Toll House, and still moving. The Unsworn sink their dead. The Sworn take them in.',
         options: [
@@ -36,7 +36,7 @@ export const SIDES2 = [
           { id: 'city', name: 'Cut him loose and let him go', desc: 'He has hung in a cage for a month. Let him walk to the city, where the dead sweep steps and are fed and warm, and she can look at him on market days.',
             scene: [
               ['', 'You go back and open the end cage. He climbs down stiffly, the way the dead do, and stands on the paving looking toward the lamps of Carrowmere. Then he walks off up the road toward them.'],
-              ['Girl', 'He’ll sweep a step. They all do. I’ll go up and find which one.'],
+              ['Moll', 'He’ll sweep a step. They all do. I’ll go up and find which one.'],
             ] },
         ] },
       then: [['', 'She will not be walked home. She goes down a culvert under the bridge like an eel, and the sack goes after her.']],
@@ -61,38 +61,56 @@ export const SIDES2 = [
   ], pay(3500), 'Pia is at rest. Her father sets out the tray.'),
 
   side('cw_oil', 'carrow.gate', 'Where the Oil Comes From', [
-    ['Lamplighter', 'Six hundred lamps, trimmed and filled each evening. I have done it since the Mercy. The oil is left for me in a jar at the foot of the Cathedral Steps. Nobody presses olives now. Nobody boils a whale. I have never asked. I am asking you to go and look, and then to decide whether to tell me.'],
+    ['Lamplighter', 'Every lamp in the city, trimmed and filled each evening. I’ve done it since the Mercy. The oil’s left for me in a jar at the foot of the Cathedral Steps. Nobody presses olives now. Nobody boils a whale. I’ve never asked. I’m asking you to go and look, and then to decide whether to tell me.'],
   ], [
     { t: 'find', poi: 'carrow.steps', say: 'Find out where the lamp oil of Carrowmere is made.',
       scene: [
         ['', 'There is a low house beside the Steps with a chimney. Inside are copper pans, a press, and a rack of the plain grey smocks the Spent wear to go up. Not all of the Spent go as far as the top step.'],
         ['', 'A clerk’s slate on the wall keeps the yield. It is reckoned in lamps per citizen.'],
-        ['Lamplighter', 'You are back. No. Do not say. I can see it from how you are standing.'],
-        ['Lamplighter', 'Six hundred lamps. If I stop, the city is dark, and they will know why. I shall light them. I shall know what I am lighting. That is my share of it.'],
-      ], note: 'The lamps of Carrowmere burn oil rendered from the city’s own worn-out dead. The lamplighter knows now, and lights them still.' },
-  ], pay(3500), 'The lamplighter knows what he burns.'),
+        ['', 'When you come back to the Mere Gate the lamplighter is waiting with his pole, and does not ask. He waits for you to decide.'],
+      ],
+      choice: { id: 'oil', title: 'Where the oil comes from', sub: 'He asked you to look, and then to decide whether to tell him.',
+        options: [
+          { id: 'told', name: 'Tell him', desc: 'He asked to know. He will be lighting the city either way.',
+            scene: [
+              ['', 'You tell him what is in the low house by the Steps.'],
+              ['Lamplighter', 'If I stop, the city’s dark, and they’ll know why. I’ll light them. I’ll know what I’m lighting.'],
+              ['', 'He shoulders his pole and goes up the street, lighting as he goes, and does not hurry.'],
+            ], note: 'The lamps of Carrowmere burn oil rendered from the city’s own worn-out dead. I told the lamplighter. He lights them still.' },
+          { id: 'kept', name: 'Tell him there is a press by the Steps', desc: 'It is true, as far as it goes. Let him go on lighting the city without carrying this as well.',
+            scene: [
+              ['', 'You tell him there is a press in a low house by the Steps, which is true.'],
+              ['Lamplighter', 'A press. Good. I’d wondered. I’ll go round, then.'],
+              ['', 'He shoulders his pole and goes up the street, lighting as he goes.'],
+            ], note: 'The lamps of Carrowmere burn oil rendered from the city’s own worn-out dead. I did not tell the lamplighter.' },
+        ] } },
+  ], pay(3500), 'The lamps of Carrowmere are lit.'),
 
   // ---- Under Carrowmere ----
   side('cs_mother', 'carrowsewers.hoard', 'The Drain Mother', [
-    ['Tamsen', 'There is a crab at the outfall the size of a hay cart. We call it the Mother, because it has eaten enough of ours. We sink our dead there, weighted. It takes them before they are properly down. It has had the taste two hundred years. Lately it comes up the drains for the ones not yet dead.'],
+    ['Tamsen', 'There’s a crab at the outfall with a back like an upturned boat. We call it the Mother, because it’s eaten enough of ours. We sink our dead there, weighted. It takes them before they’re properly down. It’s had the taste since before my grandmother. Lately it comes up the drains for the ones not dead yet.'],
+    ['Tamsen', 'Moll’s da went down at the outfall last week, proper. She tied the weights herself. I’d sooner the Mother didn’t have him.', 'gibbet=sink'],
+    ['Tamsen', 'Moll goes up the ladder of a morning to look at her da sweeping a step by the Lamp Market. I can’t stop her. I’ve stopped trying.', 'gibbet=city'],
   ], [
     { t: 'boss', say: 'Kill the Drain Mother at the outfall.',
       after: [
-        ['', 'Its shell is crusted with the sinking stones of two hundred years of Unsworn dead, each with a hole bored through for the rope. The rakers start prising them off before it has stopped moving.'],
-        ['Tamsen', 'Every one of those was somebody. We will set them along the ledge. It is the nearest we have had to a churchyard.'],
+        ['', 'Its shell is crusted with the sinking stones of the Unsworn dead, generations of them, each with a hole bored through for the rope. The rakers start prising them off before it has stopped moving.'],
+        ['Tamsen', 'Every one of those was somebody. We’ll set them along the ledge. It’s the nearest we’ve had to a churchyard.'],
       ], note: 'The Drain Mother is dead. The Unsworn have made a churchyard of the stones from its shell.' },
   ], pay(4500, { items: [{ slot: 'armor', rar: 3 }] }), 'The outfall is safe to bury at.'),
 
   side('cs_sky', 'carrowsewers.outfall', 'Weighted', [
-    ['Raker', 'My mother is dying. Two days, perhaps. I have the stone ready and the rope. She knows. She cut the rope to length herself.'],
-    ['Raker', 'She asks one thing. She was born down here. She wants to see what is over the city before she goes under it. I cannot carry her up alone, and if the Sworn see us we hang.'],
+    ['Raker', 'My mother’s dying. Two days, perhaps. I’ve the stone ready and the rope. She knows. She cut the rope to length herself.'],
+    ['Raker', 'She asks one thing. She was born down here. She wants to see what’s over the city before she goes under it. I can’t carry her up alone, and if the Sworn see us we hang.'],
   ], [
     { t: 'go', zone: 'carrow', poi: 'carrow.drain', say: 'Help carry the old woman up to the grating of the Great Drain at dusk.',
       scene: [
         ['', 'You lift the grating a hand’s width. She lies on the top rungs with her face to the gap. The sky over Carrowmere is the colour of pewter going to slate. One star is out.'],
         ['Old Woman', 'Is that all of it? It goes on like that the whole way over?'],
         ['', 'You tell her it does.'],
-        ['Old Woman', 'They told us it was blue. I am glad I looked. I should have gone down thinking I had missed something.'],
+        ['Old Woman', 'They told us it was blue. I’m glad I looked. I’d have gone down thinking I’d missed something.'],
+        ['', 'Overhead the lamplighter comes along the street with his pole. He stops at the grating, and looks down at her face in the gap, and goes on to the next post, and leaves the lamp above her dark.', 'oil=told'],
+        ['', 'Overhead the lamplighter comes along the street, whistling, and lights the lamp above the grating. In its glare the star goes out.', 'oil=kept'],
       ], note: 'An old woman of the Unsworn saw the sky once, through a drain grating, before she died.' },
   ], pay(4000), 'She saw the sky.'),
 
@@ -104,35 +122,35 @@ export const SIDES2 = [
     { t: 'kill', kind: 'mannequin', n: 4, say: 'Find the dummy that played the Nurse, among the figures in the wings.',
       scene: [
         ['', 'You bring the dummy back in pieces. The call boy looks at the pieces, and at the gown, and at Lisandra.'],
-        ['', 'She takes the prompt copy from him and reads the Nurse’s part through, standing. It is eleven lines. In the play the Nurse says the king is the bravest of men, and that she would follow him through any door.'],
+        ['', 'She takes the prompt copy from him and reads the Nurse’s part through, standing. It runs to most of a page. In the play the Nurse says the king is the bravest of men, and that she would follow him through any door.'],
         [L, 'I never said that. I said: “He is too heavy for you, sire, let me.” That was all I said the whole way up.'],
         ['', 'She gives the book back. She does not put on the gown.'],
-      ], note: 'In the king’s play the Nurse has eleven lines of praise. Lisandra said one thing on the stair, and it was not in them.' },
+      ], note: 'In the king’s play the Nurse has a page of praise. Lisandra said one thing on the stair, and it was not in it.' },
   ], pay(4500), 'The part of the Nurse will not be played.'),
 
   side('ph_gallery', 'playhouse.stage', 'The Gallery', [
-    ['Usher', 'Something sits in the upper gallery and drinks. When the house weeps at the fifth act, it leans over the rail. People come away from that gallery thinner. We cannot refuse to seat them. Every seat is a subscription.'],
+    ['Usher', 'Something sits in the upper gallery and drinks. When the house weeps at the fifth act, it leans over the rail. People come away from that gallery thinner. We can’t refuse to seat them. Every seat’s a subscription.'],
   ], [
     { t: 'kill', kind: 'night_demon', n: 3, say: 'Clear the night demons from the upper gallery.',
       scene: [
-        ['', 'In the front row of the gallery, where they fed most, sits a dead man in a schoolmaster’s gown, worn almost to transparency. He has come every night for two hundred years and sat as near to it as he could.'],
-        ['Tutor', 'I was the prince’s tutor. I told Master Ferrow what I saw in that room, and then I watched him write the other thing. I have attended since, as a penance. I thought it should cost me something.'],
-      ], note: 'The prince’s tutor has sat through the false play sixty thousand times, by choice, where it would cost him most.' },
+        ['', 'In the front row of the gallery, where they fed most, sits a dead man in a schoolmaster’s gown, worn almost to transparency. He has come every night since the play was first given, and sat as near to it as he could.'],
+        ['Tutor', 'I was the prince’s tutor. I told Master Ferrow what I saw in that room, and then I watched him write the other thing. I’ve attended since, as a penance. I thought it ought to cost me something.'],
+      ], note: 'The prince’s tutor has sat through the false play every night since it opened, by choice, where it would cost him most.' },
   ], pay(4500, { items: [{ slot: 'ring', rar: 3 }] }), 'The gallery is clear.'),
 
   // ---- The Greywood ----
   side('gw_horn', 'greywood.lodge', 'Called In', [
-    ['Bercan', 'When His Majesty turned for home that day, nobody blew the recall. Forty beaters were out in the wood with their sticks. They are out there yet. A beater does not come in until he hears the horn. I cannot blow it. It is the king’s to blow, or his deputy’s.'],
-    ['Bercan', 'It hangs on the Hart Stones. I did not see who took it down.'],
+    ['Bercan', 'When His Majesty turned for home that day, nobody blew the recall. The beaters were out in the wood with their sticks. They’re out there yet. A beater doesn’t come in till he hears the horn. I can’t blow it. It’s the king’s to blow, or his deputy’s.'],
+    ['Bercan', 'It’s hanging on the Hart Stones. I didn’t see who carried it out there.'],
   ], [
     { t: 'kill', kind: 'werewolf', n: 4, say: 'Get past what the beaters have become, on the way to the Hart Stones.' },
     { t: 'find', poi: 'greywood.stones', say: 'Blow the recall at the Hart Stones.',
       scene: [
         ['', 'The horn is silver, and green with age. The note it gives is cracked and carries a long way. All through the Greywood things stop and lift their heads.'],
-        ['', 'They come in by ones and twos, on four legs and then on two, and stand before the lodge with their sticks grounded. Bercan counts them. Thirty-six.'],
-        ['Bercan', 'Stand down, lads. The hunt is over. He is sorry to have kept you.'],
+        ['', 'They come in by ones and twos, on four legs and then on two, and stand before the lodge with their sticks grounded. Bercan goes down the line and says each man’s name to his face.'],
+        ['Bercan', 'Stand down, lads. The hunt’s over. He’s sorry to have kept you.'],
         ['', 'He was told to say no such thing. They lie down where they stand.'],
-      ], note: 'Blew the recall in the Greywood. Thirty-six beaters came in from a hunt two hundred years old.' },
+      ], note: 'Blew the recall in the Greywood. The beaters came in from the king’s last hunt.' },
   ], pay(5000), 'The beaters have been called in.'),
 
   side('gw_snare', 'greywood.stones', 'Forest Law', [
@@ -141,8 +159,8 @@ export const SIDES2 = [
     { t: 'kill', kind: 'goatman', n: 4, say: 'Drive off the goatmen and free the boy.',
       scene: [
         ['', 'Bercan arrives while you are forcing the jaws. He looks at the boy and the rabbits. Poaching in the royal forest is a hanging matter, and he is the king’s huntsman.'],
-        ['Bercan', 'That trap is one of mine. I set it in the old king’s time and forgot it. So the fault is the forest’s. That is the law, if you read it a certain way.'],
-        ['Bercan', 'Take the rabbits, boy. There is a warren by the north ride that nobody is watching on a Tuesday.'],
+        ['Bercan', 'That trap’s one of mine. I set it in the old king’s time and forgot it. So the fault’s the forest’s. That’s the law, if you read it a certain way.'],
+        ['Bercan', 'Take the rabbits, boy. There’s a warren by the north ride nobody watches of a Tuesday.'],
       ], note: 'The king’s huntsman let a living poacher go, and told him where the warren was.' },
   ], pay(5000), 'The boy went home with two rabbits.'),
 
@@ -153,12 +171,12 @@ export const SIDES2 = [
     { t: 'kill', kind: 'bone_knight', n: 3, say: 'Put down what the robbers woke, and get the trapped man out.',
       scene: [
         ['', 'He is one of the Unsworn, pinned under a door slab, with a dead lord’s gold torc in his fist. He holds it out to you before you have the slab off him.'],
-        ['Robber', 'Take it. I do not want it. We do not want any of it. Only you cannot eat chalk, and the Sworn will trade a turnip for gold, because they remember that they used to.'],
+        ['Robber', 'Take it. I don’t want it. We don’t want any of it. Only you can’t eat chalk, and the Sworn’ll trade a turnip for gold, because they remember they used to want it.'],
       ], note: 'The living rob the barrows for gold to trade to the dead, who have no use for it and take it out of habit.' },
   ], pay(5500, { items: [{ slot: 'amulet', rar: 3 }] }), 'The robber is out from under the slab.'),
 
   side('bd_edrin', 'barrowdowns.mound', 'Edrin', [
-    ['The Barrow Wife', 'He is on the stair again. I did not call. I have not said his name since you came. He comes up alone and sits on the top step and looks at his hands. I do not know what he wants. I am afraid to ask him.'],
+    ['The Barrow Wife', 'He’s on the stair again. I didn’t call. I’ve not said his name since you came. He comes up alone and sits on the top step and looks at his hands. I don’t know what he wants. I’m afraid to ask him.'],
   ], [
     { t: 'kill', kind: 'witch', n: 3, say: 'Silence the bone witches who keep the Downs awake.' },
     { t: 'find', poi: 'barrowdowns.mound', say: 'Go up to the Great Mound and see Edrin.',
@@ -166,7 +184,7 @@ export const SIDES2 = [
         ['', 'He sits on the top step, a big slow man in a rotted wedding coat. His hands are open on his knees. On the left one, where a ring should be, the finger has a groove worn in it.'],
         ['', 'She took the ring off him when she buried him, for a keepsake. She has it on a chain. She gives it to you, and you put it back.'],
         ['', 'He closes the hand. He stands, and bows to her as he might have at a dance, and goes down the stair for the last time.'],
-        ['The Barrow Wife', 'He only wanted his ring. All that calling. He only wanted his ring.'],
+        ['', 'She puts the empty chain round her own neck, and tucks it in.'],
       ], note: 'The Barrow Wife’s husband kept climbing out of his grave for the wedding ring she had kept.' },
   ], pay(5500), 'Edrin has his ring.', { when: 'done:k9' }),
 
@@ -177,7 +195,7 @@ export const SIDES2 = [
   ], [
     { t: 'find', poi: 'kingsbarrow.hoard', say: 'See whether anything among the Grave Goods would serve the mason.',
       scene: [
-        ['', 'Among the Grave Goods, in a case, lie forty death masks in plaster. The forty-first place holds something else: a child’s first attempt at a portrait, in chalk on slate. It shows a tall man with a great many buttons, and it is signed with a C.'],
+        ['', 'Among the Grave Goods, in a case, lie the death masks of the kings in plaster, each in its place. The last place holds something else: a child’s first attempt at a portrait, in chalk on slate. It shows a tall man with a great many buttons, and it is signed with a C.'],
         ['', 'You take the slate to the mason. He looks at it for the length of a held breath. Then he begins, very quickly, to cut.'],
         ['', 'The face he carves has kind eyes and far too many buttons under it.'],
       ], note: 'The king’s statue in the Kingsbarrow has a face at last, carved from a drawing his son made.' },
@@ -189,14 +207,16 @@ export const SIDES2 = [
     { t: 'go', zone: 'carrowsewers', poi: 'carrowsewers.cistern', say: 'Carry the black ledger to Tamsen Rook, under Carrowmere.',
       scene: [
         ['Tamsen', 'Rook. Tanner’s Row, the third house. Father, mother, five children. Ration stopped the ninth of the frost month.'],
-        ['Tamsen', 'We did not know which house. We did not know there had been five. We have had nothing with our names in it but the stones we sink.'],
-        ['', 'She reads the book aloud that night on the ledge, by a rush light, to two hundred people. For each house, somebody stands up.'],
+        ['Tamsen', 'We didn’t know which house. We didn’t know there’d been five. We’ve had nothing with our names in it but the stones we sink.'],
+        ['', 'She reads the book aloud that night on the ledge, by a rush light, to everyone the cistern holds. For each house, somebody stands up.'],
+        ['', 'The watch stands at the head of the ledge in the old king’s mail while she reads. Nothing comes down the outfall.', 'mail=ledge'],
+        ['', 'The rakers sit nearest her, in the old king’s mail, with the dents hammered out of it. When she reads a house whose hanged they brought down from the gibbets, they stand for it.', 'mail=rakers'],
       ], note: 'The steward’s black ledger names every family denied bread for refusing the Oath. The Unsworn have it.' },
   ], pay(6000), 'The Unsworn know what houses they came from.', { when: 'done:k10' }),
 
   // ---- The High March ----
   side('hm_war', 'highmarch.beacon', 'Is It War', [
-    ['The Watchman', 'You have been down on the Marches. You have seen it. I ask you plainly, as one who has stood a long watch. Is it war, or is it over? I must have it from somebody with authority. Anybody’s authority.'],
+    ['The Watchman', 'You’ve been down on the Marches. You’ve seen it. I’ll ask you plain, as one who’s stood a long watch. Is it war, or is it over? I’ve got to have it from somebody with authority. Anybody’s authority.'],
   ], [
     { t: 'find', poi: 'highmarch.fort', say: 'Look in the Wind Fort for the last dispatch.',
       scene: [
@@ -205,8 +225,8 @@ export const SIDES2 = [
     { t: 'bring', item: 'dispatch', poi: 'highmarch.beacon', say: 'Carry the dispatch to the Cold Beacon.',
       scene: [
         ['', 'He reads it three times. Then he does a thing you do not expect. He strikes a light and puts it to the basket.'],
-        ['The Watchman', 'The order for peace is the same as for war. One fire. They would see it in Carrowmere and know there was news.'],
-        ['', 'The wood is two hundred years dry. The beacon burns very high and is ash in a quarter of an hour. He watches it out, and then he sits down against the tower.'],
+        ['The Watchman', 'Order for peace is the same as for war. One fire. They’d see it in Carrowmere and know there was news.'],
+        ['', 'The wood in the basket is as dry as paper. The beacon burns very high and is ash in a quarter of an hour. He watches it out, and then he sits down against the tower.'],
       ], take: 'dispatch', note: 'The watchman of the High March received the order ending the Door War, two hundred years late, and lit his beacon.' },
   ], pay(6000), 'The beacon of the High March has been lit.', { when: 'done:k11' }),
 
@@ -216,7 +236,7 @@ export const SIDES2 = [
     { t: 'kill', kind: 'harpy', n: 4, say: 'Drive the harpies off the Span.',
       scene: [
         ['', 'The packet holds the rebels’ petition, the one they marched to deliver. It is not long. It says that their fathers and mothers are standing in the fields. It says they do not ask the king to give up his son. They ask him to let them give up theirs.'],
-        ['', 'It has four thousand signatures and marks. The last hundred are in the same hand, written for people who could not hold a pen.'],
+        ['', 'There are signatures and marks to the foot of every sheet. The last pages are all in one hand, written for people who could not hold a pen.'],
         [L, 'He never saw this. It never reached him. I do not say it would have changed anything.'],
       ], give: 'petition', note: 'The petition of the Door War rebels never reached the king. They asked only to be allowed to let their own dead go.' },
   ], pay(6000), 'I carry the rebels’ petition.'),
@@ -235,82 +255,97 @@ export const SIDES2 = [
   ], pay(7000), 'Lisandra has her sleeve back.'),
 
   side('ufo_daybook', 'underfort.command', 'Turned Back', [
-    ['', 'The Commander’s daybook lies on his table. Two hundred years of the same entry: all quiet. Eleven times in those years there is a different one.'],
+    ['', 'The Commander’s daybook lies on his table. Page after page of the same entry: all quiet. A handful of times in all those pages there is a different one.'],
   ], [
     { t: 'kill', kind: 'dread_knight', n: 3, say: 'Clear the Commander’s Seat so the daybook can be read.',
       scene: [
-        ['', 'Eleven times the living came to the Oath Bridge and asked to pass. He lists each. A priest. Two brothers with a cart. A woman carrying a child who had been dead some days, who asked only that the door be opened long enough to put him through.'],
-        ['', 'Beside that entry, in a different ink, added later: “Turned back. She did not argue. I have thought of her every watch since. B.H.”'],
-      ], note: 'Brannoch Tey turned eleven petitioners back from the Oath Bridge in two hundred years, and remembered one of them every day.' },
+        ['', 'Each time the living came to the Oath Bridge and asked to pass, he wrote it down. A priest. Two brothers with a cart. A woman carrying a child who had been dead some days, who asked only that the door be opened long enough to put him through.'],
+        ['', 'Beside that entry, in a different ink, added later: “Turned back. She did not argue. I have thought of her every watch since. B.T.”'],
+      ], note: 'Brannoch Tey turned back every petitioner who came to the Oath Bridge, and remembered one of them every watch after.' },
   ], pay(7000, { items: [{ slot: 'helm', rar: 4 }] }), 'The Commander’s daybook has been read.'),
 
   // ---- The Black Marches ----
   side('bm_inside', 'marches.works', 'The Man Inside', [
     ['', 'One of the knights in the Siege Works does not attack. It stands with its sword point in the ground. From inside the helm, very faintly, a man’s voice is speaking.'],
-    ['Voice', 'I can hear you. I cannot stop it for long. Aldren of the March. I led the left. Tell me. Did he open it?'],
+    ['Voice', 'I can hear you. I can’t hold it off for long. Aldren of the March. I led the left. Tell me. Did he open it?'],
   ], [
     { t: 'kill', kind: 'possessed_knight', n: 3, say: 'Empty the armour of the knights in the Siege Works.',
       scene: [
         ['', 'You tell him, while the armour is coming apart, how it stands with the door.'],
-        ['Voice', 'Then somebody got as far as his chair. That is further than forty thousand of us. Good. Good.', 'ended'],
-        ['Voice', 'Not yet. But you are going on. That is more than I had hoped to hear.', '!ended'],
+        ['Voice', 'Then somebody got as far as his chair. That’s further than any of us got. Good. Good.', 'ended'],
+        ['Voice', 'Not yet. But you’re going on. That’s more than I’d hoped to hear.', '!ended'],
       ], note: 'A rebel lord trapped in his own armour since the Door War asked whether the door had been opened.' },
   ], pay(8000), 'Aldren of the March is out of his armour.'),
 
   side('bm_herald', 'marches.field', 'The Roll of Both Armies', [
     ['', 'A dead herald walks the Field of Standards with a roll of vellum as thick as a man’s thigh. At each pole he stops, reads the device from the ferrule, and writes.'],
-    ['Herald', 'Somebody must make the roll of the slain. It is the herald’s office after a battle, for both sides. I have twelve thousand. The dragonlings knock the poles down, and then I cannot tell whose they were.'],
+    ['Herald', 'Somebody has to make the roll of the slain. It’s the herald’s office after a battle, for both sides. I’ve a good part of it. The dragonlings knock the poles down, and then I can’t tell whose they were.'],
   ], [
     { t: 'kill', kind: 'dragonling', n: 4, say: 'Kill the dragonlings that root among the standards.',
       scene: [
-        ['Herald', 'Thank you. Twenty-eight thousand to go. I write one a minute, when the light is good. I have worked it out. I shall be done in the spring.'],
-        ['', 'He does not say which spring.'],
+        ['Herald', 'Thank you. There’s a deal still to go. I write one a minute, when the light’s good. I’ll be done by spring.'],
+        ['', 'At the foot of one pole a strip of grey cloth is tied low down, and beside it a single blade of grass has come up green. The herald stops there longer than at the others.', 'lily=ground'],
+        ['', 'Where Lily Belle knelt, the white grass has gone grey and soft. The herald walks round the place without writing anything.', 'lily=veil'],
+        ['', 'He goes on to the next pole, reads the device off the ferrule, and writes.'],
       ], note: 'A herald is writing the roll of both armies of the Door War, one name a minute.' },
   ], pay(8000), 'The herald can read the standards.'),
 
   // ---- The Threshold ----
   side('th_cart', 'threshold.queue', 'The Flour Cart', [
-    ['Aldwin', 'You are the one from the pines. No hard feelings. You did it clean.'],
-    ['Aldwin', 'It is only this. My cart is at the ford below the mill, where I left it, with eleven sacks under a tilt. The miller is owed for them and thinks I ran off with it. It has been on my mind. You have a lot of time to mind things here.'],
+    ['Aldwin', 'You’re the one from the pines. I bear you no grudge. You did it clean.'],
+    ['Aldwin', 'It’s only this. My cart’s at the ford below the mill, where I left it, with the sacks still under a tilt. The miller’s owed for them and thinks I ran off with it. It’s been on my mind. You’ve a lot of time to mind things here.'],
   ], [
     { t: 'go', zone: 'hollow', poi: 'hollow.inn', say: 'Tell them in the Hollow where Aldwin Marsh’s flour cart is.',
       scene: [
         ['Aggie', 'At the ford. Under a tilt. Two years, and nobody looked under the tilt.'],
-        ['Aggie', 'The miller has called that man a thief in my taproom every week since. I shall enjoy this. No. I shall not. I shall tell him quietly, and then pour him something.'],
+        ['Aggie', 'The miller’s called that man a thief in my taproom every week since. I’ll enjoy this. No. I won’t. I’ll tell him quiet, and then pour him something.'],
       ], note: 'Aldwin Marsh, the carter I put down in the pines, wanted the miller to know he had not stolen the flour.' },
   ], pay(9000), 'The miller knows Aldwin Marsh was honest.'),
 
   side('th_school', 'threshold.steps', 'Two by Two', [
-    ['Schoolmistress', 'The little ones come down the stair alone. Nobody thought of that. I gather them and stand them in a crocodile, two by two, so each has a hand to hold. I had forty-one. This morning I have thirty-eight. Something takes them from the back of the line.'],
+    ['Schoolmistress', 'The little ones come down the stair alone. Nobody thought of that. I gather them and stand them in a crocodile, two by two, so each has a hand to hold. This morning there’s gaps at the back. Something takes them from the end of the line.'],
   ], [
     { t: 'kill', kind: 'witch', n: 3, say: 'Find what is taking the children from the line.',
       scene: [
-        ['', 'The bone witches have the three in a ring of thorn, unharmed. A child’s person is rare stuff, and they were saving it.'],
+        ['', 'The bone witches have the missing ones in a ring of thorn, unharmed. A child’s person is rare stuff, and they were saving it.'],
         ['', 'You walk them back. The schoolmistress counts along the line with her finger, twice, and puts the smallest at the front where she can see her.'],
-        ['Schoolmistress', 'Forty-one. Hands, everybody. We do not let go until we are told.'],
+        ['Schoolmistress', 'All here. Hands, everybody. We don’t let go till we’re told.'],
       ], note: 'A dead schoolmistress keeps the children in the line beyond the door two by two, so each has a hand to hold.' },
-  ], pay(9000), 'Forty-one, two by two.'),
+  ], pay(9000), 'Two by two, and nobody missing.'),
 
   // ---- The Mourning Rift ----
   side('mr_nobody', 'mourningrift.nave', 'Nobody’s Voice', [
     ['', 'One man in the Rift is not looking up. He walks about freely among the others, who cannot move, and he looks worse than any of them.'],
-    ['Pedlar', 'Nobody is singing for me. I listened for a year. I had no wife. I sold needles, village to village. I am the only one here who could leave, and I have nowhere I am wanted.'],
+    ['Pedlar', 'Nobody’s singing for me. I listened for a year. I had no wife. I sold needles, village to village. I’m the only one here who could leave, and I’ve nowhere I’m wanted.'],
     ['Pedlar', 'Jon Tack. Would you say it somewhere? Once would do.'],
   ], [
     { t: 'go', poi: 'mourningrift.cloister', say: 'Take the pedlar’s name to Sister Odile.',
       scene: [
-        ['Sister Odile', 'I have sworn off the reading of names. You have seen what it does.'],
-        ['Sister Odile', 'But it holds only those who are called too hard. One voice, once a day, would not hold a mouse. It would only be company.'],
-        ['', 'She takes her fingers out of her ears. She says, to the black cloth of the wall: Jon Tack, needles. Far off in the Nave, a man stops walking and looks up.'],
-      ], note: 'A pedlar nobody mourned asked to have his name said. Sister Odile says it once a day.' },
-  ], pay(10000), 'Somebody says Jon Tack’s name.'),
+        ['Sister Odile', 'I’ve sworn off the reading of names. You’ve seen what it does.'],
+        ['Sister Odile', 'But it only holds the ones who are called too hard. One voice, once a day, wouldn’t hold a mouse. It’d be company, that’s all. He’d not get far from it, mind.'],
+      ],
+      choice: { id: 'rift', title: 'Jon Tack', sub: 'He asked for his name to be said once. Sister Odile would say it every day.',
+        options: [
+          { id: 'odile', name: 'Ask her to say it every day', desc: 'One voice, once a day. It will hold him a little, and he will have somebody.',
+            scene: [
+              ['', 'She takes her fingers out of her ears. She says, to the black cloth of the wall: Jon Tack, needles. Far off in the Nave, a man stops walking and looks up.'],
+              ['Sister Odile', 'Tomorrow, then. And the day after.'],
+            ], note: 'A pedlar nobody mourned asked to have his name said. Sister Odile says it once a day.' },
+          { id: 'once', name: 'Say it once yourself', desc: 'He asked for once. Say it, and he is free to go, with nobody holding him and nobody waiting.',
+            scene: [
+              ['', 'You say it yourself, once, to the black cloth of the wall: Jon Tack, needles. Far off in the Nave a man stops walking, and looks up, and then goes on toward the far door of the Rift, and through it.'],
+            ], note: 'A pedlar nobody mourned asked to have his name said once. I said it, and he went on through the Rift alone.' },
+        ] } },
+  ], pay(10000), 'Somebody has said Jon Tack’s name.'),
 
   side('mr_feeders', 'mourningrift.cloister', 'What Comes to Grief', [
-    ['Sister Odile', 'There are things in the roof that have nothing to do with us. They come for the sound, as flies come to a kitchen. When a new voice joins, fresh, from a new grave, they drop on it. Somewhere up there a widow feels worse and does not know why.'],
+    ['Sister Odile', 'There’s things in the roof that have nothing to do with us. They come for the sound, as flies come to a kitchen. When a new voice joins, fresh, from a new grave, they drop on it. Somewhere up there a widow feels worse and doesn’t know why.'],
+    ['Sister Odile', 'I say Jon Tack at noon, and nothing else. He comes and stands under the window for it.', 'rift=odile'],
+    ['Sister Odile', 'Your pedlar went out by the far door. I watched him go. Nobody else did.', 'rift=once'],
   ], [
     { t: 'kill', kind: 'night_demon', n: 3, say: 'Kill the night demons that feed in the Rift.',
       scene: [
-        ['Sister Odile', 'Better. You will not have noticed it. I have been listening to this for forty years, and the top line has come clear, like a window wiped.'],
+        ['Sister Odile', 'Better. You’ll not have noticed it. I’ve listened to this since I came down the stair, and the top line’s come clear, like a window wiped.'],
       ], note: 'Night demons in the Mourning Rift fed on the newest grief. They are gone.' },
   ], pay(10000, { items: [{ slot: 'ring', rar: 4 }] }), 'The singing is cleaner.'),
 

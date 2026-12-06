@@ -18,6 +18,7 @@ import { palOf, PAL, CELL } from '../gfx/fx.js';
 import { SPELLS } from '../gfx/spells.js';
 import { STATUS } from '../data/classes.js';
 import { sound, sfx } from '../core/audio.js';
+import { skillArt } from '../ui/art.js';
 
 // The school a plain attack (or a skill with no `el`) is drawn in, by class.
 const CLASS_EL = {
@@ -304,7 +305,7 @@ export class Show {
     const hud = this.b.hud;
     hud.querySelector('.sk-ban')?.remove();
     const P = palOf(L.el), hex = '#' + P.mid.toString(16).padStart(6, '0');
-    const b = el('div', 'sk-ban ' + (u.side === 'foe' ? 'foe' : 'ally') + (L.big >= 2 ? ' ult' : ''), `<small style="color:${u.color}">${esc(u.name)}</small><b>${esc(sk.name)}</b>`);
+    const b = el('div', 'sk-ban ' + (u.side === 'foe' ? 'foe' : 'ally') + (L.big >= 2 ? ' ult' : ''), `${sk.basic || sk.item ? '' : `<img class="ban-ic" src="${skillArt(sk)}" alt="" draggable="false">`}<small style="color:${u.color}">${esc(u.name)}</small><b>${esc(sk.name)}</b>`);
     b.style.setProperty('--el', hex);
     hud.append(b);
     this.ban = { b, u }; // battle.js keeps it over their head

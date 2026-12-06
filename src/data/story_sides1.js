@@ -13,7 +13,7 @@ export const SIDES1 = [
     ['Kit', 'My da’s the one by the split pine. He’s got the red scarf. Mam made it and I did the first bit.'],
     ['Kit', 'Mam says he’s not my da now and I’m not to wave. But he looks at the wall. He does. Can you make him lie down? Then Mam could stop going out to look when she thinks I’m asleep.'],
   ], [
-    { t: 'kill', kind: 'any', n: 3, poi: 'hollow.splitpine', say: 'Find the man in the red scarf at the tree line and put him down.',
+    { t: 'kill', kind: 'any', n: 1, poi: 'hollow.splitpine', say: 'Find the man in the red scarf by the split pine and put him down.',
       scene: [
         ['', 'He is by the split pine, as the boy said. He does not look at the wall. He looks at nothing. The scarf is knitted in a child’s first uneven rows at one end and a woman’s even ones at the other.'],
         ['', 'You bring the scarf back. Kit holds it a while, and then gives it to his mother without being told to.'],

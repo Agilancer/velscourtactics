@@ -202,7 +202,7 @@ export const ACT4 = [
         ['Leif', 'Sir. Private Palehelm. Is Corporal Dane with you? He had the gate tower.', 'hero:leif'],
         ['The Warden', 'Fourth file. He’ll know you. Go on over, Private. I can hold the column a minute. It’s what I’m for.', 'hero:leif'],
       ], note: 'The soldiers who died since the door was shut stand in column on the Long Winter. The Warden of the Border Fort has the keeping of them.' },
-    { t: 'kill', kind: 'any', n: 8, zone: 'longwinter', say: 'Clear the frost things from the Frozen Column.',
+    { t: 'kill', kind: 'any', n: 8, zone: 'longwinter', say: 'Clear the frost things from the Stopped Column.',
       scene: [
         ['', 'The things that live in the cold have been taking soldiers from the edge of the column, the way wolves take from a flock. The Warden counts the files when you are done, twice, and finds no gap.'],
       ] },

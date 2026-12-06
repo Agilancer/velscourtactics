@@ -38,7 +38,7 @@ export const LORE = [
   { id: 'l_underfort_muster', name: 'The Hall of Oaths', at: 'underfort.muster', text: 'Two thousand shields, and under each a peg for a cloak. A few pegs have a second, smaller one beside them, set low. Some of the knights had sons who came to see them sworn.' },
   { id: 'l_marches_works', name: 'The Siege Works', at: 'marches.works', text: 'The rebels dug their lines facing the hill, not the king’s army. They never meant to fight him. They meant to sit down before the door until it was opened, as one sits out a debt.' },
   // beyond the door
-  { id: 'l_threshold_arch', name: 'The Inner Arch', at: 'threshold.arch', text: 'The inside of the arch is worn smooth to the height of a hand, on both sides. Everyone who was ever turned back here put a palm to it first.' },
+  { id: 'l_threshold_arch', name: 'The Waiting Arch', at: 'threshold.arch', text: 'The inside of the arch is worn smooth to the height of a hand, on both sides. Everyone who was ever turned back here put a palm to it first.' },
   { id: 'l_rift_nave', name: 'The Broken Nave', at: 'mourningrift.nave', text: 'There are benches in the Nave, set in rows, with nobody on them. The dead stand. Sitting would be settling in, and none of them will be the first.' },
   { id: 'l_ash_shore', name: 'The Cinder Shore', at: 'ashenplane.shore', text: 'Along the shore someone has pressed a line of handprints into the ash, at the height of a small child. The ash does not hold a shape for long. They are made fresh each day.' },
   { id: 'l_still_eye', name: 'The Eye', at: 'stillwater.eye', text: 'The water at the Eye gives back a face a moment before you lean over it. The drowned will not look. They say it shows the day before, and they have each seen theirs.' },

@@ -9,6 +9,7 @@ import { el, esc } from '../core/util.js';
 import { CLASSES, TREE_SKILLS } from '../data/classes.js';
 import { NODES, EDGES, NODE, ADJ, SECTOR_NAMES, STARTS, LAND_INFO, KEYSTONE_MAX, nodeDesc, treeOf, pointsLeft, pointsSpent, pointsTotal, pathTo, allocate, canRefund, refund, refundCost, respecCost, respec, nextStep, whyNot, keystonesHeld } from '../data/tree.js';
 import { sfx } from '../core/audio.js';
+import { skillPic } from './art.js';
 
 const R = { small: 11, notable: 18, keystone: 25, start: 21 };
 // what a node is about, for its colour: the first stat it gives
@@ -161,7 +162,7 @@ export class TreeView {
   words(nd) {
     const sk = nd.grant && TREE_SKILLS[nd.grant];
     return `<b class="k-${nd.kind}">${esc(nd.name)}</b><small>${nd.kind === 'keystone' ? 'Keystone' : nd.kind === 'notable' ? 'Notable' : nd.kind === 'start' ? `${esc(CLASSES[nd.cls]?.name || '')} begins here` : SECTOR_NAMES[nd.sector] || ''}</small>
-      <p>${esc(nodeDesc(nd))}</p>${sk ? `<p class="teach">Teaches <b>${esc(sk.name)}</b>: ${esc(sk.desc)}</p>` : ''}`;
+      <p>${esc(nodeDesc(nd))}</p>${sk ? `<p class="teach">${skillPic(sk, true)}Teaches <b>${esc(sk.name)}</b>: ${esc(sk.desc)}</p>` : ''}`;
   }
   showTip(nd, e) {
     if (!nd || this.ptrs.size) return this.tip.classList.add('hide');

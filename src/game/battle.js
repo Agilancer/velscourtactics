@@ -27,6 +27,7 @@ import { campLevel, reserveShare, studyBonus } from './camp.js';
 import * as field from './field.js';
 import { plan as tacPlan, intent, threat, isGreat } from './tactics.js';
 import * as enc from './encounter.js';
+import { skillArt } from '../ui/art.js';
 import { note } from './chronicle.js';
 import { heroModel, ground, clinks } from './explore.js';
 import { withOverride, sleep, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
@@ -1006,16 +1007,16 @@ export class Battle {
     this.r.clearHighlights(); this.infoEl.innerHTML = '';
     this.cursor = { x: u.x, z: u.z };
     m.innerHTML = '';
-    const btn = (text, fn, off, sub) => { const b = el('button', 'bt-btn' + (off ? ' off' : ''), esc(text) + (sub ? `<small>${esc(sub)}</small>` : '')); if (!off) b.onclick = () => { sfx.ui(); fn(); }; m.append(b); return b; };
+    const btn = (text, fn, off, sub, sk) => { const b = el('button', 'bt-btn' + (off ? ' off' : '') + (sk ? ' has-ic' : ''), (sk ? `<img class="bt-ic" src="${skillArt(sk)}" alt="" draggable="false">` : '') + esc(text) + (sub ? `<small>${esc(sub)}</small>` : '')); if (!off) b.onclick = () => { sfx.ui(); fn(); }; m.append(b); return b; };
     m.append(el('div', 'bt-who', `<b style="color:${u.color}">${esc(u.name)}</b><span>Lv ${u.lvl} ${esc(CLASSES[u.hero.cls].name)}</span>`));
     btn('Move', () => this.cmdMove(), u.moved || this.moveRange(u) === 0, u.moved ? 'done' : `${this.moveRange(u)} tiles`);
-    btn('Attack', () => this.cmdSkill(u.basic), u.acted);
+    btn('Attack', () => this.cmdSkill(u.basic), u.acted, '', u.basic);
     const can = new Set(this.usable(u));
     if (u.ptsKind) m.append(el('div', 'bt-pts', `${u.ptsKind === 'combo' ? 'Combo' : 'Cadence'} ${'●'.repeat(u.pts)}${'○'.repeat(POINT_MAX - u.pts)}`));
     for (const sk of u.skills) {
       const blood = lifeCost(u, sk), cost = costOf(u, sk), cd = u.cd[sk.id] > 0 ? `ready in ${u.cd[sk.id]}` : '';
       const price = cd || [cost ? `${cost} ${u.rage ? 'rage' : 'mp'}` : '', blood ? `${blood} life` : '', sk.spend ? 'spends points' : ''].filter(Boolean).join(' · ') || 'free';
-      btn(sk.name, () => this.cmdSkill(sk), u.acted || !can.has(sk), price).title = sk.desc || '';
+      btn(sk.name, () => this.cmdSkill(sk), u.acted || !can.has(sk), price, sk).title = sk.desc || '';
     }
     for (const id in ITEM_SKILLS) if (this.st.consum[id] > 0) btn(CONSUMABLES[id].name, () => this.cmdSkill(ITEM_SKILLS[id]), u.acted, 'x' + this.st.consum[id]).title = CONSUMABLES[id].desc;
     btn('Wait', () => this.afterActionForce());

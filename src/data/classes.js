@@ -1,7 +1,8 @@
 // The sixteen classes of VELSCOUR, turned from an action game's trees into a tactics kit, and the Ninja, this game's own.
 // Names, descriptions, colours, attributes and weapons are VELSCOUR's (its src/data/classes.js);
-// each class keeps four skills from its own trees (levels 1, 3, 6 and 10), and has four more that only the
-// tactics game has (levels 2, 4, 8 and 13), built on the board: pushes, lines, traps, turn order.
+// each class keeps skills from its own trees and has more that only the tactics game has, built on the board: pushes,
+// lines, traps, turn order. Sixteen a class, one at each of SKILL_LEVELS (the first eight by level 24, the last at 160).
+// The two last of each class are its own: no other class's two latest work the same way.
 //
 // A skill: r = [min,max] range in tiles, aoe = radius of the blast, at = who it's aimed at (enemy | ally | self |
 // tile | fallen), kind = phys | magic | heal | buff | debuff | summon | trap | cleanse | revive | tempo,
@@ -11,7 +12,7 @@
 // push / pull (tiles), chain (jumps on to that many more), execute (double on anyone under that share of life),
 // delay (puts their turn back), tempo (brings an ally's forward), trap ({ kind, pow, el, aoe, st }), hpCost
 // (a share of the user's own life), allyHeal, rage, summon.
-// From level 18 on (MORE, below) a skill may also: leave ground that works on whoever starts a turn there
+// From level 32 on (MORE, below) a skill may also: leave ground that works on whoever starts a turn there
 // (`zone: { el, turns, r, pow, st, heal }`), raise a wall (kind 'wall', `wall: { n, turns }`), lay a shield that soaks
 // harm (`shield`: its strength against the caster's own), leave a mark that bursts some turns on (`mark: [turns, pow]`),
 // draw everyone near the aimed tile in before it lands (`pullAll`: how far out), run the whole field in a line
@@ -302,7 +303,7 @@ export const CLASSES = {
   },
 };
 
-// ---- the second eight: levels 18 to 115. A hero comes to know sixteen and takes eight into a fight (the bar). ----
+// ---- the second eight: levels 32 to 160. A hero comes to know sixteen and takes eight into a fight (the bar). ----
 const MORE = {
   paladin: [
     S('holy_shield', 'Plate of Light', 32, 14, [0, 3], 0, 'ally', 'buff', 0, { st: ['guard', 2, 1], shield: 1.6, anim: 'bless' }, 'A plate of light over one friend. It soaks harm first, and they take less while it holds.'),
@@ -382,7 +383,7 @@ const MORE = {
     S('death_strike', 'Toll Taken', 88, 22, [1, 1], 0, 'enemy', 'phys', 1.9, { spend: true, el: 'blood', drain: 0.6, anim: 'smite' }, 'A heavy blow. More than half the harm it does comes back as life. Spends all Runes: a quarter harder for each point.'),
     S('gorefiends_grasp', 'Drag Them Under', 108, 28, [1, 5], 1, 'enemy', 'magic', 0.9, { el: 'shadow', pullAll: 3, st: ['slow', 2, 1], anim: 'cast' }, 'Everything within three tiles of the aimed spot is dragged in to it, then struck and slowed.'),
     S('soul_reaper', 'Last Rites', 132, 30, [1, 1], 0, 'enemy', 'phys', 2.2, { el: 'shadow', execute: 0.35, mark: [2, 1.2], anim: 'smite' }, 'Doubled on anything under a third of its life. Whatever lives through it is marked, and the mark bursts in two turns.'),
-    S('apocalypse', 'The Year Without Summer', 160, 44, [0, 0], 2, 'self', 'magic', 1.7, { el: 'cold', pullAll: 5, st: ['freeze', 1, 0.45], cd: 6, anim: 'wave' }, 'Winter with the knight at the heart of it. Everything within five tiles is dragged in close, then struck, and some of it freezes solid.'),
+    S('apocalypse', 'The Year Without Summer', 160, 44, [1, 5], 2, 'enemy', 'magic', 1.7, { el: 'cold', pullAll: 4, st: ['freeze', 1, 0.45], cd: 6, anim: 'wave' }, 'Winter, dropped on one of them. Everything within four tiles of it is dragged in close, then struck, and some of it freezes solid.'),
   ],
   arcane_sorcerer: [
     S('arcane_orb', 'Bright Sphere', 32, 14, [1, 5], 1, 'enemy', 'magic', 1.3, { el: 'arcane', anim: 'bolt' }, 'A slow bright sphere that bursts where it is sent.'),
@@ -412,7 +413,7 @@ const MORE = {
     S('symphony_of_storms', 'Symphony of Storms', 88, 24, [1, 5], 0, 'enemy', 'magic', 1.3, { el: 'storm', chain: 4, st: ['shock', 2, 0.7], build: 1, anim: 'ballad' }, 'Thunder to the beat. It strikes one and jumps to four more. Builds Cadence.'),
     S('rhapsody', 'Rhapsody', 108, 28, [0, 0], 2, 'self', 'heal', 1.4, { shield: 0.8, anim: 'ballad' }, 'Mends everyone near and leaves each of them a shield.'),
     S('crescendo', 'Crescendo', 132, 30, [0, 0], 2, 'self', 'magic', 1.3, { el: 'sound', spend: true, push: 1, anim: 'strum' }, 'Spends all Cadence. Everything near is struck, a quarter harder for each point, and thrown back a step.'),
-    S('grand_finale', 'The Grand Finale', 160, 44, [1, 5], 2, 'enemy', 'magic', 1.6, { el: 'sound', spend: true, pullAll: 4, st: ['stun', 1, 0.5], cd: 5, anim: 'ballad' }, 'Spends all Cadence. Everyone within four tiles of the spot is drawn in to hear it, then struck, a quarter harder for each point, and half of them are stunned.'),
+    S('grand_finale', 'The Grand Finale', 160, 44, [0, 0], 3, 'self', 'magic', 1.5, { el: 'sound', spend: true, st: ['stun', 1, 0.5], allyHeal: 0.8, cd: 5, anim: 'ballad' }, 'Spends all Cadence. The whole song at once: everything of theirs within three tiles is struck, a quarter harder for each point, and some of it stunned, and every friend in earshot is mended.'),
   ],
   slime_lord: [
     S('slime_pool', 'Slime Pool', 32, 12, [1, 4], 1, 'enemy', 'magic', 0.8, { el: 'acid', zone: { el: 'acid', turns: 3, r: 1, pow: 0.6, st: ['slow', 2, 1] }, anim: 'bolt' }, 'A pool of acid that stays for three turns. Whoever starts a turn in it is burned and slowed.'),
