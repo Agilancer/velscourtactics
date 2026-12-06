@@ -6,7 +6,8 @@
 //   - hazards: tiles that do something to whoever stands on them when their turn comes
 // The AI reads all of it through Battle.badTiles and the marks on units (courier, ward): tactics.js.
 import { manhattan, pick, esc } from '../core/util.js';
-import { ZOMBIES, KIND, LORD_KIT, ELITE, eliteChance } from '../data/enemies.js';
+import { ZOMBIES, KIND, LORD_KIT, ZONE_KIT, ELITE, eliteChance } from '../data/enemies.js';
+import { BOSS_LINES, HOLLOW_LORDS } from '../data/story_lore.js';
 import { growth, diffOf } from '../data/scale.js';
 import { STATUS } from '../data/classes.js';
 import { STRAYS, RUNNER } from '../data/cast.js';
@@ -89,10 +90,21 @@ function freeNear(b, x, z, n = 1, far = 6) {
   return out;
 }
 
+// A lord's kit: its kind's own, or for a zone's keeper the zone's (ZONE_KIT), and the words the story gives it.
+function lordKit(z) {
+  const zone = z.boss && z.zone, base = (zone && ZONE_KIT[zone]) || LORD_KIT[z.id];
+  if (!base) return null;
+  const cry = (zone && BOSS_LINES[zone]?.cry) || HOLLOW_LORDS[z.id]?.cry || base.cry;
+  return cry === base.cry ? base : { ...base, cry };
+}
+
 export function setup(b) {
   const kind = b.opts.kind || 'rout', o = (b.goal = { kind, ...GOALS[kind] });
   const foes = b.units.filter((u) => u.side === 'foe'), L = b.origin;
-  for (const u of foes) if (LORD_KIT[u.zdef.id]) { u.kit = LORD_KIT[u.zdef.id]; u.lord = true; u.phase = 0; u.windT = 2; u.lordTurns = 0; }
+  for (const u of foes) {
+    const kit = lordKit(u.zdef);
+    if (kit) { u.kit = kit; u.lord = true; u.phase = 0; u.windT = 2; u.lordTurns = 0; }
+  }
   if (kind === 'ambush') for (const u of foes) u.ct = 100 + Math.random() * 20;
   if (kind === 'courier') {
     const c = [...foes].sort((a, c2) => c2.s.spd - a.s.spd)[0];

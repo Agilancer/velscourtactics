@@ -8,6 +8,7 @@
 // flag that opens it whatever else), tag ('v' or 't', never both), pois [{ id, name, at }], chests, packs, rest }.
 // Ids are fixed: quests, saves and the other data key off them.
 import { KIND, ZOMBIES } from '../data/enemies.js';
+import { BOSS_LINES } from '../data/story_lore.js';
 
 // kinds: land mountain desert cave dungeon keep fortress plane city (and `first` for the Hollow's own map)
 export const ENCLOSED = new Set(['cave', 'dungeon', 'fortress']);
@@ -109,6 +110,8 @@ const HOLLOW = { id: 'hollow', name: 'Herrington Hollow', sub: 'Forty roofs, one
   pois: [P('hollow.well', 'The Well', 'well'), P('hollow.inn', 'The Last Toll', 'inn'), P('hollow.crypt', 'The Old Crypt', 'crypt'), P('hollow.hill', 'The Hill', 'hill')] };
 
 export const ZONES = [HOLLOW, ...NORTH, ...EAST, ...SOUTH, ...WEST, ...MIDDLE, ...PLANES];
+// the story names whoever holds each zone (story_lore.js BOSS_LINES); the Long Dark's keepers keep their own
+for (const z of ZONES) if (z.boss && BOSS_LINES[z.id]) z.boss.name = BOSS_LINES[z.id].name;
 export const ZONE = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 // the chains by where they hang off the Hollow: a road end, the under-road, the door in the hill
 export const CHAINS = { n: NORTH, e: EAST, s: SOUTH, w: WEST, under: MIDDLE, door: PLANES };

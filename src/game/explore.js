@@ -159,7 +159,7 @@ export class Explore {
   addFoe(id, kind, level, x, zz, n = 0, m = null) {
     const { world, r, st } = this.g, rival = st.rivals?.[id];
     // a zone's boss is its kind with a name of its own, and is not coming back (Battle keeps `boss` down for good)
-    const z = m?.boss ? { ...ZOMBIES[kind], boss: true, ambush: false, name: m.name || ZOMBIES[kind].name } : ZOMBIES[kind];
+    const z = m?.boss ? { ...ZOMBIES[kind], boss: true, ambush: false, name: m.name || ZOMBIES[kind].name, zone: world.zone?.id || null } : ZOMBIES[kind];
     const model = withOverride(foeKey(z, n), () => makeZombie(z), { asleep: true });
     setGear(model, foeGear(z.id, n));
     setSide(model, 'foe');

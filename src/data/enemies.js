@@ -550,6 +550,27 @@ export const LORD_KIT = {
     cry: ['The Dead Dragon opens its jaws and the cold comes out.', 'The Dead Dragon lifts its head. The throne room stirs.', 'Frost grows on the salt.'] },
 };
 
+// The zones' own keepers whose kind has no kit of its own (a bone knight castellan, a goblin king, the King himself):
+// keyed by zone id, the same shape as LORD_KIT. Their three cries come from the story (story_lore.js BOSS_LINES).
+export const ZONE_KIT = {
+  karnhold: { big: S('hall_sweep', 'The Host’s Stroke', 0, [0, 5], 2, 'tile', 'phys', 2.1, { st: ['bleed', 3, 1] }), adds: ['ghoul', 'plague_knight'], hazard: 'rime' },
+  deeps: { big: S('undermine', 'Undermine', 0, [0, 5], 2, 'tile', 'phys', 2.2, { st: ['stun', 1, 0.6] }), adds: ['spider', 'kobold_armored'], hazard: 'slow' },
+  glasssea: { big: S('drought', 'Drought', 0, [0, 5], 2, 'tile', 'magic', 2.1, { st: ['weaken', 3, 1] }), adds: ['husk', 'slinger'], hazard: 'weaken' },
+  warrens: { big: S('the_heap_falls', 'The Heap Falls', 0, [0, 5], 2, 'tile', 'phys', 2.1, { st: ['stun', 1, 0.5] }), adds: ['goblin', 'kobold'], hazard: 'slow' },
+  vaults: { big: S('crushing_tide', 'Crushing Tide', 0, [0, 5], 2, 'tile', 'phys', 2.2, { st: ['slow', 2, 1] }), adds: ['drowner', 'crab'], hazard: 'slow' },
+  emberroad: { big: S('runaway_tub', 'The Runaway Tub', 0, [0, 5], 2, 'tile', 'phys', 2.2, { st: ['stun', 1, 0.6] }), adds: ['cinder', 'slagback'], hazard: 'burn' },
+  redoubt: { big: S('shoulder_of_the_gate', 'Shoulder of the Gate', 0, [0, 5], 2, 'tile', 'phys', 2.2, { st: ['stun', 1, 0.6] }), adds: ['plague_knight', 'ghoul'], hazard: 'burn' },
+  foundry: { big: S('the_pour', 'The Pour', 0, [0, 5], 2, 'tile', 'magic', 2.3, { el: 'fire', st: ['burn', 3, 1] }), adds: ['slagback', 'evil_wizard'], hazard: 'burn' },
+  kingsroad: { big: S('the_ledger_closed', 'The Ledger Closed', 0, [0, 5], 2, 'tile', 'phys', 2.2, { st: ['root', 2, 1] }), adds: ['bone_knight', 'ghoul'], hazard: 'root' },
+  carrowsewers: { big: S('backflow', 'Backflow', 0, [0, 5], 2, 'tile', 'magic', 2.2, { el: 'poison', st: ['poison', 4, 1] }), adds: ['drowner', 'leechmother'], hazard: 'poison' },
+  playhouse: { big: S('the_last_act', 'The Last Act', 0, [0, 5], 2, 'tile', 'magic', 2.3, { el: 'shadow', st: ['fear', 2, 1] }), adds: ['mannequin', 'mannequin'], hazard: 'burn' },
+  kingsbarrow: { big: S('sentence', 'Sentence', 0, [0, 5], 2, 'tile', 'magic', 2.3, { el: 'shadow', st: ['curse', 3, 1] }), adds: ['bone_knight', 'ghoul'], hazard: 'blind' },
+  underfort: { big: S('down_the_line', 'Down the Line', 0, [0, 5], 2, 'tile', 'phys', 2.3, { st: ['bleed', 3, 1] }), adds: ['dread_lancer', 'dread_lancer'], hazard: 'burn' },
+  redcourt: { big: S('silence_in_court', 'Silence in Court', 0, [0, 5], 2, 'tile', 'magic', 2.3, { st: ['silence', 2, 1] }), adds: ['dread_knight', 'dread_lancer'], hazard: 'root' },
+  lastdoor: { big: S('keepers_stroke', 'The Keeper’s Stroke', 0, [0, 5], 2, 'tile', 'phys', 2.4, { st: ['stun', 1, 0.7] }), adds: ['possessed_knight', 'dread_knight'], hazard: 'burn' },
+  seat: { big: S('what_was_taken', 'What Was Taken', 0, [0, 6], 2, 'tile', 'magic', 2.6, { el: 'shadow', st: ['weaken', 3, 1] }), adds: ['dread_knight', 'dread_lancer'], hazard: 'curse' },
+};
+
 // A name for one of the dead that has put the party down (a score to settle: main.js makeRival). First a name the
 // Hollow would give it, then what it is.
 export const RIVAL_NAMES = ['Old Mourn', 'Tallow', 'The Widower', 'Gristle', 'Nine-Fingers', 'Mother Rook', 'The Verger', 'Sexton', 'Pall', 'Candlewick', 'The Beadle', 'Lichgate', 'Dregs', 'Hobnail', 'The Last Guest', 'Churchyard Tom'];

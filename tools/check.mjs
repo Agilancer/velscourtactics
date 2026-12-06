@@ -326,6 +326,10 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
   for (const l of LORE) { condOk(l.when, l.id); if (ZONE[l.at.split('.')[0]].tag === 'v') ok(!/\bbells?\b|\bringers?\b/i.test(l.text), `${l.id}: lore in a place of the king's speaks of the ringers`); }
   for (const id in STORY_NPCS) { const n = STORY_NPCS[id]; ok(ZONE[n.zone] && (!n.poi || poiOk(n.poi)), `story npc ${id} stands somewhere`); }
   for (const id in BOSS_LINES) ok(ZONE[id] && BOSS_LINES[id].cry.length === 3, `boss lines for ${id}`);
+  // every zone's keeper fights as a lord: its kind's kit, or the zone's own
+  { const { ZONE_KIT } = await import('../src/data/enemies.js');
+    for (const z of ZONES) if (z.boss) ok(ZONE_KIT[z.id] || LORD_KIT[z.boss.kind], `${z.id}: its keeper has a lord's kit`);
+    for (const id in ZONE_KIT) { const k = ZONE_KIT[id]; ok(ZONE[id]?.boss && k.big && STATUS[k.hazard] && k.adds.every((a) => KIND[a] != null), `zone kit ${id}`); } }
   // the words: the V and T rule, and none of the habits the story was told to keep out of it
   const all = [];
   (function walk(v, where) { if (typeof v === 'string') all.push([v, where]); else if (v && typeof v === 'object') for (const k in v) walk(v[k], where + '.' + k); })(S, 'story');
