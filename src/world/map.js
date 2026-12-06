@@ -439,6 +439,26 @@ export function buildWorld(seed = 4013) {
   }
   const crypt = buildCrypt();
 
+  // where each road leaves the map: on the far roads (north, west) a gate over it, two tiles in; on the near ones a
+  // cairn either side and a milestone (world/backdrop.js puts them up). Their feet are blocked and kept clear of trees.
+  const gates = [];
+  {
+    const end = { n: [roadN(2), 2, 0, 1, true], w: [2, roadW(2), 1, 0, true], s: [roadS(N - 3), N - 3, 0, -1, false], e: [N - 3, roadE(N - 3), -1, 0, false] };
+    for (const side in end) {
+      const [x, z, fx, fz, far] = end[side], px = fz ? 1 : 0, pz = fx ? 1 : 0;
+      const feet = far ? [2, 3, -2, -3] : [2, -2], g = { side, x, z, far, rot: fz ? 0 : Math.PI / 2, posts: [], stone: [x + px * 3 + fx, z + pz * 3 + fz] };
+      for (const t of trees) {
+        if (t.felled || Math.abs((t.x - x) * px + (t.z - z) * pz) >= 4.5 || Math.abs((t.x - x) * fx + (t.z - z) * fz) >= 2.5) continue;
+        t.felled = true;
+        for (let dz = 0; dz < t.size; dz++) for (let dx = 0; dx < t.size; dx++) block[I(t.x + dx, t.z + dz)] = 0;
+      }
+      for (const s of feet) { const X = x + px * s, Z = z + pz * s; if (!far) g.posts.push([X, Z]); if (inMap(X, Z) && !road[I(X, Z)]) block[I(X, Z)] = 1; }
+      if (!far && inMap(...g.stone) && !road[I(...g.stone)]) block[I(...g.stone)] = 1;
+      gates.push(g);
+    }
+  }
+
+
   // --- what you can reach on foot from the start ---
   const flood = () => {
     const reach = new Uint8Array(N * N);
@@ -581,7 +601,7 @@ export function buildWorld(seed = 4013) {
   packs.push({ x: crypt.x, z: crypt.z, tier: 4, region: 0, crypt: true, members: CRYPT_PACK.map(([id, level], k) => ({ ...crypt.spots[k], kind: KIND[id], level })) });
 
   return {
-    N, seed, type, h, block, road, reach, region, trees, buildings, well, board, decor, knolls, chests, packs, props, places, start, lisandraSpot, crypt,
+    N, seed, type, h, block, road, reach, region, trees, buildings, well, board, decor, knolls, chests, packs, props, places, start, lisandraSpot, crypt, gates,
     I, inMap, inTown, depthOf, roads: { n: roadN, s: roadS, e: roadE, w: roadW },
     regionAt(x, z) { return REGIONS[inMap(x, z) ? region[I(x, z)] : 0]; },
     walkable(x, z) { return inMap(x, z) && !block[I(x, z)]; },

@@ -188,7 +188,14 @@ export class Explore {
     setSide(model, 'foe');
     model.position.set(x, world.y(x, zz), zz);
     model.rotation.y = Math.random() * 6.28;
+    // (a boss stands half as tall again as the tallest of its zone's dead, a dragon, the crab or the last king twice;
+    // a boss the zone names as a giant is as big as it says)
     if (m?.giant) model.scale.multiplyScalar(m.giant);
+    else if (m?.boss) {
+      const tall = Math.max(1, ...(world.zone?.foes || []).map((k) => ZOMBIES[KIND[k] ?? k]?.scale || 1));
+      const big = /dragon|crab|hydra/.test(z.id) || world.zone?.id === 'seat' ? 2 : 1.5;
+      model.scale.multiplyScalar(Math.max(1, Math.min(2.6, tall * big / (z.scale || 1))));
+    }
     model.add(shadowDisc(0.34 * z.scale));
     if (z.ambush && !rival) setAnim(model, 'dead');             // lurkers lie in the needles
     if (rival) {

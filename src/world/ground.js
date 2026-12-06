@@ -564,7 +564,11 @@ export function buildGround(r, shared) {
   };
   const walls = w.wall;
   const soft = (i) => !wet(i) && !PAVED.has(vis[i]) && !NONE(vis[i]);
-  const joins = (i, j) => H[i] === H[j] || (JOIN > 0 && Math.abs(H[i] - H[j]) <= JOIN && soft(i) && soft(j));
+  // (the rough country past a zone's bounds, where nobody walks, rolls: it slopes over steps of up to six)
+  const B = JOIN && w.bounds, out = (i) => { const x = i % N, z = (i / N) | 0; return x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1; };
+  // (and rock nobody can stand on, inside them, over steps of up to four: only where the walk climbs is it a cliff)
+  const still = (i) => w.block?.[i] && !w.reach?.[i];
+  const joins = (i, j) => H[i] === H[j] || (JOIN > 0 && Math.abs(H[i] - H[j]) <= (B && out(i) && out(j) ? 6 : still(i) && still(j) ? 4 : JOIN) && soft(i) && soft(j));
 
   // a corner's shade: darker under anything that rises over it (not ground it slopes up into)
   const corner = (x, z, cx, cz) => {
@@ -785,7 +789,7 @@ export function buildGround(r, shared) {
     // Mx (0.5,0), K (0.5,0.5), Mz (0,0.5): barycentric over the outer half
     return q.ho[0] * (1 - 2 * dz) + q.ho[1] * (2 * dx + 2 * dz - 1) + q.ho[2] * (1 - 2 * dx);
   };
-  return { vis, pending, maps: fshared, surf, smooth: !!JOIN };
+  return { vis, pending, maps: fshared, surf, smooth: !!JOIN, fade: fadeAt, skirt };
 }
 
 // Each frame until they're all in: a texture whose picture has come gets its repeat from its shape.

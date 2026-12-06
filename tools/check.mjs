@@ -204,6 +204,7 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
 // ---- the world's zones (world/zones.js, world/build.js): each one made and walked ----
 { const { ZONES, ZONE, CHAINS, PENDING, KINGS_MEN, BELLS, canEnter, zoneOf, instFor } = await import('../src/world/zones.js');
   const { buildZone } = await import('../src/world/build.js');
+  const { kitPick, wallKeys } = await import('../src/world/kitmap.js'), kitUsed = new Set();
   const known = (id) => KIND[id] != null || PENDING[id];
   const say = console.warn; console.warn = () => {};                   // (kindOf says once which kinds are stand-ins: listed below instead)
   const pend = new Set(), out = new Set(w.packs.flatMap((p) => p.members.map((m) => m.kind))); let packs = 0;
@@ -242,10 +243,18 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
     } else ok(w.waystone && w.exits.length === 6, 'the Hollow has its waystone and six ways out');
     packs += w.packs.length;
     for (const p of w.packs) for (const m of p.members) out.add(m.kind);
+    // the prop kit: every piece placed (world/kitmap.js says which piece each thing is), and V's and T's apart
+    const keys = new Set(wallKeys(w)); if (w.waystone) keys.add('travel_waystone');
+    for (const p of w.kit) { const k = kitPick(p, w); if (k) keys.add(k[0]); }
+    for (const k of keys) kitUsed.add(k);
+    ok(!keys.has('keep_banner_red') || z.tag === 'v', `${inst}: V's banner only where the zone is V's`);
+    ok(!['keep_banner_pale', 'plane_bell_frame', 'plane_great_bell'].some((k) => keys.has(k)) || z.tag === 't', `${inst}: T's bells and banners only where the zone is T's`);
     void t0;
   }
   function buildZoneOnce(id) { buildZoneOnce.c ||= {}; return (buildZoneOnce.c[id] ||= buildZone(id)); }
   console.warn = say;
+  { const cat = JSON.parse(readFileSync(new URL('../assets/props/kit/catalog.json', import.meta.url), 'utf8')).map((e) => e.key), unused = cat.filter((k) => !kitUsed.has(k));
+    ok(!unused.length, `every piece of the prop kit stands somewhere in the world: unused ${unused.length}: ${unused.join(', ')}`); }
   ok(ZOMBIES.every((z, k) => out.has(k)), 'every kind of the dead stands somewhere in the world: missing ' + ZOMBIES.filter((z, k) => !out.has(k)).map((z) => z.id));
   // the gates: nothing past the Hollow at the start; a road opens with its lord down; the debug flag opens all
   const st0 = { flags: {}, zones: {}, kills: {}, heroes: { a: { lvl: 1 } }, party: ['a'] };

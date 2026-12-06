@@ -94,9 +94,9 @@ void main() {
   float a = texture2D(uNoise, p + vec2(uTime * 0.005, uTime * 0.003)).r, b = texture2D(uNoise, p * 2.1 - vec2(uTime * 0.008, -uTime * 0.002)).g;
   float c = texture2D(uNoise, p * 0.37 + 0.3 + vec2(0.0, uTime * 0.002)).b, d = texture2D(uNoise, p * 4.7 + vec2(uTime * 0.012, 0.0)).r;
   // the crust: plates where the noise is high, the melt in the seams between them
-  float plate = smoothstep(0.42, 0.62, a * 0.7 + c * 0.45 + d * 0.15), seam = 1.0 - smoothstep(0.0, 0.11, abs(b - 0.5) + plate * 0.08);
-  float heat = clamp((1.0 - plate) * 0.85 + seam * 0.7, 0.0, 1.0);
-  vec3 crust = mix(vec3(0.05, 0.025, 0.02), vec3(0.16, 0.06, 0.035), d);
+  float plate = smoothstep(0.5, 0.7, a * 0.7 + c * 0.4 + d * 0.15), seam = 1.0 - smoothstep(0.0, 0.13, abs(b - 0.5) + plate * 0.06);
+  float heat = clamp((1.0 - plate) * 0.85 + seam * 0.75 + 0.12 * smoothstep(0.55, 0.8, d), 0.0, 1.0);
+  vec3 crust = mix(vec3(0.09, 0.035, 0.022), vec3(0.22, 0.085, 0.04), d);
   vec3 melt = mix(vec3(0.55, 0.09, 0.02), vec3(0.92, 0.38, 0.07), heat * heat);
   vec3 col = mix(crust, melt, heat) * (0.92 + 0.08 * sin(uTime * 1.1 + vP.x * 0.5 + vP.y * 0.35));
   gl_FragColor = vec4(min(col, vec3(0.94, 0.55, 0.22)), 1.0);
@@ -111,11 +111,15 @@ if (aCut.z > -50.0) {
   vec2 d = aCut.xy - uFocus.xz;
   float along = (d.x + d.y) * 0.5, side = abs(d.x - d.y) * 0.5;
   float hide = step(-0.75, along) * step(along, uFocus.w) * step(side, 3.2 + along * 0.25);
+  // (what is cut away leaves its top face up: a cap lit from above, not the sides folded flat)
+  #ifndef FLAT_SHADED
+  if (hide > 0.5 && transformed.y > aCut.z + 0.001) vNormal = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+  #endif
   transformed.y = mix(transformed.y, min(transformed.y, aCut.z), hide);
 }`;
 function cutMat(mat, focus) {
   mat.onBeforeCompile = (sh) => { sh.uniforms.uFocus = focus; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CUT_VERT); };
-  mat.customProgramCacheKey = () => 'wallcut1';
+  mat.customProgramCacheKey = () => 'wallcut2';
   return mat;
 }
 // The rock of a cave, painted from three sides by its own slope (no stretched picture on a cliff), banded with
@@ -561,7 +565,7 @@ export function buildStructures(r, shared) {
         const [sx, , sz] = scaleOf(p, pick[1], null);
         shade.push([p.x, p.z, yAt(p.x, p.z), e.size[0] * sx * 1.25 + 0.3, e.size[2] * sz * 1.25 + 0.3, rotOf(p, pick[1])]);
       }
-      const solo = pick[1].own || p.bell || p.hung || p.brought;
+      const solo = pick[1].own || p.own || p.bell || p.hung || p.brought;
       const gk = pick[0] + '|' + JSON.stringify(pick[1]) + (solo ? '|' + groups.size : '');
       if (!groups.has(gk)) groups.set(gk, { key: pick[0], o: pick[1], list: [], solo });
       groups.get(gk).list.push(p);

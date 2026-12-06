@@ -20,17 +20,17 @@ const chain = (act, sides, list) => list.map((z, k) => ({ ...z, act: z.act ?? ac
 
 const NORTH = chain(2, ['s', 'n'], [
   Z('frostgate', 'Frostgate Pass', 'The road goes up. Nothing else does', 'mountain', 'alpine', 20, 27, [132, 150], ['kobold', 'werewolf', 'harpy'], 'werewolf', { kind: 'harpy_queen' },
-    { pois: [P('frostgate.shrine', 'The Wayside Shrine', 'camp'), P('frostgate.bridge', 'The Rope Bridge', 'bridge'), P('frostgate.eyrie', 'The Eyrie', 'arena')] }),
+    { plan: { road: 'switchback' }, pois: [P('frostgate.shrine', 'The Wayside Shrine', 'camp'), P('frostgate.bridge', 'The Rope Bridge', 'bridge'), P('frostgate.eyrie', 'The Eyrie', 'arena')] }),
   Z('karnhold', 'Karn Hold', 'The garrison never left', 'keep', 'keep_cold', 27, 34, [150, 200], ['ghoul', 'bone_knight', 'plague_knight'], 'plague_knight', { kind: 'bone_knight', name: 'Castellan Orrin Karn' },
     { pois: [P('karnhold.gate', 'The Gatehouse', 'gate'), P('karnhold.hall', 'The Great Hall', 'arena'), P('karnhold.undercroft', 'The Undercroft', 'undercroft'), P('karnhold.chapel', 'The Garrison Chapel', 'chapel')] }),
   Z('deeps', 'The Deeps', 'Cold water, and something turning in it', 'cave', 'icecave', 34, 42, [132, 140], ['spider', 'kobold_armored', 'worm'], 'kobold_armored', { kind: 'worm', name: 'The Old Borer' },
     { pois: [P('deeps.falls', 'The Frozen Falls', 'pool'), P('deeps.nest', 'The Nest', 'side'), P('deeps.bore', 'The Bore', 'arena')] }),
   Z('skyreach', 'The Skyreach', 'Where the bell was carried, and by whom', 'mountain', 'peak', 42, 50, [140, 156], ['harpy', 'dragonling', 'goatman'], 'goatman', { kind: 'dragon_black' },
-    { tag: 't', bell: 'north', pois: [P('skyreach.stair', 'The Thousand Steps', 'camp'), P('skyreach.belfry', 'The High Belfry', 'side'), P('skyreach.roost', 'The Roost', 'arena')] }),
+    { plan: { road: 'switchback', step: [5, 8], fork: true }, tag: 't', bell: 'north', pois: [P('skyreach.stair', 'The Thousand Steps', 'camp'), P('skyreach.belfry', 'The High Belfry', 'side'), P('skyreach.roost', 'The Roost', 'arena')] }),
 ]);
 const EAST = chain(2, ['w', 'e'], [
   Z('glasssea', 'The Glass Sea', 'Sand that remembers being a city', 'desert', 'dunes', 20, 27, [150, 132], ['husk', 'slinger', 'kobold'], 'slinger', { kind: 'possessed_knight', name: 'The Dry King’s Heir' },
-    { tag: 'v', pois: [P('glasssea.oasis', 'The Last Well', 'oasis'), P('glasssea.ruin', 'The Buried Gate', 'ruin'), P('glasssea.court', 'The Heir’s Court', 'arena')] }),
+    { plan: { road: 'bend', fork: true }, tag: 'v', pois: [P('glasssea.oasis', 'The Last Well', 'oasis'), P('glasssea.ruin', 'The Buried Gate', 'ruin'), P('glasssea.court', 'The Heir’s Court', 'arena')] }),
   Z('warrens', 'The Warrens', 'Dug by small hands, a long time', 'cave', 'warren', 27, 34, [136, 128], ['goblin', 'kobold', 'spider'], 'kobold', { kind: 'goblin', name: 'King Under the Sand', look: 'goblin_red_armored' },
     { pois: [P('warrens.market', 'The Thieves’ Market', 'side'), P('warrens.cistern', 'The Cistern', 'pool'), P('warrens.throne', 'The Heap', 'arena')] }),
   Z('asur', 'Sunken Asur', 'The sand took the streets. The cellars kept', 'dungeon', 'sandcrypt', 34, 42, [128, 144], ['mannequin', 'necromancer', 'ghoul'], 'necromancer', { kind: 'necro_lord' },
@@ -48,21 +48,21 @@ const SOUTH = chain(2, ['n', 's'], [
   Z('sporehold', 'Sporehold', 'It grows on what is left of them', 'cave', 'fungal', 34, 42, [128, 136], ['possessed', 'child', 'spider'], 'possessed', { kind: 'flesh_demon' },
     { pois: [P('sporehold.garden', 'The Pale Garden', 'side'), P('sporehold.nursery', 'The Nursery', 'pool'), P('sporehold.heart', 'The Heart', 'arena')] }),
   Z('tidewrack', 'The Tidewrack Coast', 'The sea gives back what it cannot use', 'land', 'coast', 42, 50, [150, 140], ['crab', 'harpy', 'werebat'], 'werebat', { kind: 'bone_hydra' },
-    { tag: 't', bell: 'south', pois: [P('tidewrack.wreck', 'The Wreck', 'ruin'), P('tidewrack.light', 'The Dead Light', 'camp'), P('tidewrack.strand', 'The Bell Strand', 'arena')] }),
+    { plan: { road: 'bend', fork: true }, tag: 't', bell: 'south', pois: [P('tidewrack.wreck', 'The Wreck', 'ruin'), P('tidewrack.light', 'The Dead Light', 'camp'), P('tidewrack.strand', 'The Bell Strand', 'arena')] }),
 ]);
 const WEST = chain(2, ['e', 'w'], [
   Z('emberroad', 'The Ember Road', 'The line went on. So did the fire', 'land', 'volcanic', 20, 27, [150, 136], ['cinder', 'slagback', 'dragonling'], 'slagback', { kind: 'ogre', name: 'Garran the Hauler' },
-    { pois: [P('emberroad.halt', 'Slag Halt', 'ruin'), P('emberroad.camp', 'The Haulers’ Camp', 'camp'), P('emberroad.yard', 'The Breaking Yard', 'arena')] }),
+    { plan: { road: 'lake' }, pois: [P('emberroad.halt', 'Slag Halt', 'ruin'), P('emberroad.camp', 'The Haulers’ Camp', 'camp'), P('emberroad.yard', 'The Breaking Yard', 'arena')] }),
   Z('redoubt', 'The Redoubt', 'Built to hold. It is still holding', 'fortress', 'fort', 27, 34, [124, 148], ['plague_knight', 'armored_giant', 'ghoul'], 'armored_giant', { kind: 'armored_giant', name: 'The Gate Captain' },
     { plan: { layout: 'gallery', hall: 'hall' }, pois: [P('redoubt.muster', 'The Muster Hall', 'hall'), P('redoubt.span', 'The Long Span', 'bridge'), P('redoubt.armoury', 'The Armoury', 'wing'), P('redoubt.command', 'The Command Hall', 'arena')] }),
   Z('foundry', 'The Underforge', 'The fires were never let go out', 'fortress', 'forge', 34, 42, [136, 140], ['slagback', 'bone_knight', 'evil_wizard'], 'bone_knight', { kind: 'plague_giant', name: 'The Forgemaster' },
     { plan: { layout: 'shaft', hall: 'bridge' }, pois: [P('foundry.casting', 'The Casting Hall', 'hall'), P('foundry.span', 'The Slag Bridge', 'bridge'), P('foundry.bellows', 'The Bellows Room', 'wing'), P('foundry.crucible', 'The Crucible', 'arena')] }),
   Z('caldera', 'The Caldera', 'The mountain kept one bell warm', 'mountain', 'caldera', 42, 50, [140, 150], ['dragonling', 'goatman', 'cinder'], 'goatman', { kind: 'dragon_red' },
-    { tag: 't', bell: 'west', pois: [P('caldera.rim', 'The Rim', 'camp'), P('caldera.vents', 'The Vents', 'side'), P('caldera.heart', 'The Fire’s Heart', 'arena')] }),
+    { plan: { road: 'bend', fork: true }, tag: 't', bell: 'west', pois: [P('caldera.rim', 'The Rim', 'camp'), P('caldera.vents', 'The Vents', 'side'), P('caldera.heart', 'The Fire’s Heart', 'arena')] }),
 ]);
 const MIDDLE = chain(3, ['s', 'n'], [
   Z('kingsroad', 'The King’s Road', 'Paved for an army that is still on it', 'land', 'temperate', 50, 56, [140, 156], ['ghoul', 'werewolf', 'bone_knight'], 'bone_knight', { kind: 'ogre', name: 'The Toll Taker' },
-    { gate: 'bells', pois: [P('kingsroad.toll', 'The Toll House', 'ruin'), P('kingsroad.mile', 'The Hundredth Milestone', 'camp'), P('kingsroad.bridge', 'Kingsbridge', 'arena')] }),
+    { plan: { road: 'straight', fork: true }, gate: 'bells', pois: [P('kingsroad.toll', 'The Toll House', 'ruin'), P('kingsroad.mile', 'The Hundredth Milestone', 'camp'), P('kingsroad.bridge', 'Kingsbridge', 'arena')] }),
   Z('carrow', 'Carrowmere', 'A city with the lamps still trimmed', 'city', 'city', 56, 64, [120, 124], ['ghoul', 'child', 'mannequin'], 'mannequin', { kind: 'abyssal_mouth' },
     { pois: [P('carrow.gate', 'The Mere Gate', 'gate'), P('carrow.market', 'The Lamp Market', 'square'), P('carrow.steps', 'The Cathedral Steps', 'arena'), P('carrow.drain', 'The Great Drain', 'drain')] }),
   Z('carrowsewers', 'Under Carrowmere', 'Where the city put what it would not look at', 'dungeon', 'sewer', 60, 66, [144, 136], ['drowner', 'leechmother', 'child'], 'leechmother', { kind: 'crab', name: 'The Drain Mother' },
@@ -70,17 +70,17 @@ const MIDDLE = chain(3, ['s', 'n'], [
   Z('playhouse', 'The Playhouse', 'The company is still in costume', 'dungeon', 'playhouse', 64, 70, [124, 132], ['mannequin', 'night_demon', 'child'], 'night_demon', { kind: 'night_demon', name: 'The Player King' },
     { plan: { layout: 'theatre', hall: 'stage' }, pois: [P('playhouse.wardrobe', 'The Wardrobe', 'treasure'), P('playhouse.green', 'The Green Room', 'pool'), P('playhouse.stage', 'The Stage', 'arena')] }),
   Z('greywood', 'The Greywood', 'Nothing here has put out a leaf since', 'land', 'deadwood', 66, 74, [150, 150], ['werewolf', 'gravehart', 'goatman'], 'goatman', { kind: 'gravehart' },
-    { pois: [P('greywood.lodge', 'The Hunting Lodge', 'ruin'), P('greywood.stones', 'The Hart Stones', 'camp'), P('greywood.glade', 'The White Glade', 'arena')] }),
+    { plan: { road: 'lake', fork: true }, pois: [P('greywood.lodge', 'The Hunting Lodge', 'ruin'), P('greywood.stones', 'The Hart Stones', 'camp'), P('greywood.glade', 'The White Glade', 'arena')] }),
   Z('barrowdowns', 'The Barrow Downs', 'Every hill here has a door', 'land', 'downs', 72, 80, [150, 150], ['ghoul', 'bone_knight', 'witch'], 'witch', { kind: 'necro_lord', name: 'The Barrow Wife' },
-    { pois: [P('barrowdowns.ring', 'The Standing Ring', 'camp'), P('barrowdowns.dig', 'The Robbers’ Dig', 'ruin'), P('barrowdowns.mound', 'The Great Mound', 'arena')] }),
+    { plan: { road: 'bend', fork: true }, pois: [P('barrowdowns.ring', 'The Standing Ring', 'camp'), P('barrowdowns.dig', 'The Robbers’ Dig', 'ruin'), P('barrowdowns.mound', 'The Great Mound', 'arena')] }),
   Z('kingsbarrow', 'Kingsbarrow', 'They buried the old kings facing the door', 'dungeon', 'crypt', 78, 86, [120, 152], ['bone_knight', 'necro_lord', 'ghoul'], 'necro_lord', { kind: 'bone_knight', name: 'The Barrow King', giant: 1.35 },
     { plan: { layout: 'galleries', hall: 'pit' }, pois: [P('kingsbarrow.gallery', 'The Kings’ Gallery', 'pool'), P('kingsbarrow.hoard', 'The Grave Goods', 'treasure'), P('kingsbarrow.tomb', 'The First Tomb', 'arena')] }),
   Z('highmarch', 'The High March', 'The border, when there was one', 'mountain', 'highland', 80, 88, [140, 156], ['goatman', 'harpy', 'armored_giant'], 'armored_giant', { kind: 'harpy_queen', name: 'The March Widow' },
-    { pois: [P('highmarch.beacon', 'The Cold Beacon', 'camp'), P('highmarch.span', 'The March Span', 'bridge'), P('highmarch.fort', 'The Wind Fort', 'arena')] }),
+    { plan: { road: 'switchback', step: [4, 7], fork: true }, pois: [P('highmarch.beacon', 'The Cold Beacon', 'camp'), P('highmarch.span', 'The March Span', 'bridge'), P('highmarch.fort', 'The Wind Fort', 'arena')] }),
   Z('underfort', 'The Underfort', 'His knights went under the hill and kept their watch', 'fortress', 'underfort', 86, 94, [140, 136], ['dread_knight', 'dread_lancer', 'armored_giant'], 'dread_lancer', { kind: 'dread_knight', name: 'The Knight Commander' },
     { plan: { layout: 'ring', hall: 'nave' }, tag: 'v', pois: [P('underfort.muster', 'The Hall of Oaths', 'hall'), P('underfort.span', 'The Oath Bridge', 'bridge'), P('underfort.armoury', 'The Banner Room', 'wing'), P('underfort.command', 'The Commander’s Seat', 'arena')] }),
   Z('marches', 'The Black Marches', 'What the war left, and what it left behind', 'land', 'blasted', 92, 100, [156, 156], ['dread_knight', 'possessed_knight', 'dragonling'], 'possessed_knight', { kind: 'dragon_green' },
-    { tag: 'v', pois: [P('marches.field', 'The Field of Standards', 'camp'), P('marches.works', 'The Siege Works', 'ruin'), P('marches.lair', 'The Green Hollow', 'arena')] }),
+    { plan: { road: 'straight', ground: 'desert', dunes: 2.5, flats: 0.52, fork: true }, tag: 'v', pois: [P('marches.field', 'The Field of Standards', 'camp'), P('marches.works', 'The Siege Works', 'ruin'), P('marches.lair', 'The Green Hollow', 'arena')] }),
 ]);
 const PLANES = chain(4, ['s', 'n'], [
   Z('threshold', 'The Threshold', 'The first step is the same for everyone', 'plane', 'threshold', 100, 106, [128, 168], ['ghoul', 'child', 'witch'], 'witch', { kind: 'necro_lord', name: 'The Doorward' },
@@ -169,7 +169,9 @@ const ELDER = { 25: 'dragon_black', 35: 'dragon_green', 45: 'dragon_red', 50: 'd
 const NUMERAL = (n) => { let s = ''; for (const [v, r] of [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { s += r; n -= v; } return s; };
 export function delveFloor(depth) {
   const base = ZONE.longdark, d = Math.max(1, depth | 0), mix = (d * 2654435761) >>> 0;
-  const [kind, biome] = DELVE_KINDS[mix % DELVE_KINDS.length], mod = DELVE_MODS[(mix >>> 8) % DELVE_MODS.length], lvl = Math.min(200, 150 + d);
+  let [kind, biome] = DELVE_KINDS[mix % DELVE_KINDS.length];
+  if ((mix >>> 20) % 9 === 4) [kind, biome] = ['desert', 'dunes'];        // (sand down there too: a desert floor, one in nine or so)
+  const mod = DELVE_MODS[(mix >>> 8) % DELVE_MODS.length], lvl = Math.min(200, 150 + d);
   const foes = [0, 1, 2].map((k) => base.foes[(mix >>> (4 + k * 3)) % base.foes.length]).filter((v, k, a) => a.indexOf(v) === k);
   const bossFloor = d % 5 === 0;
   return { ...base, inst: 'longdark@' + d, depth: d, kind, biome, mod, name: `The Long Dark, ${d > 60 ? d : NUMERAL(d)}`, sub: ELDER[d] ? 'Something old is awake down here' : bossFloor ? 'A landing. Something keeps it' : base.sub,

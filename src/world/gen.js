@@ -161,6 +161,8 @@ export function populate(c, o = {}) {
     if (c.exits.some((e) => Math.hypot(x - e.x, zz - e.z) < 9) || (c.waystone && Math.hypot(x - c.waystone.x, zz - c.waystone.z) < 8)) continue;
     spots.push([r(), x, zz]);
   }
+  // (a place the generator wants minded, a valley's chests, gets the nearest pack first)
+  for (const g of o.guard || []) { let b = null, bd = 8; for (const sp of spots) { const d = Math.hypot(sp[1] - g.x, sp[2] - g.z); if (d < bd) { bd = d; b = sp; } } if (b) b[0] = -1; }
   spots.sort((a, b) => a[0] - b[0]);
   let n = 0;
   for (const [, x, zz] of spots) {
@@ -222,8 +224,9 @@ export function seal(c) {
     arena: c.arena || null, warps: c.warps, dist: c.dist, far: c.far, bounds: { x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1 },
     // the layout, for whoever dresses it (world/structures.js, gen_sets.js): the plan's name, its rooms (with what each
     // is for), doorways and stairs, the spots left along a road for a landmark, a keep's towers and gates, the hidden
-    // rooms, marks for what the plan wants along a wall (a niche, a hand), and for every tile of rock how far it is from the nearest floor (wallD: 0 floor, 255 far)
-    plan: c.plan || null, rooms: c.roomList || [], doors: c.doors || [], stairs: c.stairs || [], spots: c.spots || [], towers: c.towers || [], gates: c.gates || [], hidden: c.hidden || [], marks: c.marks || [], wallD: wallDist(c),
+    // rooms, marks for what the plan wants along a wall (a niche, a hand), and for every tile of rock how far it is from the nearest floor (wallD: 0 floor, 255 far);
+    // a plane's or palace's bridges ({ a, b: ends with heights, mid, w, broken }), and a desert's unrounded dune heights (soft: half-steps a tile, NaN where the ground is hard)
+    plan: c.plan || null, rooms: c.roomList || [], doors: c.doors || [], stairs: c.stairs || [], spots: c.spots || [], bridges: c.bridges || [], soft: c.soft || null, towers: c.towers || [], gates: c.gates || [], hidden: c.hidden || [], marks: c.marks || [], wallD: wallDist(c),
     I, inMap, inTown: () => false,
     regionAt() { return land; },
     walkable(x, z) { return inMap(x, z) && !block[I(x, z)]; },

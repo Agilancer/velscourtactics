@@ -307,6 +307,7 @@ export function migrate(st) {
   st.rivals ||= {}; st.boons ||= []; st.dread ||= 0; st.stats ||= { fights: 0, won: 0, lost: 0 };
   st.opts ||= {}; st.opts.diff ||= 'fair';
   st.zone ||= 'hollow'; st.zones ||= {};                   // (the world's zones: game/travel.js)
+  for (const id in st.zones) st.zones[id].fog ??= '';      // (the ground seen there, for the map: ui/map.js)
   st.story ||= { q: {}, flags: {}, items: {}, bosses: {}, seen: {}, lore: {}, picks: [], kills: { ...(st.kills || {}) } };   // (the story: game/quests.js)
   setBoons(st);
   for (const h of Object.values(st.heroes)) {

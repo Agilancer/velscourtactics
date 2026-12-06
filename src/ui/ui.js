@@ -23,6 +23,7 @@ import { ChatLog } from './chatlog.js';
 import { drawParty } from './partyui.js';
 import { drawJournal, drawOrders, drawSettings, questRow, dreadWord } from './journal.js';
 import { drawCamp, campDots } from './campui.js';
+import { Wayfinder } from './map.js';
 
 const itemHtml = (it, extra = '') => `<b style="color:${RARITY[it.rarity].color}">${esc(itemName(it))}</b><small>${TIERS[it.tier].name} ${RARITY[it.rarity].name}${extra}</small><span>${itemLines(it).join(' · ')}</span>`;
 // a sum of gold, with the coins in front of it
@@ -87,6 +88,7 @@ export class UI {
       avoid: () => [this.chat.box()].filter(Boolean),
     });
     this.sel = null; this.leaf = 'party';
+    this.way = new Wayfinder(this);                       // the arrow toward what is wanted (ui/map.js)
   }
   narrow() { return window.matchMedia('(max-width: 760px), (max-height: 520px)').matches; }
 
@@ -229,6 +231,7 @@ export class UI {
     const g = this.g;
     this.chat.update(dt, !!g.st && !this.isOpen() && !g.battle && g.mode !== 'talk' && $('#screen').classList.contains('hide'));
     this.bubbles.update(dt);
+    this.way.tick(dt);
   }
 
   // ---------- talk ----------

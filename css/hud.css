@@ -321,6 +321,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .bt-btn.has-ic { justify-content: flex-start; gap: 6px; align-items: center; }
 .bt-btn.has-ic small { margin-left: auto; }
 .bt-btn .bt-ic { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 1px #8a6a34; flex: none; }
+/* (where the name hangs before the fight places it over someone's head: under the turn strip, not on it) */
+.bt-hud .sk-ban { top: 160px; }
 .sk-ban .ban-ic { position: absolute; left: -26px; top: 50%; width: 34px; height: 34px; translate: 0 -50%; border-radius: 50%; box-shadow: 0 0 0 2px #0008, 0 0 0 3px var(--el), 0 0 10px var(--el); }
 .float2 .wd small { font-size: .7em; opacity: .85; }
 
@@ -329,8 +331,39 @@ button { -webkit-tap-highlight-color: transparent; }
 .bt-hud > .bt-order, .bt-hud > .bt-intent { transition: opacity .3s; }
 .bt-hud .cutin .ci-band { top: 56%; }
 
+/* ---- the Map (ui/map.js): the roads as rows of places off the Hollow, the place the party is in, and the HUD's arrow ---- */
+.mapgraph { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.mrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mrow.hub { justify-content: center; }
+.mtitle { flex: 0 0 96px; font: 700 .66rem var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--gold-dk); text-align: right; }
+.mlist { display: flex; align-items: center; gap: 3px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: thin; }
+.mlink { flex: 0 0 auto; color: var(--gold-dk); font-style: normal; }
+.mz { flex: 0 0 auto; position: relative; width: 118px; padding: 4px 7px 5px; border: 1px solid #4a3418; border-radius: 4px; background: rgba(24, 16, 10, .75); color: var(--text); text-align: left; cursor: pointer; }
+.mz b { display: block; font: 700 .74rem var(--font-head); color: var(--gold-lt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mz small { font-size: .66rem; opacity: .75; }
+.mz .mzi { position: absolute; right: 5px; bottom: 3px; display: flex; gap: 3px; font-size: .72rem; }
+.mz .mzi i { font-style: normal; }
+.mz.unknown { opacity: .5; border-style: dashed; } .mz.unknown b { color: #9a8c78; }
+.mz.beaten { border-color: #5a7a3a; } .mz.here { border-color: var(--gold); box-shadow: 0 0 10px -2px var(--gold); } .mz.sel { background: rgba(70, 48, 18, .8); }
+.mi-beaten { color: var(--green); } .mi-way { color: #70e0d0; } .mi-shut { color: #b05040; } .mi-bell.b-held { color: #c06040; } .mi-bell.b-free { color: var(--gold-lt); } .mi-bell.b-home { color: var(--green); }
+.mapinfo { margin: 0 0 8px; padding: 6px 10px; border: 1px solid #4a3418; border-radius: 4px; background: rgba(20, 14, 9, .7); }
+.mapinfo p { margin: 2px 0; font-size: .82rem; } .mapinfo .btn { margin-top: 5px; }
+.mapview { width: 100%; max-width: 560px; margin: 0 auto; } .mapview canvas { display: block; margin: 0 auto; border-radius: 4px; background: #0c0a0c; }
+.maplegend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 6px 0 2px; font-size: .72rem; opacity: .85; }
+.maplegend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; vertical-align: -1px; }
+.lg-you { background: #fff; } .lg-goal { border: 2px solid #ffd24a; box-sizing: border-box; } .lg-poi { background: #e8d4a0; } .lg-way { background: #70e0d0; transform: rotate(45deg); border-radius: 0 !important; } .lg-exit { background: #9fd0ff; }
+#way { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; transition: opacity .3s; }
+#way.hide { display: block; opacity: 0; }
+#way .wa { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: rgba(12, 9, 7, .78); box-shadow: 0 0 0 1.5px #9fd0ff, 0 0 10px rgba(120, 190, 255, .5); }
+#way .wa::after { content: ''; position: absolute; left: 9px; top: 7px; border: 6px solid transparent; border-right: 0; border-left: 10px solid #9fd0ff; }
+#way span { position: absolute; left: -90px; top: 16px; width: 180px; text-align: center; font: 700 .7rem var(--font-head); color: #cfe6ff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#way.quest .wa { box-shadow: 0 0 0 1.5px var(--gold), 0 0 10px rgba(255, 210, 90, .55); } #way.quest .wa::after { border-left-color: var(--gold-lt); } #way.quest span { color: var(--gold-lt); }
+#way.on .wa { top: -34px; } #way.on span { top: -6px; }
+#hud.fight #way, #hud.hide #way { display: none; }
+
 /* ---- a phone, upright or on its side ---- */
 @media (max-width: 760px), (max-height: 520px) {
+  .mtitle { flex-basis: 64px; font-size: .56rem; } .mz { width: 100px; } .mz b { font-size: .68rem; } #way span { font-size: .62rem; }
   :root { --sl: max(6px, env(safe-area-inset-left)); --sr: max(6px, env(safe-area-inset-right)); --st: max(6px, env(safe-area-inset-top)); --sb: max(6px, env(safe-area-inset-bottom)); }
   #roster { gap: 2px; }
   .pm { width: 112px; padding: 0 5px 1px 1px; gap: 5px; border-width: 3px; border-image-width: 9px; }
@@ -376,7 +409,8 @@ button { -webkit-tap-highlight-color: transparent; }
   .itemcard .btn.sm { font-size: .84rem; border-width: 7px 14px; border-image-width: 8px 15px; padding: 2px 8px; }
   .ocols { grid-template-columns: 1fr; } .errand span { display: none; }
   .obox .seg button { flex: 1 1 auto; }
-  .bt-intent { top: calc(var(--st) + 62px); font-size: .72rem; max-width: calc(100% - 110px); left: var(--sl); transform: none; }
+  /* (the log has the top-left on a phone: what's meant next goes along the foot, between Call it and the thumbs) */
+  .bt-intent { top: auto; bottom: calc(var(--sb) + 6px); font-size: .72rem; max-width: calc(100% - 220px); left: 50%; transform: translateX(-50%); }
   .bt-goal { top: auto; bottom: calc(var(--sb) + 52px); right: auto; left: var(--sl); text-align: left; max-width: 46vw; font-size: .72rem; }
   .bt-call { left: var(--sl); right: auto; bottom: var(--sb); } .bt-call .btn { font-size: .78rem; border-width: 7px 13px; border-image-width: 8px 14px; padding: 2px 4px; }
   .bt-call small { display: none; }
@@ -384,6 +418,7 @@ button { -webkit-tap-highlight-color: transparent; }
   .bt-hud .cutin .ci-band { top: 60%; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
+  .bt-intent { bottom: calc(var(--sb) + 50px); max-width: calc(100% - 24px); }
   #toasts { width: calc(100% - var(--sl) - 130px); left: calc(var(--sl) + 120px); right: auto; transform: none; top: calc(var(--st) + 60px); }
 }
 /* on its side: the rail's labels go (no height for them), the doll sits beside the bag again */
@@ -435,6 +470,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .skl .skrank .btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 48%; line-height: 1.2; padding: 3px 6px; white-space: normal; height: auto; }
 .skl .skrank .btn small { display: block; margin-top: 2px; font: 400 11px/1.25 var(--font-body, sans-serif); text-transform: none; letter-spacing: 0; font-variant: normal; opacity: .85; font-weight: normal; color: #d8ccb0; }
 .skl .skrank .btn.on { border-color: var(--gold-lt); box-shadow: 0 0 0 1px var(--gold-lt) inset; color: var(--gold-lt); }
+.note .dot { position: relative; display: inline-block; right: auto; top: -1px; vertical-align: middle; margin-left: 4px; }
 .skl .skrank .btn:disabled { opacity: .45; }
 .newtag.rank { background: #6a4a12; color: #ffd98a; }
 .newtag.src { background: #2a3a55; color: #cfe0ff; }

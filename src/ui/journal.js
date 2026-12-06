@@ -1,5 +1,5 @@
-// The other three leaves of the book: the Journal (quests, the chronicle of what happened, the dead who have a score
-// with you), the Orders (what auto-play is about: errands, where, how careful, what the gold is for) and the Settings.
+// The other three leaves of the book: the Journal (quests, the map, the chronicle of what happened, the dead who have
+// a score with you), the Orders (what auto-play is about: errands, where, how careful, what the gold is for) and the Settings.
 import { el, esc } from '../core/util.js';
 import { QUESTS, ZOMBIES, KIND } from '../data/enemies.js';
 import { DPAD_HINT } from '../core/input.js';
@@ -10,6 +10,7 @@ import { fresh, unread, readAll } from '../game/chronicle.js';
 import { sound, sfx, setMuted } from '../core/audio.js';
 import { goodsPic, ic } from './art.js';
 import { drawStory } from './questlog.js';
+import { drawMap } from './map.js';
 
 const gp = (n) => `<i class="ic ic-gold"></i>${n}`;
 const dot = (n) => (n ? `<i class="dot">${n > 1 ? n : ''}</i>` : '');
@@ -25,7 +26,7 @@ export function drawJournal(ui, b) {
   const nQ = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length
     + Object.keys(f.story || {}).filter((id) => st.story?.q?.[id]?.state === 'active').length;
   const nR = Object.keys(f.rivals).filter((id) => st.rivals[id]).length;
-  for (const [id, name, n] of [['quests', 'Quests', nQ], ['chron', 'Chronicle', unread(st)], ['rivals', 'Scores', nR]]) {
+  for (const [id, name, n] of [['quests', 'Quests', nQ], ['map', 'Map', 0], ['chron', 'Chronicle', unread(st)], ['rivals', 'Scores', nR]]) {
     const x = el('button', J.sub === id ? 'on' : '', name + dot(n));
     x.onclick = () => { sfx.ui(); J.sub = id; ui.draw(); };
     seg.append(x);
@@ -38,6 +39,8 @@ export function drawJournal(ui, b) {
     else b.append(el('div', 'note', 'The bounty board in the square is where the Watch posts its wants.'));
     for (const q of list) b.append(questRow(ui, q, false));
     for (const id in f.quests) delete f.quests[id];
+  } else if (J.sub === 'map') {
+    drawMap(ui, b);                                       // (the roads, and the place the party is in: ui/map.js)
   } else if (J.sub === 'chron') {
     const from = (st.chronN || 0) - st.chron.length, seen = st.chronSeen || 0;
     if (!st.chron.length) b.append(el('div', 'note', 'Nothing has happened yet. It will.'));

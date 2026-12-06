@@ -158,7 +158,7 @@ export function genPlane(zone, seed) {
     const st = isle({ x: X(0.3 + r() * 0.4), z: Zf(0.9), rad: 10, h: 1, role: 'first' });
     const cols = [0.2, 0.5, 0.8].map((f) => X(f + (r() - 0.5) * 0.08)), rows = [0.68, 0.45];
     const hubs = [];
-    for (const [j, fz] of rows.entries()) for (const [k, x] of cols.entries()) if (!(j === 1 && k === 1 && r() < 0.5)) hubs.push(isle({ x: x + c.int(-4, 4), z: Zf(fz) + c.int(-4, 4), shape: (j + k) % 2 ? 'rect' : 'disc', rad: 10 + r() * 2, w: 21 + c.int(0, 4), d: 15 + c.int(0, 3), h: 1, role: 'way', col: k, row: j }));
+    for (const [j, fz] of rows.entries()) for (const [k, x] of cols.entries()) if (!(j === 1 && k === 1 && r() < 0.5)) hubs.push(isle({ x: x + c.int(-4, 4), z: Zf(fz) + c.int(-4, 4), shape: (j + k) % 2 ? 'rect' : 'disc', rad: 11 + r() * 2.5, w: 23 + c.int(0, 4), d: 17 + c.int(0, 3), h: 1, role: 'way', col: k, row: j }));
     const eye = isle({ x: X(0.5 + (r() - 0.5) * 0.2), z: Zf(0.14), rad: 15, h: 1, role: 'arena' });
     const at = (j, k) => hubs.find((H) => H.row === j && H.col === k);
     // the jetties: the start to the nearest of the first row, along each row, across between rows, the far row to the Eye
@@ -255,7 +255,7 @@ export function genPlane(zone, seed) {
   for (const S of byFar) { if (c.chests.length >= 8) break; const q = spot(S, -2, -3); if (q && c.reach[I(q.x, q.z)] && !c.chests.some((h) => Math.hypot(h.x - q.x, h.z - q.z) < 12)) chest(c, q.x, q.z); }
   flood(c, back.spawn);
   for (const S of isles) S.fight = S.role !== 'first' && S.role !== 'lantern' && S.tiles.length > 40;
-  c.roomList = isles.map((S) => ({ id: S.id, role: S.role, x0: S.x, z0: S.z, cx: S.x, cz: S.z, h: S.h, tiles: S.tiles, area: S.tiles.length, fight: S.fight, packs: S.tiles.length > 260 ? 2 : 1 }));
+  c.roomList = isles.map((S) => ({ id: S.id, role: S.role, x0: S.x, z0: S.z, cx: S.x, cz: S.z, h: S.h, tiles: S.tiles, area: S.tiles.length, fight: S.fight, packs: S.tiles.length > 440 ? 3 : S.tiles.length > 260 ? 2 : 1 }));
   void extra;
   populate(c, { packs: zone.packs || 22, gap: 9, clear: 12, rooms: c.roomList, where: (x, z, i) => !c.road[i] });
   return seal(c);

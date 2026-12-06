@@ -176,6 +176,11 @@ export function tick(b, dt) {
     const u = w.mesh.userData;
     if (u.delay > 0) { u.delay -= dt; continue; }
     if (w.mesh.scale.y < 1) { const k = Math.min(1, w.mesh.scale.y + dt * 4.5); w.mesh.scale.y = k; w.mesh.scale.x = w.mesh.scale.z = 0.85 + 0.15 * k + (k < 1 ? 0.06 * Math.sin(k * Math.PI) : 0); }
+    else if (w.kind === 'jelly') {
+      // the jelly never quite sits still: its mass squashes and swells, each a little out of step with the next
+      const c = w.mesh.children[0], t = performance.now() / 1000 * 2.6 + w.x * 1.3 + w.z * 0.7;
+      if (c) { const s0 = (c.userData.s0 ||= c.scale.clone()), q = Math.sin(t) * 0.05; c.scale.set(s0.x * (1 + q), s0.y * (1 - q * 1.2), s0.z * (1 + q)); }
+    }
   }
   if (b.sinking?.length) {
     for (const w of b.sinking) { w.mesh.scale.y = Math.max(0, w.mesh.scale.y - dt * 3); w.mesh.position.y = b.w.y(w.x, w.z) - (1 - w.mesh.scale.y) * 0.1; if (w.mesh.scale.y <= 0) b.r.units.remove(w.mesh); }

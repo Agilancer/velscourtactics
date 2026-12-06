@@ -11,6 +11,10 @@
 //   air    how much of each of gfx/ambient.js's kinds drifts here
 //   lamp   the light the party carries in the dark (0 for none); fire, glow: what braziers and crystals shine with
 //   set, bed  the music's set (core/music.js) and the world's sound (core/ambience.js BEDS)
+//   backdrop  what stands past the far edges (world/backdrop.js): snowpeaks, peaks, volcano, mesas, hills, sea, skyline
+//   exposure  the film's exposure here, against the rest (render.js EXPOSURE; under a roof 1.3, on a plane 1.15)
+//   sideTex   a kind's picture on its cliff faces, where not its own; dune, duneK: the kinds laid in dunes, how deep;
+//   glass, glassSky, glassSun: the kind that is glass, the sky it shows, the light it catches
 import { T } from './map.js';
 
 const Z = 'tex/zone/', D = 'desert/Desert_Fantasy_Textures/', D2 = 'desert/Desert_Fantasy_Textures_Vol_2/';
@@ -20,32 +24,32 @@ export const LOOKS = {
   hollow: { reg: 0, sky: 0x07060a, light: DAY, set: 'pines' },
 
   // ---- open country ----
-  temperate: { reg: 0, sky: 0x0b0d12, fog: [0x1a2028, 16, 44], light: DAY, air: { motes: 0.5, leaves: 0.6, mist: 0.25 }, trees: [['oak', 3], ['pine', 2]], dens: 0.5, set: 'pines', bed: 'pines',
+  temperate: { backdrop: 'hills', reg: 0, sky: 0x0b0d12, fog: [0x1a2028, 16, 44], light: DAY, air: { motes: 0.5, leaves: 0.6, mist: 0.25 }, trees: [['oak', 3], ['pine', 2]], dens: 0.5, set: 'pines', bed: 'pines',
     tex: { [T.ROAD]: Z + 'road_sett_c.webp', [T.FLAGS]: Z + 'road_flag_c.webp' }, wall: { tex: 'tex/course_c.webp', h: 2.2 }, prop: 'ruin_fen' },
-  alpine: { reg: 1, sky: 0x0e131c, fog: [0x8ea0b8, 12, 40], light: { hemi: [0xa8bce0, 0x2a2c38, 1.2], sun: [0xfff0d8, 1.25], rim: [0xa8c4f0, 1.0] }, air: { snow: 1, mist: 0.6 }, trees: [['snowpine', 1]], dens: 0.35, snowline: 0,
+  alpine: { backdrop: 'snowpeaks', reg: 1, sky: 0x0e131c, fog: [0x8ea0b8, 12, 40], light: { hemi: [0xa8bce0, 0x2a2c38, 1.2], sun: [0xfff0d8, 1.25], rim: [0xa8c4f0, 1.0] }, air: { snow: 1, mist: 0.6 }, trees: [['snowpine', 1]], dens: 0.35, snowline: 0,
     wall: { tex: 'tex/ashlar_c.webp', h: 2.2 }, prop: 'ruin_waste', spire: 'spire_ice', set: 'deep', bed: 'heights', face: T.SNOWROCK },
-  peak: { reg: 0, base: T.ROCK, sky: 0x0c1018, fog: [0x7888a0, 12, 40], light: { hemi: [0xa0b4dc, 0x282830, 1.2], sun: [0xfff2e0, 1.4], rim: [0xa8c4f0, 1.0] }, air: { snow: 0.5, mist: 0.8 }, trees: [['snowpine', 1], ['dead', 1]], dens: 0.12, snowline: 3,
+  peak: { backdrop: 'snowpeaks', reg: 0, base: T.ROCK, sky: 0x0c1018, fog: [0x7888a0, 12, 40], light: { hemi: [0xa0b4dc, 0x282830, 1.2], sun: [0xfff2e0, 1.4], rim: [0xa8c4f0, 1.0] }, air: { snow: 0.5, mist: 0.8 }, trees: [['snowpine', 1], ['dead', 1]], dens: 0.12, snowline: 3,
     tex: { [T.ROCK]: Z + 'scree_c.webp', [T.ROAD]: Z + 'road_stones_c.webp' }, wall: { tex: 'tex/ashlar_c.webp', h: 2.2 }, prop: 'ruin_waste', spire: 'spire_ice', set: 'deep', bed: 'heights', face: T.ROCK },
-  highland: { reg: 0, base: T.GRASS3, sky: 0x0b0e14, fog: [0x586470, 12, 40], light: { hemi: [0x98a8c8, 0x2a2620, 1.15], sun: [0xffe8c8, 1.35], rim: [0x9fb4d4, 0.9] }, air: { mist: 0.7, leaves: 0.2, snow: 0.15 }, trees: [['pine', 2], ['dead', 1]], dens: 0.2, snowline: 4,
+  highland: { backdrop: 'peaks', reg: 0, base: T.GRASS3, sky: 0x0b0e14, fog: [0x586470, 12, 40], light: { hemi: [0x98a8c8, 0x2a2620, 1.15], sun: [0xffe8c8, 1.35], rim: [0x9fb4d4, 0.9] }, air: { mist: 0.7, leaves: 0.2, snow: 0.15 }, trees: [['pine', 2], ['dead', 1]], dens: 0.2, snowline: 4,
     tex: { [T.ROAD]: Z + 'road_stones_c.webp', [T.GRASS3]: Z + 'dead_grass_c.webp' }, tone: { [T.GRASS3]: [0.7, 1.0, [0.95, 1, 0.9]] }, wall: { tex: 'tex/course_c.webp', h: 2.2 }, prop: 'ruin_waste', set: 'deep', bed: 'heights', face: T.ROCK },
-  caldera: { reg: 4, sky: 0x120806, fog: [0x3a1a10, 12, 38], light: { hemi: [0xc09078, 0x30140c, 1.0], sun: [0xffb070, 1.3], rim: [0xff7040, 0.7] }, air: { embers: 1, ash: 0.8, mist: 0.3 }, trees: [['char', 1]], dens: 0.1, lava: 0.5,
+  caldera: { backdrop: 'volcano', reg: 4, sky: 0x120806, fog: [0x3a1a10, 12, 38], light: { hemi: [0xc09078, 0x30140c, 1.0], sun: [0xffb070, 1.3], rim: [0xff7040, 0.7] }, air: { embers: 1, ash: 0.8, mist: 0.3 }, trees: [['char', 1]], dens: 0.1, lava: 0.5,
     tex: { [T.ROAD]: Z + 'road_gravel_c.webp' }, tone: { [T.ROAD]: [0.4, 0.6, [1, 0.9, 0.85]] }, wall: { tex: 'tex/block_c.webp', h: 2.2 }, prop: 'ruin_ash', spire: 'spire_basalt', fire: 0xff6a20, set: 'deep', bed: 'fire', face: T.BASALT },
-  dunes: { reg: 2, sky: 0x140e0a, fog: [0xa8845a, 14, 42], light: { hemi: [0xc8b498, 0x3a2818, 1.2], sun: [0xffe0a8, 1.6], rim: [0xd8b890, 0.8] }, air: { dust: 1, mist: 0.2 }, trees: [['dead', 1]], dens: 0.02,
+  dunes: { backdrop: 'mesas', reg: 2, sky: 0x140e0a, fog: [0xa8845a, 14, 42], light: { hemi: [0xc8b498, 0x3a2818, 1.2], sun: [0xffe0a8, 1.6], rim: [0xd8b890, 0.8] }, air: { dust: 1, mist: 0.2 }, trees: [['dead', 1]], dens: 0.02,
     tex: { [T.ICE]: D + '07_salt_flat.png', [T.ROAD]: D + '05_desert_gravel.png' }, tone: { [T.ICE]: [0.55, 0.42, [0.8, 1.0, 0.92]] },
     sideTex: { [T.REDROCK]: D + '09_red_canyon_rock.png', [T.ROCK]: D + '09_red_canyon_rock.png', [T.SAND]: D + '09_red_canyon_rock.png' },
     dune: [T.SAND, T.CLAY], duneK: 2.2, glass: T.ICE, glassSky: 0x8aa0b4, glassSun: 0xffe8c0,
     wall: { tex: D2 + '11_mudbrick_wall.png', h: 2.0 }, prop: 'ruin_badlands', spire: 'spire_hoodoo', set: 'pines', bed: 'waste' },
-  coast: { reg: 3, base: T.GRASS3, sky: 0x080c10, fog: [0x4a5c64, 12, 40], light: { hemi: [0x90a8c0, 0x242a24, 1.15], sun: [0xe8e8d8, 1.25], rim: [0x9fc0d4, 0.9] }, air: { mist: 0.9, rain: 0.6 }, trees: [['dead', 2], ['oak', 1]], dens: 0.2, sea: true,
+  coast: { backdrop: 'sea', reg: 3, base: T.GRASS3, sky: 0x080c10, fog: [0x4a5c64, 12, 40], light: { hemi: [0x90a8c0, 0x242a24, 1.15], sun: [0xe8e8d8, 1.25], rim: [0x9fc0d4, 0.9] }, air: { mist: 0.9, rain: 0.6 }, trees: [['dead', 2], ['oak', 1]], dens: 0.2, sea: true,
     tex: { [T.SAND]: D + '05_desert_gravel.png', [T.ROAD]: Z + 'wharf_deck_c.webp' }, tone: { [T.SAND]: [0.5, 0.9, [0.95, 1, 1]] }, water: [0.07, 0.15, 0.2, 0.3, 0.36, 0.36, 0],
     wall: { tex: 'tex/course_c.webp', h: 2.0 }, prop: 'ruin_fen', set: 'deep', bed: 'sea' },
-  volcanic: { reg: 4, sky: 0x100806, fog: [0x30201a, 14, 42], light: { hemi: [0xb09080, 0x2a1810, 1.05], sun: [0xffc090, 1.35], rim: [0xd08060, 0.7] }, air: { embers: 0.8, ash: 1, mist: 0.3 }, trees: [['char', 1]], dens: 0.25, lava: 0.25,
+  volcanic: { backdrop: 'volcano', reg: 4, sky: 0x100806, fog: [0x30201a, 14, 42], light: { hemi: [0xb09080, 0x2a1810, 1.05], sun: [0xffc090, 1.35], rim: [0xd08060, 0.7] }, air: { embers: 0.8, ash: 1, mist: 0.3 }, trees: [['char', 1]], dens: 0.25, lava: 0.25,
     wall: { tex: 'tex/block_c.webp', h: 2.2 }, prop: 'ruin_ash', spire: 'spire_basalt', fire: 0xff6a20, set: 'deep', bed: 'fire' },
-  deadwood: { reg: 0, sky: 0x08090a, fog: [0x8a9094, 8, 30], light: { hemi: [0xa0a8b0, 0x26262a, 1.1], sun: [0xd8dce0, 0.95], rim: [0xb0bcc8, 0.8] }, air: { mist: 1.6, leaves: 0.15, motes: 0.2 }, trees: [['dead', 1]], dens: 0.75,
+  deadwood: { backdrop: 'hills', reg: 0, sky: 0x08090a, fog: [0x8a9094, 8, 30], light: { hemi: [0xa0a8b0, 0x26262a, 1.1], sun: [0xd8dce0, 0.95], rim: [0xb0bcc8, 0.8] }, air: { mist: 1.6, leaves: 0.15, motes: 0.2 }, trees: [['dead', 1]], dens: 0.75,
     tex: { [T.GRASS1]: Z + 'dead_grass_c.webp', [T.GRASS2]: Z + 'dead_grass_c.webp', [T.GRASS3]: Z + 'grave_gravel_c.webp', [T.PINE]: Z + 'bones_ground_c.webp' },
     tone: { [T.GRASS1]: [0.3, 1.0, [0.95, 1, 1.02]], [T.GRASS2]: [0.2, 0.85, [0.95, 1, 1.04]], [T.PINE]: [0.5, 1.1, [1, 1, 1]] }, noGreen: true, wall: { tex: 'tex/course_c.webp', h: 2.0 }, prop: 'ruin_fen', set: 'deep', bed: 'deep' },
-  downs: { reg: 0, base: T.GRASS2, sky: 0x0a0c0e, fog: [0x566058, 12, 40], light: { hemi: [0x98a8b8, 0x2a2a20, 1.1], sun: [0xf0e0c0, 1.3], rim: [0x9fb4d4, 0.9] }, air: { mist: 1.1, motes: 0.3, fireflies: 0.3 }, trees: [['oak', 1], ['dead', 1]], dens: 0.06, barrows: true,
+  downs: { backdrop: 'hills', reg: 0, base: T.GRASS2, sky: 0x0a0c0e, fog: [0x566058, 12, 40], light: { hemi: [0x98a8b8, 0x2a2a20, 1.1], sun: [0xf0e0c0, 1.3], rim: [0x9fb4d4, 0.9] }, air: { mist: 1.1, motes: 0.3, fireflies: 0.3 }, trees: [['oak', 1], ['dead', 1]], dens: 0.06, barrows: true,
     tex: { [T.ROAD]: 'tex/dirt_2_c.webp' }, wall: { tex: 'tex/course_c.webp', h: 1.8 }, prop: 'ruin_fen', spire: 'spire_basalt', set: 'deep', bed: 'deep' },
-  blasted: { reg: 4, sky: 0x0a0808, fog: [0x2a2624, 12, 40], light: { hemi: [0x9a9490, 0x221c18, 1.0], sun: [0xe8c8a8, 1.2], rim: [0xa89888, 0.7] }, air: { ash: 0.8, mist: 0.8, embers: 0.15 }, trees: [['char', 2], ['dead', 1]], dens: 0.18,
+  blasted: { backdrop: 'hills', reg: 4, sky: 0x0a0808, fog: [0x2a2624, 12, 40], light: { hemi: [0x9a9490, 0x221c18, 1.0], sun: [0xe8c8a8, 1.2], rim: [0xa89888, 0.7] }, air: { ash: 0.8, mist: 0.8, embers: 0.15 }, trees: [['char', 2], ['dead', 1]], dens: 0.18,
     tex: { [T.ASH]: Z + 'ash_clay_ground_c.webp', [T.ROAD]: Z + 'rutted_setts_c.webp' }, tone: { [T.ASH]: [0.8, 1.5, [1, 1, 1]] }, wall: { tex: Z + 'keep_wall_c.webp', h: 2.2 }, prop: 'ruin_ash', spire: 'spire_basalt', fire: 0xff5030, set: 'deep', bed: 'deep' },
 
   // ---- under the ground ----
@@ -77,13 +81,13 @@ export const LOOKS = {
     tex: { [T.FLOOR]: Z + 'inlay_c.webp', [T.FLOOR2]: Z + 'oxblood_marble_c.webp', [T.PLANK]: Z + 'bridge_ashlar_c.webp' }, tone: { [T.FLOOR]: [1, 1.7, [1, 1, 1]], [T.FLOOR2]: [1, 1.25, [1, 1, 1]] }, water: [0.03, 0.04, 0.07, 0.1, 0.1, 0.16, 0], wall: { tex: Z + 'keep_wall_c.webp', h: 3.0, low: 0.45 }, set: 'deep', bed: 'crypt' },
 
   // ---- keeps: a land outside, a house of stone within ----
-  keep_cold: { reg: 1, sky: 0x0c1118, fog: [0x7088a0, 12, 40], light: { hemi: [0xa0b4d8, 0x2a2c38, 1.15], sun: [0xfff0d8, 1.2], rim: [0xa8c4f0, 0.95] }, air: { snow: 0.8, mist: 0.4 }, trees: [['snowpine', 1]], dens: 0.25, fire: 0xff9a4a,
+  keep_cold: { backdrop: 'snowpeaks', reg: 1, sky: 0x0c1118, fog: [0x7088a0, 12, 40], light: { hemi: [0xa0b4d8, 0x2a2c38, 1.15], sun: [0xfff0d8, 1.2], rim: [0xa8c4f0, 0.95] }, air: { snow: 0.8, mist: 0.4 }, trees: [['snowpine', 1]], dens: 0.25, fire: 0xff9a4a,
     tex: { [T.FLOOR]: Z + 'market_flags_c.webp', [T.FLOOR2]: Z + 'gothic_rug_c.webp', [T.FLAGS]: Z + 'setts_c.webp', [T.PLANK]: Z + 'oak_planks_c.webp' }, tone: { [T.FLOOR2]: [1, 1.5, [0.8, 0.9, 1.3]], [T.FLOOR]: [0.9, 1.25, [1, 1, 1]] },
     wall: { tex: Z + 'castle_stone_c.webp', h: 2.8, low: 0.5 }, curtain: { tex: Z + 'curtain_granite_c.webp', h: 3.6, low: 0.9 }, set: 'deep', bed: 'heights' },
-  keep_fen: { reg: 3, sky: 0x080b0a, fog: [0x36423c, 12, 38], light: { hemi: [0x8c9ca0, 0x202820, 1.05], sun: [0xe0dcc0, 1.1], rim: [0x90b0a8, 0.85] }, air: { mist: 1.2, fireflies: 0.6, rain: 0.3 }, trees: [['dead', 2], ['oak', 1]], dens: 0.3, moat: true, fire: 0xb0e080,
+  keep_fen: { backdrop: 'hills', reg: 3, sky: 0x080b0a, fog: [0x36423c, 12, 38], light: { hemi: [0x8c9ca0, 0x202820, 1.05], sun: [0xe0dcc0, 1.1], rim: [0x90b0a8, 0.85] }, air: { mist: 1.2, fireflies: 0.6, rain: 0.3 }, trees: [['dead', 2], ['oak', 1]], dens: 0.3, moat: true, fire: 0xb0e080,
     tex: { [T.FLOOR]: Z + 'ward_paving_c.webp', [T.FLOOR2]: Z + 'walk_paving_c.webp', [T.FLAGS]: Z + 'slum_cobbles_c.webp', [T.PLANK]: Z + 'wharf_deck_c.webp' },
     wall: { tex: Z + 'undercroft_c.webp', h: 2.8, low: 0.5 }, curtain: { tex: Z + 'keep_wall_c.webp', h: 3.6, low: 0.9, tint: 0xb8c8b8 }, set: 'deep', bed: 'deep' },
-  keep_salt: { reg: 2, sky: 0x120e0a, fog: [0x9a8468, 13, 40], light: { hemi: [0xc8bca8, 0x3a2c1c, 1.2], sun: [0xfff0c8, 1.5], rim: [0xd8c8a8, 0.8] }, air: { dust: 0.6, mist: 0.2 }, trees: [['dead', 1]], dens: 0.02, moat: 'salt', fire: 0xffd080,
+  keep_salt: { backdrop: 'mesas', reg: 2, sky: 0x120e0a, fog: [0x9a8468, 13, 40], light: { hemi: [0xc8bca8, 0x3a2c1c, 1.2], sun: [0xfff0c8, 1.5], rim: [0xd8c8a8, 0.8] }, air: { dust: 0.6, mist: 0.2 }, trees: [['dead', 1]], dens: 0.02, moat: 'salt', fire: 0xffd080,
     tex: { [T.FLOOR]: Z + 'mausoleum_marble_c.webp', [T.FLOOR2]: Z + 'bone_checker_c.webp', [T.FLAGS]: Z + 'road_flag_c.webp', [T.ICE]: Z + 'ash_dust_c.webp', [T.PLANK]: Z + 'road_flag_c.webp' }, tone: { [T.ICE]: [0.5, 1.15, [1.04, 1, 0.94]], [T.FLOOR]: [0.8, 0.9, [1.04, 1, 0.92]] },
     wall: { tex: Z + 'bone_stone_c.webp', h: 2.8, low: 0.5 }, curtain: { tex: Z + 'bone_stone_c.webp', h: 3.6, low: 0.9, tint: 0xf0e4d0 }, set: 'deep', bed: 'waste' },
   redcourt: { reg: 4, plane: true, sky: 0x0c0306, fog: [0x1c060c, 12, 36], light: { hemi: [0xa07080, 0x200810, 0.95], sun: [0xffb0a0, 1.0], rim: [0xc04050, 0.8] }, air: { voidmotes: 0.7, embers: 0.3 }, trees: [['char', 1]], dens: 0.05, fire: 0xff4040, glow: 0xff3048,
@@ -96,7 +100,7 @@ export const LOOKS = {
     wall: { tex: Z + 'keep_smooth_c.webp', h: 3.2, low: 0.5, tint: 0xf4ecff }, curtain: { tex: Z + 'keep_smooth_c.webp', h: 4.0, low: 0.9, tint: 0xe8e0ff }, set: 'deep', bed: 'void' },
 
   // ---- a dead city ----
-  city: { reg: 0, sky: 0x07080b, fog: [0x20262e, 11, 36], light: { hemi: [0x8090b0, 0x241c18, 1.0], sun: [0xffd8b0, 1.05], rim: [0x8fa8d0, 0.85] }, air: { mist: 0.9, motes: 0.3, rain: 0.25 }, trees: [['dead', 1]], dens: 0.04, fire: 0xffc070, glow: 0xffd890,
+  city: { backdrop: 'skyline', reg: 0, sky: 0x07080b, fog: [0x20262e, 11, 36], light: { hemi: [0x8090b0, 0x241c18, 1.0], sun: [0xffd8b0, 1.05], rim: [0x8fa8d0, 0.85] }, air: { mist: 0.9, motes: 0.3, rain: 0.25 }, trees: [['dead', 1]], dens: 0.04, fire: 0xffc070, glow: 0xffd890,
     tex: { [T.ROAD]: Z + 'rutted_setts_c.webp', [T.FLAGS]: Z + 'setts_c.webp', [T.FLOOR]: Z + 'oak_planks_c.webp', [T.FLOOR2]: Z + 'market_flags_c.webp', [T.DIRT]: Z + 'slum_cobbles_c.webp', [T.PLANK]: Z + 'road_plank_c.webp' },
     tone: { [T.ROAD]: [0.9, 1.2, [1, 1, 1]] }, wall: { tex: Z + 'clay_brick_c.webp', h: 2.6, low: 0.5 }, curtain: { tex: Z + 'castle_stone_c.webp', h: 3.6, low: 0.9 },
     houses: ['wall_07', 'wall_09', 'wall_11', 'wall_12', 'wall_13', 'wall_16', 'wall_18', 'wall_20'], roofs: ['roof_1', 'roof_2', 'roof_3', 'roof_4'], set: 'deep', bed: 'deep' },

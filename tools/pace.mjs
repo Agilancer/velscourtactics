@@ -3,7 +3,8 @@
 //   node tools/pace.mjs --match    plays fights in a headless browser with the game's own AI, for three ways of keeping
 //                                  a party (PROFILES) and a party left to itself, and prints the regression table: life
 //                                  left, wins, against the targets (needs the game served: python3 tools/serve.py 8417;
-//                                  PORT=... to look elsewhere; N=6 fights a cell, LEVELS=..., ROWS=0,2 to pick rows)
+//                                  PORT=... to look elsewhere; N=6 fights a cell, LEVELS=..., ROWS=0,2 to pick rows,
+//                                  PAGES=2 to play two fights at once)
 // RATE is fights an hour of auto-play at 1x: see the note on it below for what was measured and what was not.
 import { MAX_LEVEL, growth, foeGrowth, killXp, fightsFor, packAt, xpNeed, gapXp } from '../src/data/scale.js';
 import { ZOMBIES, KIND, zombieStats, eliteChance } from '../src/data/enemies.js';
@@ -73,13 +74,19 @@ function table() {
     for (const cls of ALL) { const s = mk(cls), mag = s.mag > s.atk; for (const k of kinds) { bk += k.hp / hit(mag ? s.mag : s.atk, mag ? k.res : k.def); bd += s.hp / hit(k.atk, (s.def + s.res) / 2); n++; } }
     console.log(`${pad(L, 5)}   ${pad(`${p.hp}/${p.atk}/${p.def}`, 20)} ${pad(`${w.hp}/${w.mag}`, 18)} ${pad(`${z.hp}/${z.atk}`, 20)} ${pad(`${b.hp}/${b.atk}`, 18)} ${pad((z.hp / hit(p.atk, z.def)).toFixed(1), 18)} ${pad((p.hp / hit(z.atk, p.def)).toFixed(1), 26)}   ${pad(`${(bk / n).toFixed(1)} / ${(bd / n).toFixed(1)}`, 14)}   (the dead's life x${ramp(FOE.hp, L).toFixed(1)} of the level's, harm x${ramp(FOE.atk, L).toFixed(1)})`);
   }
-  console.log('(the heroes as profile b keeps them: the tree full, Rare kit of the level; a blow is a plain one at 1.3; in a fight the party\'s skills take about a third off its blows a kill)');
+  console.log('(the heroes as profile b keeps them: the tree full, Rare kit of the level; a blow is a plain one at 1.3; in a fight, with its skills, the party takes about half as many turns a kill)');
 }
 
 // ---- the browser half: real fights, the game's own AI on both sides ----
+// (PAGES=2 plays a cell's fights on two pages of the one browser at once: about half the time, twice the memory)
 async function browser() {
   const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const pages = [];
+  for (let k = 0; k < Math.max(1, +(process.env.PAGES || 1)); k++) pages.push(await page(b));
+  return { b, p: pages[0], pages };
+}
+async function page(b) {
   const p = await b.newPage({ viewport: { width: 1100, height: 640 } });
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message, (e.stack || '').split('\n').slice(1, 3).join(' | ')));
   await p.addInitScript(() => { window.requestAnimationFrame = () => 0; try { localStorage.clear(); } catch { /* none */ } });
@@ -127,7 +134,8 @@ async function browser() {
       const st = window.party(L, opts);
       game.tween = (dur, fn) => { window.clock += dur * 1000 / game.pace; fn(1); return Promise.resolve(); };
       game.begin(st); step(4);
-      const ex = game.explore, Ld = ex.leader, fl = opts.fl ?? L, n = opts.n || 4;
+      // (fl 'eff': the level auto-play would pick for this party by its strength, auto.js by partyPower)
+      const ex = game.explore, Ld = ex.leader, fl = opts.fl === 'eff' ? P.partyPower(st).eff : opts.fl ?? L, n = opts.n || 4;
       // the kinds the world sets at that level (world/zones.js: the zones whose levels take it in; under 20, the Hollow's
       // own that stand within three levels of it)
       const at = Zs.filter((z) => z.foes?.length && z.level[0] <= fl && fl <= z.level[1]);
@@ -150,14 +158,14 @@ async function browser() {
       const fs = b.units.filter((u) => u.side === 'foe' && !u.owner), sum = (us, f) => us.reduce((a, u) => a + f(u), 0);
       // blows: how many of the party's own blows (skills and plain) it took to put down one of the dead, on the mean
       const kills = fs.filter((u) => !u.alive).length;
-      const r = { line: (opts.line || []).join(','), blows: kills ? sum(hs, (u) => u.turnN || 0) / kills : 0, how: b.report?.how || 'timeout', turns: b.turns, left: hs.reduce((a, u) => a + (u.alive ? u.hp : 0) / u.maxhp, 0) / hs.length, down: hs.filter((u) => !u.alive).length, secs: (window.clock - c0) / 1000, threat: b.threat.word, foes: fs.map((u) => u.name).join(', '),
+      const r = { line: (opts.line || []).join(','), blows: kills ? sum(hs, (u) => u.turnN || 0) / kills : 0, how: b.report?.how || 'timeout', turns: b.turns, left: hs.reduce((a, u) => a + (u.alive ? u.hp : 0) / u.maxhp, 0) / hs.length, down: hs.filter((u) => !u.alive).length, secs: (window.clock - c0) / 1000, threat: b.threat.word, ratio: b.threat.ratio, foes: fs.map((u) => u.name).join(', '),
         // turns each side took, and what the dead dealt against the party's whole life
-        fturns: sum(fs, (u) => u.turnN || 0), hturns: sum(hs, (u) => u.turnN || 0), dealt: sum(fs, (u) => u.tally.dealt) / sum(hs, (u) => u.maxhp) };
+        fl, fturns: sum(fs, (u) => u.turnN || 0), hturns: sum(hs, (u) => u.turnN || 0), dealt: sum(fs, (u) => u.tally.dealt) / sum(hs, (u) => u.maxhp) };
       b.done?.(); for (let i = 0; i < 30 && game.battle; i++) { step(1); await new Promise((r2) => st0(r2, 0)); }
       return r;
     };
   });
-  return { b, p };
+  return p;
 }
 // The regression table: each row a kind of fight and a way of keeping the party, each cell N fights with the classes
 // turned through all eighteen, and the target beside it.
@@ -170,33 +178,39 @@ const ROWS = [
   { name: 'a lord and three, b', p: 'b', lord: true, target: 'wins about 60%', ok: (w) => w >= 0.45 && w <= 0.8 },
   { name: 'a lord and three, c', p: 'c', lord: true, target: 'wins about 80%', ok: (w) => w >= 0.65 && w <= 0.95 },
   { name: 'even pack of 4, b with kit 30 levels behind', p: 'b', lag: 30, levels: [120, 200], target: 'clearly worse than b; loses at 200', ok: (w) => w < 0.5 },
+  { name: 'pack of 4 auto-play would pick, u', p: 'u', eff: true, target: 'struggles, not hopeless: wins some', ok: (w) => w >= 0.34 },
 ];
 async function match() {
-  const { b, p } = await browser();
+  const { b, pages } = await browser();
   const only = process.env.ROWS ? process.env.ROWS.split(',').map(Number) : null;
   const levels = (process.env.LEVELS || '1,5,12,30,50,80,120,160,200').split(',').map(Number), N = +(process.env.N || 6);
-  const lords = ZOMBIES.map((z, i) => (z.lord ? i : -1)).filter((i) => i >= 0);
-  const table = [], byClass = {};
+  // (the lands' lords stand from level 20; under it the one there is, the crypt's keeper, is the lord fought)
+  const lords = ZOMBIES.map((z, i) => (z.lord ? i : -1)).filter((i) => i >= 0), keeper = KIND.bone_golem;
+  const lordAt = (i, L) => (L < 20 ? keeper : lords[(i + L) % lords.length]);
+  const table = [], byClass = {}, all = [];   // (all: every fight, for THREAT_AT; FIGHTS=file.json keeps them)
   console.log(`Fights of a party of six (all eighteen classes in turn), N=${N} a cell: life left (of the fights won, over all fights), wins, length at 1x, the party's blows to put one down`);
   for (const [ri, row] of ROWS.entries()) {
     if (only && !only.includes(ri)) continue;
     console.log(`\n  ${row.name}   (target: ${row.target})`);
     for (const L of (row.levels || levels)) {
-      const out = [];
-      for (let i = 0; i < N; i++) {
-        const line = Array.from({ length: 6 }, (_, j) => ALL[(i * 6 + j + L) % ALL.length]);
-        const P0 = PROFILES[row.p], o = { ...P0, rar: P0.rar === 'cu' ? i % 2 : P0.rar, line, lag: row.lag ?? P0.lag };
-        const seed = (+(process.env.SEED || 7) * 7919 + i * 15485863 + L * 104729) % 2147483647;
-        const r = await p.evaluate(([L2, o2, lord, sd]) => window.fight(L2, { ...o2, fl: L2, lord, seed: sd }), [L, o, row.lord ? lords[(i + L) % lords.length] : null, seed]);
-        out.push(r);
-        for (const c of line) { const e = (byClass[c] ||= { w: 0, n: 0 }); e.n++; if (r.how === 'win') e.w++; }
-      }
+      const out = new Array(N); let next = 0;
+      await Promise.all(pages.map(async (p) => {
+        while (next < N) {
+          const i = next++;
+          const line = Array.from({ length: 6 }, (_, j) => ALL[(i * 6 + j + L) % ALL.length]);
+          const P0 = PROFILES[row.p], o = { ...P0, rar: P0.rar === 'cu' ? i % 2 : P0.rar, line, lag: row.lag ?? P0.lag };
+          const seed = (+(process.env.SEED || 7) * 7919 + i * 15485863 + L * 104729) % 2147483647;
+          const r = await p.evaluate(([L2, o2, lord, sd]) => window.fight(L2, { ...o2, fl: o2.eff ? 'eff' : L2, lord, seed: sd }), [L, { ...o, eff: !!row.eff }, row.lord ? lordAt(i, L) : null, seed]);
+          out[i] = r; all.push({ row: row.name, L, how: r.how, left: r.left, ratio: r.ratio, word: r.threat });
+          for (const c of line) { const e = (byClass[c] ||= { w: 0, n: 0 }); e.n++; if (r.how === 'win') e.w++; }
+        }
+      }));
       const wins = out.filter((r) => r.how === 'win'), w = wins.length / N, left = Math.round(100 * out.reduce((a, r) => a + (r.how === 'win' ? r.left : 0), 0) / N);
       const won = wins.length ? Math.round(100 * wins.reduce((a, r) => a + r.left, 0) / wins.length) : 0;
       const pass = row.ok(w, left, L, won);
       table.push({ row: row.name, L, w, left: row.p === 'a' && !row.lord ? won : left, pass });
       const blows = out.filter((r) => r.blows).reduce((a, r) => a + r.blows, 0) / Math.max(1, out.filter((r) => r.blows).length);
-      console.log(`    level ${pad(L, 3)}: ${pad(left, 3)}% left (${pad(won, 3)}% in a win)   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   blows a kill ${blows.toFixed(1).padStart(5)}   down ${pad(out.reduce((a, r) => a + r.down, 0), 2)}   foe turns ${pad(Math.round(out.reduce((a, r) => a + r.fturns, 0) / N), 3)} (party ${pad(Math.round(out.reduce((a, r) => a + r.hturns, 0) / N), 3)})   ${pass ? 'ok' : 'MISS'}${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? ' (some unfinished)' : ''}`);
+      console.log(`    level ${pad(L, 3)}: ${pad(left, 3)}% left (${pad(won, 3)}% in a win)   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   blows a kill ${blows.toFixed(1).padStart(5)}   down ${pad(out.reduce((a, r) => a + r.down, 0), 2)}   foe turns ${pad(Math.round(out.reduce((a, r) => a + r.fturns, 0) / N), 3)} (party ${pad(Math.round(out.reduce((a, r) => a + r.hturns, 0) / N), 3)})   ${pass ? 'ok' : 'MISS'}${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? ' (some unfinished)' : ''}${row.eff ? `   (the dead at level ${out[0].fl})` : ''}`);
     }
   }
   console.log('\nRegression table (life left % / wins; for a\'s even pack, the life left in the fights it won), against the targets:');
@@ -205,6 +219,7 @@ async function match() {
   for (const name of [...new Set(table.map((t) => t.row))]) console.log(name.padEnd(46) + lv.map((L) => { const t = table.find((x) => x.row === name && x.L === L); return t ? pad(`${t.left}/${Math.round(t.w * 100)}${t.pass ? '' : '!'}`, 10) : pad('-', 10); }).join(''));
   console.log(`(! misses its target; ${table.filter((t) => t.pass).length} of ${table.length} cells on target)`);
   console.log('\nWins by class, every fight it was in: ' + Object.entries(byClass).sort((a, c) => a[1].w / a[1].n - c[1].w / c[1].n).map(([c, e]) => `${c} ${Math.round(100 * e.w / e.n)}%`).join(', '));
+  if (process.env.FIGHTS) (await import('node:fs')).writeFileSync(process.env.FIGHTS, JSON.stringify(all));
   await b.close();
 }
 
