@@ -292,7 +292,7 @@ export const HEROES = {
     barks: ['Stop means stop.', 'Nothing past the signal.'],
     win: ['Line clear.', 'I’ll enter it in the book.'] },
   rufus: { name: 'Rufus Hammerback', title: 'Lay Preacher', cls: 'paladin', g: 'm', model: 'hero_paladin_m1', palette: 'ember',
-    ask: 'I fought for purses in the yard at the Halt. I killed a man there, a friend, in the ninth round, for a handful of shillings. The Light found me afterward, or I went looking. I fight for nothing now, and I pray over what I put down.',
+    ask: 'I fought for purses in the yard at the Halt. I killed a man there, a friend, in the last round, for a handful of shillings. The Light found me afterward, or I went looking. I fight for nothing now, and I pray over what I put down.',
     join: 'Hands and faith. I’ve no other tools.',
     barks: ['Stay down. Light keep you.', 'Chin down. Move your feet.'],
     win: ['Out. Stay out.', 'I’ll say the words. Go on ahead.'] },

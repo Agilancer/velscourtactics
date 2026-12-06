@@ -260,7 +260,7 @@ const EAST = [
       after: [
         ['', 'He dies at the desk with the pen in his hand, as he must have hoped to the first time. On the desk is his book of working notes, as thick as a paving stone. The last page has a drawing of a chair.'],
         ['Ismene', 'It’s all here. Method, measure, error. He was right. It’s held, and he has the bearing of it to within a few leagues. He’s also written down, very clearly, how to make a corpse stand.', 'hero:ismene'],
-        [L, 'I will tell you what I think before you decide. Burn it. Orrin Vey would use the first half of that book well. Whoever has it after him will use the second.'],
+        [L, 'Burn it. Orrin Vey would use the first half of that book well. Whoever has it after him will use the second.'],
       ],
       choice: { id: 'asur', title: 'The Magister’s notes', sub: 'Everything he learned, and how he learned it.',
         options: [
@@ -331,7 +331,7 @@ const SOUTH = [
       before: [
         ['', 'He meets you in the Vigil Hall, alone and bareheaded, in armour lacquered the red of a sluice gate. A great iron key hangs round his neck on a chain.'],
         ['Ser Aldous', 'Aldous Vane, Knight-Commander of the Vigil. I drowned two thousand people to save every soul between this wall and the Hollow. I set the one against the other.'],
-        ['Ser Aldous', 'I did the sum correctly. I have been over it every night for nine years. I would open them again.'],
+        ['Ser Aldous', 'I did the sum correctly. I have been over it every night since the water. I would open them again.'],
         ['Ser Aldous', 'I ask everyone who comes. Was it right?'],
         [L, 'I am not the one to ask, Ser Aldous.'],
         ['Ser Aldous', 'Nobody is ever the one. Then we will do it the other way. Defend yourselves. I am not permitted to stop.'],
@@ -372,8 +372,8 @@ const SOUTH = [
       scene: [
         ['', 'The cave is warm, and it is lit. The light comes from the walls, from pale shelves of fungus as broad as tables. Between the shelves, tending them with small knives, are people. They look up, all together, and smile, all together.'],
         ['Avice', 'You’re very welcome. We haven’t had a visit. Please don’t be frightened of the children. They’ll want to hold your hands.'],
-        ['Avice', 'We were Sister Avice. We brought forty from the villages into the caves the night the water came. It was dark, and there was nothing to eat but what grew. So we ate it. After that it was easier.'],
-        ['Avice', 'Nobody here has died, do you see. Not in nine years. Old Marta stopped breathing in the second winter and she’s with us still. She’s in the shelf by the stream. Put your ear to it and you’ll hear her. She’s quite content. We all are.'],
+        ['Avice', 'We were Sister Avice. We filled this cave from the villages the night the water came. It was dark, and there was nothing to eat but what grew. So we ate it. After that it was easier.'],
+        ['Avice', 'Nobody here has died, do you see. Not since the water. Old Marta stopped breathing in the second winter and she’s with us still. She’s in the shelf by the stream. Put your ear to it and you’ll hear her. She’s quite content. We all are.'],
         ['Clemency', 'Sister Avice taught me my letters. She had a way of tapping the page. She’s doing it now, on her knee.', 'hero:clemency'],
         [L, 'Sister. Is there a way through to the coast?'],
         ['Avice', 'Through the Heart. But you’d have to cut it to pass, and it would hurt us. All of us. We’d ask you not to. We’d ask you to stay. There’s room. There’s always room.'],
@@ -399,13 +399,13 @@ const SOUTH = [
         ['Avice', 'That hurt. Oh, that hurt. We’d forgotten what it is to have something only one of us can feel.'],
         ['Avice', 'It’ll mend, if it’s let. Or there’s lamp oil in the store by the stream, jars and jars of it. We kept it against the dark and never needed it.'],
         ['Avice', 'I think I’m asking you. I think that’s me. I can’t tell.'],
-        [L, 'I will say it before you choose. Burn it. Nobody in this cave can die, and nobody can leave. I have seen that done to a whole city. I will not leave children in it.'],
+        [L, 'Use the oil. Nobody in this cave can die, and nobody can leave. I have seen that done to a whole city. I will not leave children in it.'],
       ],
       choice: { id: 'sporehold', title: 'The Heart of Sporehold', sub: 'A village and its children, in one mind, in a cave. It is mending as you watch.',
         options: [
           { id: 'spare', name: 'Leave the Heart to mend', desc: 'They are not dead and they are not suffering. It will spread, slowly.',
             scene: [
-              [L, 'No. I told you what I thought, and I will say it again. They cannot go on from here. You have left them in a cave with nowhere to go.'],
+              [L, 'No. They cannot go on from here. You have left them in a cave with nowhere to go.'],
               ['Avice', 'Thank you. We’ll remember you kindly. All of us will, at the same moment.'],
               ['Clemency', 'She tapped her knee again as we left. I’ve decided that was her.', 'hero:clemency'],
               ['', 'Pip waves from the nursery as you pass. So does every other child, with the same hand.'],
@@ -424,8 +424,8 @@ const SOUTH = [
       scene: [
         ['', 'The caves open on a grey shore under a tower with no lamp in it. The beach below is all timber: ribs, spars, planking, two hundred years of ships. A village of upturned hulls sits above the tide line. The people in it are burning wreck wood and watching you come.'],
         ['', 'Clemency has not spoken since the caves. When the wreckers make room at their fire she sits on the far side of it from you.', 'sporehold=burn&hero:clemency'],
-        [L, 'Walk on. I said what I had to say about the cave while we were in it.', 'sporehold=spare'],
         ['Harl', 'Harl Dunmow. I keep the light. Keep it dark, I mean. That’s the whole of the job.'],
+        ['', 'Lisandra does not take the bowl Harl holds out to her.', 'sporehold=spare'],
         ['Harl', 'You’ll have heard what we are. It’s true. My people showed a light on this headland on bad nights, and ships came in to it, and we lived on what washed up. One night it was a ship out of the Vigil. Four passengers in grey, and something heavy in the hold.'],
         ['Harl', 'She struck on the bar. The heavy thing went down in the shallows off it, and it’s rung there every tide since. You don’t sleep through it. Nobody here ever has. We put the light out the next morning, and it’s not been lit since.'],
         [L, 'Where does it lie?'],
@@ -524,7 +524,7 @@ const WEST = [
     { t: 'find', zone: 'foundry', poi: 'foundry.bellows', say: 'Look at the Bellows Room.',
       scene: [
         ['', 'One wall of the Bellows Room is bronze from floor to roof. It is made of plates the size of a hand, riveted edge to edge, and every plate is stamped with a name and a shift. There are some three thousand. It is the Company’s record of workers killed, kept because the insurers required one.'],
-        ['Dafydd', 'Row nine. There. Ewan Coldiron, night shift. They spelled it right. I didn’t think they would.', 'hero:dafydd'],
+        ['Dafydd', 'There. Third from the end, under the lamp bracket. Ewan Coldiron, night shift. They spelled it right. I didn’t think they would.', 'hero:dafydd'],
         ['', 'The plates are bell bronze. The Company broke up old stock to make them.'],
       ], note: 'The Bellows Room holds three thousand bronze name plates: the Company’s record of its dead workers, made from broken bells.' },
   ], { gold: 1200, xp: 0.5 }, 'The bell went up the mountain, past the Crucible.'),
@@ -574,8 +574,8 @@ const WEST = [
         ['Ilse', 'Or you hang it as it is. It’ll sound. It won’t sound true. I’m a founder. I can’t tell you what a false bell does at a door. I can tell you I’d not hang one in a church.'],
         ['Ilse', 'What’s that in your pack? The bronze. Let me see it.', 'item:clapper'],
         ['Ilse', 'That’s the same metal. It won’t make up the whole, but it spares the wall. With that in the pour I’d want the top row of plates and no more.', 'item:clapper'],
-        [L, 'You will want to know what I think. Recast it. Forty-three people went down the roads for that door, and I sent every one of them. I will not have it hear a false note to spare a wall.', '!item:clapper'],
-        [L, 'You will want to know what I think. Recast it, with the clapper if she says it will serve. I sent forty-three people down the roads for that door. I will not have it hear a false note.', 'item:clapper'],
+        [L, 'Recast it. Forty-three people went down the roads for that door, and I sent every one of them. I will not have it hear a false note to spare a wall.', '!item:clapper'],
+        [L, 'Recast it, with the clapper if she says it will serve. I sent forty-three people down the roads for that door. I will not have it hear a false note.', 'item:clapper'],
       ],
       choice: { id: 'westbell', title: 'The cracked Bell', sub: 'The only bronze that will mend it is the wall of names.',
         options: [
@@ -583,7 +583,7 @@ const WEST = [
             scene: [
               ['', 'Ilse Brandt chooses the plates herself, from the top rows, where nobody now living could have known the names. She reads each one aloud before it goes in. That takes a day. The pour takes a minute.'],
               ['Ilse', 'Hear that? That’s true. That’s a true bell.'],
-              ['Dafydd', 'Row nine’s still there. I checked. I’m ashamed I checked.', 'hero:dafydd'],
+              ['Dafydd', 'His plate’s still there. I checked. I’m ashamed I checked.', 'hero:dafydd'],
               ['Florian', 'I have every one of those names in the ledgers as well. Shift, wage, cause. I hadn’t thought of the ledgers as a memorial. I’ll keep them dry.', 'hero:florian'],
             ], note: 'The Bell of the West was recast true. Three hundred of the names on the Bellows wall went into the pour.' },
           { id: 'cracked', name: 'Hang it cracked', give: 'bell_west_cracked', desc: 'The names stay on the wall. One of the four bells will ring false.',
@@ -610,12 +610,14 @@ const PEAL = [
     steps: [
       { t: 'go', zone: 'hollow', poi: 'hollow.inn', say: 'Bring the four Bells home to the cellar of the Last Toll.',
         scene: [
-          ['', 'It takes the whole Hollow to get them down the cellar stair. The smith forges new hangers. Bram Barleycorn takes the weight on the stair, one bell after another, and will not be spelled.'],
+          ['', 'It takes the whole Hollow to get them down the cellar stair. Bram Barleycorn takes the weight on the stair, one bell after another, and will not be spelled.'],
+          ['', 'The smith forges new hangers.', '!done:c_homunculus'],
           ['Aggie', 'North frame. East. South. West. Mam made me learn which was which. I thought it was a rhyme.'],
           ['', 'The western bell hangs with an iron band round its lip. Aggie looks at it for a long moment and says nothing about it.', 'westbell=cracked'],
           ['', 'Yrsa of Highfold is carried down the stair in her chair to see it hung. She lays her hand flat on the bronze, as she must have every day of her life.', 'highfold=wait'],
           ['', 'The young of Highfold stand in the square above. They have not unpacked. One of them asks Lisandra whether a bell can be heard from here to the mountain. She tells him the truth.', 'highfold=now'],
           ['Aggie', 'It wants four on the ropes. I’ve the pulls by heart and no arms for it, so I’ll call. On my word. Treble leads.'],
+          ['', 'The bells go up on Homunculus’s headstocks. He does not watch the first pull. He watches the bearings.', 'done:c_homunculus'],
           ['', 'The four bells of the ringers sound together for the first time since they were carried out. It is not loud. It goes through the stone and the ground and out under the trees.'],
           ['', 'Three notes lock. The fourth rides a little under them, sour, like a voice that cannot find the hymn. Aggie’s jaw sets. She does not stop the peal.', 'westbell=cracked'],
           [L, 'That is the note you chose.', 'westbell=cracked'],
@@ -625,7 +627,7 @@ const PEAL = [
           ['', 'Under the cellar floor something heavy moves. Dust falls from the vault. Behind the western frame a slab the size of a barn door has dropped a hand’s breadth, and warm air is coming round its edges.'],
           [L, 'The under-road. The ringers sealed it with the bells when they took them down, to keep what was at the far end from coming up into the Hollow.'],
           [L, 'I said I knew where it goes. It goes to Carrowmere, where the king kept his court. It is how he came to the hill. I came by it too. I was not always a woman who lived in a cave.'],
-          [L, 'You asked for everything, and I am saying it. I was of his household. The rest I will tell you on the road, as it comes. It comes hard.', 'lis=terms'],
+          [L, 'I was of his household. The rest I will tell you on the road, as it comes.', 'lis=terms'],
           [L, 'I was of his household. Let me tell the rest on the road. I will tell it.', 'lis=forgiven'],
         ], take: ['bell_north', 'bell_east', 'bell_south', 'bell_west', 'bell_west_cracked'], banter: 'hung', note: 'The four Bells rang together in the cellar of the Last Toll. The dead at the tree line turned to them. A road has opened under the hill, to Carrowmere, where the king kept his court. Lisandra says she was of his household.' },
     ],

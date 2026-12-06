@@ -77,7 +77,6 @@ export const ACT3 = [
         ['Tamsen', 'That the boy was dead before you reached the stair. That you knew. That you carried him anyway, because the king was walking behind you, and you were afraid.'],
         [L, 'Yes.'],
         [L, 'He had been dead an hour. He was nine, and he weighed nothing. I knew, and the king knew that I knew, and neither of us said it. At the door he took the boy from me and said: wait here until we come back. I have waited.'],
-        [L, 'That is the thing I could not say in the Hollow. Now I have said it.', 'lis=terms'],
         ['Tamsen', 'I thought you’d be sorrier.'],
         [L, 'I am sorrier than you can see.'],
         ['Tamsen', 'You want the old road north, to the barrows and the door-forts. It runs from the cathedral square, and the Mouth sits on the square. Nothing gets past while it sits. That’s where the Spent go at dusk, with the city’s thanks.'],
@@ -161,17 +160,17 @@ export const ACT3 = [
         ['', 'Lisandra walks the north road ahead of you, and does not wait at the turns.', 'play=burn'],
         ['', 'North of the city the royal forest stands dead on its feet. Every tree is grey and whole, without a leaf, and not one has fallen. At the hunting lodge the hounds are in the kennel, bones in a heap. An old dead man in green is oiling a boar spear.'],
         ['Bercan', 'Bercan, huntsman. If you’re for the north road, keep to the ride. Don’t go into the glade. That’s his beast.'],
-        ['Bercan', 'The white hart. The king hunted it nine seasons and never had it. Wouldn’t let another man try. The last day he rode, we had it at bay in the glade. He had the spear back. And a page came up on a lathered pony to say the prince was running a fever.'],
+        ['Bercan', 'The white hart. The king hunted it every season he had and never had it. Wouldn’t let another man try. The last day he rode, we had it at bay in the glade. He had the spear back. And a page came up on a lathered pony to say the prince was running a fever.'],
         ['Bercan', 'He put the spear down. Like that. Said, another day, Bercan. Turned his horse and was at the palace in an hour, and he never rode again.'],
         ['Bercan', 'I think of that when people speak ill of him. They do, in the drains. A man who’d leave that hart standing for a fever. You don’t know what he was like about that hart.'],
         [L, 'He sat by the bed eleven days, Bercan. He did not sleep. I had to make him eat.'],
         ['Bercan', 'There. You see.'],
         ['Bercan', 'It’s in the glade yet. Died with the wood and got up with the wood. It’s waiting for him to come back and finish, and it’ll let nothing by that isn’t him.'],
-      ], note: 'The king’s huntsman remembers him leaving a nine-season hunt unfinished the hour he heard his son had a fever. He sat eleven days by the bed.' },
+      ], note: 'The king’s huntsman remembers him leaving the hunt of his life unfinished the hour he heard his son had a fever. He sat eleven days by the bed.' },
     { t: 'boss', zone: 'greywood', say: 'Go into the White Glade.',
       before: [
         ['', 'The glade is white with dead grass. The hart stands in the middle of it, taller than a horse, its antlers grown together overhead like the ribs of a roof. It has a spear wound in the shoulder that was never given. The hide has opened there, waiting for it.'],
-        ['Bercan', 'Nine seasons. Look at him. Nobody was to touch him but the king.'],
+        ['Bercan', 'Every season he had. Look at him. Nobody was to touch him but the king.'],
       ],
       after: [
         ['', 'It kneels like a horse and lays its head on its forelegs. Bercan comes into the glade with his cap off. He stands over it a long time.'],
@@ -206,7 +205,7 @@ export const ACT3 = [
         ['', 'The Kingsbarrow is the last and largest of the hills. A gallery runs down into it past a long row of kings carved in chalk, each above his own sealed door. The last niche but one has a statue and no door. The king it was cut for never came to lie in it.'],
         ['', 'The last has a door and no statue. The door has been broken open from the inside.'],
         [L, 'The steward. That will be Hadrien. He kept the cellar books when I was in the nursery. He could not leave a sum open overnight.'],
-      ], note: 'The king’s own tomb in the Kingsbarrow is empty. Beside it lies Hadrien, the steward who was crowned in his absence and ruled through the famine.' },
+      ], note: 'The king’s own tomb in the Kingsbarrow is empty. Beside it, a door broken open from the inside: Hadrien’s, the steward who was crowned in his absence.' },
     { t: 'boss', zone: 'kingsbarrow', say: 'Find the Barrow King in the First Tomb.',
       before: [
         ['', 'He sits in the First Tomb on a bier too grand for him, in a crown a size too large, a great bone of a man with a ledger open on his knees. He is still doing the accounts of the famine.'],
@@ -230,7 +229,7 @@ export const ACT3 = [
         ['The Watchman', 'Is it war? I’m to light it if it’s war. Nobody’s told me it’s over.'],
         [L, 'Which war, soldier?'],
         ['The Watchman', 'The Door War. The border lords came against His Majesty to make him open it, and half the country with them. We met them on the Marches below.'],
-        ['The Watchman', 'I saw the field from here. I saw him ride out alone between the hosts with a cup in his hand. Then the light went the wrong way, into him, and the grass went white for nine miles, and nobody on that field was holding a sword any more. Ours either. I’m to light the beacon if it’s war. I don’t know what that was.'],
+        ['The Watchman', 'I saw the field from here. I saw him ride out alone between the hosts with a cup in his hand. Then the light went the wrong way, into him, and the grass went white as far as the beacon could see, and nobody on that field was holding a sword any more. Ours either. I’m to light the beacon if it’s war. I don’t know what that was.'],
       ], note: 'A war was fought to make the king open the door. He ended it alone, in an afternoon, with a cup in his hand. Nobody on the field survived it, on either side.' },
     { t: 'boss', zone: 'highmarch', say: 'Clear the Wind Fort that bars the pass.',
       before: [
@@ -239,7 +238,7 @@ export const ACT3 = [
       ],
       after: [
         ['', 'The Matron comes down across the top of her nest with her wings spread over it, the way a hen covers chicks. The wind takes the loose strips off the tower and out over the Marches.'],
-        ['', 'The pass is clear. Below it the Marches run north, black and level, to the foot of a hill you know. You are looking at the back of the hill above Herrington Hollow. You have walked a month to come round to its other side.'],
+        ['', 'The pass is clear. Below it the Marches run north, white and level, to the foot of a hill you know. You are looking at the back of the hill above Herrington Hollow. You have walked a month to come round to its other side.'],
       ], note: 'The Matron of the March is dead on her nest of standards. The hill above the Hollow is in sight, from behind.' },
   ], { gold: 6000, xp: 0.9, items: [{ slot: 'ring', rar: 3 }] }, 'The pass over the High March is open.'),
 

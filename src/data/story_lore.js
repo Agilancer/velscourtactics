@@ -31,9 +31,9 @@ export const LORE = [
   { id: 'l_carrow_gate', name: 'The Mere Gate', at: 'carrow.gate', text: 'The Oath is cut into the gate arch, where every citizen passes under it. It is three lines long. The third promises that those who serve will never be parted from those they love, and it has been kept to the letter.' },
   { id: 'l_sewer_hoard', name: 'The Rakers’ Hoard', at: 'carrowsewers.hoard', text: 'What the Unsworn value is laid out on a shelf: a pane of unbroken glass, a spoon, a child’s shoe, a book with the covers gone. The book is a primer. Every child down here has learned to read from it.' },
   { id: 'l_play_stage', name: 'The prompt corner', at: 'playhouse.stage', text: 'The prompt copy of the play has not been opened in a century. Nobody has needed a line. In the margin of the fourth act, in pencil, the first prompter wrote a note to himself that the scene plays four minutes shorter than it used to.' },
-  { id: 'l_grey_stones', name: 'The Hart Stones', at: 'greywood.stones', text: 'Nine stones, one for each season the king hunted the white hart and failed. He had them set up himself. The huntsman says he was a man who liked to be reminded.' },
+  { id: 'l_grey_stones', name: 'The Hart Stones', at: 'greywood.stones', text: 'A stone for each season the king hunted the white hart and failed. He had them set up himself. The huntsman says he was a man who liked to be reminded.' },
   { id: 'l_barrow_ring', name: 'The Standing Ring', at: 'barrowdowns.ring', text: 'The stones of the ring lean inward, and each has a hole bored through at head height. Looked through, every one of them frames the same hill to the north.' },
-  { id: 'l_kingsbarrow_gallery', name: 'The Kings’ Gallery', at: 'kingsbarrow.gallery', text: 'Under each chalk king is cut the manner of his death. Fever. A fall. Old age, again and again. Under the forty-first the mason has cut a frame for the words and left it empty.' },
+  { id: 'l_kingsbarrow_gallery', name: 'The Kings’ Gallery', at: 'kingsbarrow.gallery', text: 'Under each chalk king is cut the manner of his death. Fever. A fall. Old age, again and again. Under the last the mason has cut a frame for the words and left it empty.' },
   { id: 'l_march_span', name: 'The March Span', at: 'highmarch.span', text: 'The border stone at the middle of the span has two faces. One bears the king’s crown. The other was a border lord’s badge, and has been chiselled flat.' },
   { id: 'l_underfort_muster', name: 'The Hall of Oaths', at: 'underfort.muster', text: 'Two thousand shields, and under each a peg for a cloak. A few pegs have a second, smaller one beside them, set low. Some of the knights had sons who came to see them sworn.' },
   { id: 'l_marches_works', name: 'The Siege Works', at: 'marches.works', text: 'The rebels dug their lines facing the hill, not the king’s army. They never meant to fight him. They meant to sit down before the door until it was opened, as one sits out a debt.' },
@@ -46,7 +46,7 @@ export const LORE = [
   { id: 'l_winter_column', name: 'The Stopped Column', at: 'longwinter.column', text: 'The column is dressed by companies, and each company by the year it died. Between two of them a space has been left, a whole company wide. The Warden says it is kept for a year when nobody fell. He has not found one.' },
   { id: 'l_court_gate', name: 'The Court Gate', at: 'redcourt.gate', text: 'A board at the gate gives the hours of audience. They are generous. Below, a paper slip, brown and soft as cloth, says that audiences are suspended for today.' },
   { id: 'l_last_keys', name: 'The Key Room', at: 'lastdoor.keys', text: 'One hook in the Key Room is larger than the rest and has never held anything. Its label is blank. There was never a key to the Last Door. It was not made to be locked.' },
-  { id: 'l_seat_cells', name: 'The Counting Room', at: 'seat.cells', text: 'The king’s accounts are kept in his own hand. In two hundred years the hand does not change. Only the ink does, and near the end it is hardly darker than water.' },
+  { id: 'l_court_accounts', name: 'The king’s accounts', at: 'redcourt.cells', text: 'The king’s accounts are kept in his own hand. The hand keeps its shape for two hundred years and loses its size; near the end it is cramped, and the ink is hardly darker than water.' },
   { id: 'l_dark_stair', name: 'The Stair Down', at: 'longdark.stair', text: 'The treads are hollowed in the middle, like the steps of an old church. Whoever wore them was going down. The risers are not scuffed at all.' },
 ];
 
@@ -77,7 +77,7 @@ export const STORY_NPCS = {
   watchman: { name: 'The Watchman', title: 'of the Cold Beacon', zone: 'highmarch', poi: 'highmarch.beacon', look: { g: 'm', dead: 1 }, lines: ['Is it war? I’m to light it if it’s war.'] },
   hester: { name: 'Hester Marrow', title: 'the first of the forty-three', zone: 'threshold', poi: 'threshold.queue', look: { g: 'f', dead: 1 }, lines: ['Potter, from Thornby. Keep your place, love. There’s no pushing in.'] },
   odile: { name: 'Sister Odile', title: 'Keeper of the Necrology', zone: 'mourningrift', poi: 'mourningrift.cloister', look: { g: 'f', age: 'old', dead: 1 }, lines: ['Keep your voice low. They’re listening for their names.'] },
-  ewan: { name: 'Ewan Coldiron', title: 'Night Shift', zone: 'ashenplane', poi: 'ashenplane.stacks', look: { g: 'm', dead: 1 }, lines: ['Row nine. They spelled it right.'] },
+  ewan: { name: 'Ewan Coldiron', title: 'Night Shift', zone: 'ashenplane', poi: 'ashenplane.stacks', look: { g: 'm', dead: 1 }, lines: ['Third from the end. They spelled it right.'] },
   ansa: { name: 'Ansa Verrin', title: 'Astronomer of Asur', zone: 'hollowstar', poi: 'hollowstar.orrery', look: { g: 'f', dead: 1 }, lines: ['I count things. It keeps me.'] },
   deserter: { name: 'A soldier', title: 'outside the column', zone: 'longwinter', poi: 'longwinter.column', look: { g: 'm', dead: 1 }, lines: ['I’m where I ought to be.'] },
   orme: { side: 'v', name: 'Master Orme', title: 'Physician to the Prince', zone: 'redcourt', poi: 'redcourt.cells', look: { g: 'm', dead: 1 }, lines: ['I was not wrong. I have had a long while to check.'] },
@@ -86,13 +86,13 @@ export const STORY_NPCS = {
 
 /** A line under each zone's name, offered to the world (zones.js has its own; these are tied to the story). */
 export const ZONE_SUBS = {
-  hollow: 'Forty roofs, one well',
+  hollow: 'A street of roofs, one well',
   frostgate: 'The birds kept their dead for them', karnhold: 'Guest-right outlasts the host', deeps: 'Twelve went in with a sledge', skyreach: 'Two carried it the last mile',
   glasssea: 'One well, and a hand on the rope', warrens: 'A toll of rings from dead hands', asur: 'A hundred and ninety years of careful notes', saltthrone: 'Nothing salted has ever risen',
-  blackvigil: 'They opened the sluices to save the south', vaults: 'Deeds to land under ten feet of water', sporehold: 'Forty people, one mind, content', tidewrack: 'A false light, six generations',
+  blackvigil: 'They opened the sluices to save the south', vaults: 'Deeds to land under ten feet of water', sporehold: 'A village in one mind, content', tidewrack: 'A false light, six generations',
   emberroad: 'The engines died. The haulers did not', redoubt: 'The doors were dented from within', foundry: 'Three thousand names in bronze', caldera: 'One man carried it here alone',
   kingsroad: 'Swept daily, against his return', carrow: 'Nobody was lost. Everybody served', carrowsewers: 'Those who would not swear', playhouse: 'The same five acts, sixty thousand nights', greywood: 'A hunt left unfinished for a fever',
-  barrowdowns: 'Somebody will not stop calling', kingsbarrow: 'The forty-first tomb is empty', highmarch: 'A beacon laid and never lit', underfort: 'Admit no one living. Ask nothing of the dead', marches: 'Nine miles of standards and no bones',
+  barrowdowns: 'Somebody will not stop calling', kingsbarrow: 'The king’s tomb is empty', highmarch: 'A beacon laid and never lit', underfort: 'Admit no one living. Ask nothing of the dead', marches: 'Miles of standards and no bones',
   threshold: 'They were told to wait', mourningrift: 'Every name said at a graveside comes here', ashenplane: 'No body to walk, no door to go through', stillwater: 'Lanterns held up, and none of them lit', hollowstar: 'The oldest are walking into it',
   longwinter: 'Stood easy, not stood down', redcourt: 'Audiences will resume', lastdoor: 'Each of the household left a hand on the wall', seat: 'A chair set against a door', longdark: 'A stair worn hollow by going down',
 };
@@ -101,7 +101,7 @@ export const ZONE_SUBS = {
  * the court called at two thirds, the ground turning at one third. Keyed by zone; HOLLOW_LORDS by the lord's kind. */
 export const BOSS_LINES = {
   frostgate: { name: 'The Widow of the Gate', cry: ['The Queen climbs until she is a speck against the cloud, and folds her wings.', 'She screams once down the pass. The ledges empty.', 'Feathers stand quivering in the ground.'] },
-  karnhold: { name: 'Castellan Edrik Karn', cry: ['The Castellan raises his sword to the high seat, as a host does before a toast.', 'He strikes the floor with his heel. The garrison comes to its feet.', 'Frost creeps out from under the benches.'] },
+  karnhold: { name: 'Castellan Torvald Karn', cry: ['The Castellan raises his sword to the high seat, as a host does before a toast.', 'He strikes the floor with his heel. The garrison comes to its feet.', 'Frost creeps out from under the benches.'] },
   deeps: { name: 'The Old Borer', cry: ['The rock ahead of you begins to hum.', 'The walls shed grit. Smaller things are coming through them.', 'The floor cracks, and cold water wells up in the cracks.'] },
   skyreach: { name: 'The Black Dragon of the Belfry', cry: ['The dragon uncoils from the Bell and draws a breath that takes the warmth out of the air.', 'It beats its wings once. Its brood drops from the rafters.', 'Black ice spreads from where it stood.'] },
   glasssea: { name: 'The Dry King’s Heir', cry: ['The Heir lifts the dipper and holds it level.', 'She raps the well kerb. Her household stands up out of the sand.', 'The ground drinks, and those standing on it feel it.'] },
@@ -147,9 +147,9 @@ export const HOLLOW_LORDS = {
 
 /** Display names proposed where the present one clashes or says too little (ids stay as they are). */
 export const NAME_PROPOSALS = {
-  'zone boss karnhold': ['Castellan Orrin Karn', 'Castellan Edrik Karn', 'Orrin Vey already keeps the scroll shop in the Hollow'],
+  'zone boss karnhold': ['Castellan Orrin Karn', 'Castellan Torvald Karn', 'Orrin Vey already keeps the scroll shop in the Hollow'],
   'zone boss carrow': ['The Abyssal Mouth', 'The Mouth on the Steps', 'it sits where the cathedral stood'],
-  'zone boss greywood': ['The Gravehart', 'The White Hart', 'the beast the king hunted nine seasons'],
+  'zone boss greywood': ['The Gravehart', 'The White Hart', 'the beast the king hunted every season he had'],
   'zone boss lastdoor': ['The Door’s Keeper', 'Cathal Maye, the Door’s Keeper', 'Lisandra’s husband'],
   'zone boss redcourt': ['The Lord Chamberlain', 'Meric, the Lord Chamberlain', 'named in the scene before the fight'],
   'zone boss underfort': ['The Knight Commander', 'Brannoch Tey, Knight Commander', 'named in the scene before the fight'],

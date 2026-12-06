@@ -31,7 +31,8 @@ export const LOOKS = {
   caldera: { reg: 4, sky: 0x120806, fog: [0x3a1a10, 12, 38], light: { hemi: [0xc09078, 0x30140c, 1.0], sun: [0xffb070, 1.3], rim: [0xff7040, 0.7] }, air: { embers: 1, ash: 0.8, mist: 0.3 }, trees: [['char', 1]], dens: 0.1, lava: 0.5,
     tex: { [T.ROAD]: Z + 'road_gravel_c.webp' }, tone: { [T.ROAD]: [0.4, 0.6, [1, 0.9, 0.85]] }, wall: { tex: 'tex/block_c.webp', h: 2.2 }, prop: 'ruin_ash', spire: 'spire_basalt', fire: 0xff6a20, set: 'deep', bed: 'fire', face: T.BASALT },
   dunes: { reg: 2, sky: 0x140e0a, fog: [0xa8845a, 14, 42], light: { hemi: [0xc8b498, 0x3a2818, 1.2], sun: [0xffe0a8, 1.6], rim: [0xd8b890, 0.8] }, air: { dust: 1, mist: 0.2 }, trees: [['dead', 1]], dens: 0.02,
-    tex: { [T.ICE]: Z + 'ash_dust_c.webp', [T.ROAD]: D + '05_desert_gravel.png' }, tone: { [T.ICE]: [0.5, 1.15, [1.04, 1, 0.94]] },
+    tex: { [T.ICE]: Z + 'obsidian_c.webp', [T.ROAD]: D + '05_desert_gravel.png' }, tone: { [T.ICE]: [0.6, 1.25, [0.92, 1, 0.98]] },
+    dune: [T.SAND, T.CLAY], duneK: 0.55, glass: T.ICE, glassSky: 0x8aa0b4, glassSun: 0xffe8c0,
     wall: { tex: D2 + '11_mudbrick_wall.png', h: 2.0 }, prop: 'ruin_badlands', spire: 'spire_hoodoo', set: 'pines', bed: 'waste' },
   coast: { reg: 3, base: T.GRASS3, sky: 0x080c10, fog: [0x4a5c64, 12, 40], light: { hemi: [0x90a8c0, 0x242a24, 1.15], sun: [0xe8e8d8, 1.25], rim: [0x9fc0d4, 0.9] }, air: { mist: 0.9, rain: 0.6 }, trees: [['dead', 2], ['oak', 1]], dens: 0.2, sea: true,
     tex: { [T.SAND]: D + '05_desert_gravel.png', [T.ROAD]: Z + 'wharf_deck_c.webp' }, tone: { [T.SAND]: [0.5, 0.9, [0.95, 1, 1]] }, water: [0.07, 0.15, 0.2, 0.3, 0.36, 0.36, 0],
@@ -49,7 +50,7 @@ export const LOOKS = {
   // ---- under the ground ----
   warren: { reg: 2, dark: true, sky: 0x050403, fog: [0x050403, 9, 26], light: { hemi: [0x6a5a48, 0x181008, 0.5], sun: [0xffd0a0, 0.28], rim: [0x705840, 0.25] }, air: { motes: 0.5, dust: 0.08 }, lamp: 2.6, fire: 0xff9a4a, glow: 0xffc060,
     tex: { [T.CAVE]: 'tex/dirt_2_c.webp', [T.DIRT]: D + '06_cracked_clay.png', [T.FLOOR]: 'tex/dirt_3_c.webp' }, wall: { tex: D + '09_red_canyon_rock.png', h: 2.3, low: 0.5, tint: 0xa08870, rough: 1 }, set: 'deep', bed: 'cave' },
-  icecave: { reg: 1, dark: true, sky: 0x04070c, fog: [0x04070c, 9, 26], light: { hemi: [0x6080b0, 0x101828, 0.6], sun: [0xc0d8ff, 0.3], rim: [0x80a8e0, 0.4] }, air: { snow: 0.12, mist: 0.5, drips: 0.5 }, lamp: 2.4, fire: 0xffa860, glow: 0x70c8ff,
+  icecave: { reg: 1, dark: true, sky: 0x04070c, fog: [0x04070c, 9, 26], light: { hemi: [0x6080b0, 0x101828, 0.6], sun: [0xc0d8ff, 0.3], rim: [0x80a8e0, 0.4] }, air: { motes: 0.6, mist: 0.5, drips: 0.9 }, lamp: 2.4, fire: 0xffa860, glow: 0x70c8ff,
     tex: { [T.CAVE]: 'tex/snowrock_1_c.webp', [T.FLOOR]: 'tex/frost_1_c.webp' }, water: [0.1, 0.24, 0.36, 0.5, 0.62, 0.7, 0], wall: { tex: 'tex/frost_1_c.webp', h: 2.4, low: 0.5, tint: 0xa8c8e8, rough: 1 }, crystal: true, set: 'deep', bed: 'cave' },
   fungal: { reg: 3, dark: true, sky: 0x040605, fog: [0x040806, 9, 26], light: { hemi: [0x508068, 0x101810, 0.55], sun: [0xb0ffd0, 0.22], rim: [0x60a080, 0.3] }, air: { spores: 1, fireflies: 0.5, mist: 0.5 }, lamp: 2.2, fire: 0x9affb0, glow: 0x60ffa0,
     tex: { [T.CAVE]: Z + 'slime_c.webp', [T.FLOOR]: 'tex/moss_1_c.webp' }, tone: { [T.CAVE]: [0.8, 1.15, [1, 1, 1]] }, water: [0.06, 0.14, 0.08, 0.2, 0.3, 0.14, 1], wall: { tex: Z + 'undercroft_c.webp', h: 2.3, low: 0.5, tint: 0x90a888, rough: 1 }, shroom: true, set: 'deep', bed: 'cave' },

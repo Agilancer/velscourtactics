@@ -18,7 +18,7 @@ const MASK = {
 
 /** A planner over a zone's grid: the rooms put down so far, which tile is whose, the passages, doors and stairs. */
 export function planner(c, o = {}) {
-  return { c, rooms: [], occ: new Int16Array(c.N * c.N).fill(-1), corr: new Uint8Array(c.N * c.N), doors: [], stairs: [], links: [], ct: o.ct ?? T.FLOOR, gap: o.gap ?? 3 };
+  return { c, rooms: [], occ: new Int16Array(c.N * c.N).fill(-1), corr: new Uint8Array(c.N * c.N), no: new Uint8Array(c.N * c.N), doors: [], stairs: [], links: [], ct: o.ct ?? T.FLOOR, gap: o.gap ?? 3 };
 }
 /** A room (not yet put down): `kind` one of rect round oct L cross apse; x0, z0 its top-left; w, d its size. */
 export function room(P, kind, x0, z0, w, d, o = {}) {
@@ -35,7 +35,7 @@ export function fits(P, R, gap = P.gap) {
   for (let z = R.z0 - gap; z <= R.z1 + gap; z++) for (let x = R.x0 - gap; x <= R.x1 + gap; x++) {
     if (!c.inMap(x, z)) return false;
     const i = c.I(x, z);
-    if (P.occ[i] >= 0 || P.corr[i] || c.type[i] !== T.VOID) return false;
+    if (P.occ[i] >= 0 || P.corr[i] || P.no[i] || c.type[i] !== T.VOID) return false;
   }
   return true;
 }
@@ -69,14 +69,17 @@ const apart = (A, B) => Math.max(0, B.x0 - A.x1, A.x0 - B.x1) + Math.max(0, B.z0
 /** The tree of ways between the rooms (shortest first), and `loops` more put back where the tree goes the long way
  *  round. Pairs it must not join (`apartOk(A, B)` false) are left out. Returns [[A, B], ...]. */
 export function tree(P, rooms, loops = 2, apartOk = () => true) {
-  const n = rooms.length, inT = new Uint8Array(n), edges = [], adj = rooms.map(() => []);
+  const n = rooms.length, inT = new Uint8Array(n), edges = [], adj = rooms.map(() => []), at = new Map(rooms.map((R, k) => [R.id, k]));
   if (!n) return edges;
-  inT[0] = 1;
-  for (let k = 1; k < n; k++) {
+  // (rooms already joined, a gallery to its bridge's far end, come into the tree together, at no cost)
+  for (const [k, R] of rooms.entries()) for (const j of R.links) if (at.has(j)) adj[k].push(at.get(j));
+  const take = (k) => { const q = [k]; inT[k] = 1; while (q.length) { const a = q.pop(); for (const b of adj[a]) if (!inT[b]) { inT[b] = 1; q.push(b); } } };
+  take(0);
+  for (;;) {
     let best = null, bd = Infinity;
     for (let a = 0; a < n; a++) if (inT[a]) for (let b = 0; b < n; b++) if (!inT[b] && apartOk(rooms[a], rooms[b])) { const d = apart(rooms[a], rooms[b]); if (d < bd) { bd = d; best = [a, b]; } }
     if (!best) break;
-    inT[best[1]] = 1; edges.push(best); adj[best[0]].push(best[1]); adj[best[1]].push(best[0]);
+    edges.push(best); adj[best[0]].push(best[1]); adj[best[1]].push(best[0]); take(best[1]);
   }
   const hops = (a, b) => { const seen = new Int16Array(n).fill(-1), q = [a]; seen[a] = 0; for (let k = 0; k < q.length; k++) for (const j of adj[q[k]]) if (seen[j] < 0) { seen[j] = seen[q[k]] + 1; q.push(j); } return seen[b] < 0 ? 99 : seen[b]; };
   const extra = [];
@@ -106,7 +109,10 @@ function trace(pts) {
  *  `bend`: the chance it jogs even when it could run straight. Returns the passage's middle line, or null. */
 export function link(P, A, B, o = {}) {
   const c = P.c, hw = o.hw ?? 1, t = o.t ?? P.ct, I = c.I;
-  const a = { x: A.cx, z: A.cz }, b = { x: B.cx, z: B.cz };
+  // (it leaves A from A's tile nearest B, and comes into B at B's tile nearest that: a ring or a gallery is left on
+  // the side that faces where the passage goes, at the height the floor is there)
+  const near = (R, p) => { let best = R.tiles[0], bd = Infinity; for (const i of R.tiles) { const d = (i % c.N - p.x) ** 2 + (((i / c.N) | 0) - p.z) ** 2; if (d < bd && !P.no[i] && !c.block[i]) { bd = d; best = i; } } return { x: best % c.N, z: (best / c.N) | 0 }; };
+  const a = o.from || near(A, { x: B.cx, z: B.cz }), b = o.to || near(B, a);
   const cands = [];
   const ox0 = Math.max(A.x0, B.x0) + 1 + hw, ox1 = Math.min(A.x1, B.x1) - 1 - hw, oz0 = Math.max(A.z0, B.z0) + 1 + hw, oz1 = Math.min(A.z1, B.z1) - 1 - hw;
   const bend = c.r() < (o.bend ?? 0.35);
@@ -125,6 +131,7 @@ export function link(P, A, B, o = {}) {
     for (const [x, z] of line) {
       if (!c.inside(x, z, 2)) { cost = Infinity; break; }
       const i = I(x, z), r = P.occ[i];
+      if (P.no[i]) { cost = Infinity; break; }
       if (r >= 0 && r !== A.id && r !== B.id) { cost += 80; continue; }
       if (r === A.id || r === B.id) continue;
       if (P.corr[i]) { cost += 0.4; continue; }
@@ -141,14 +148,14 @@ export function link(P, A, B, o = {}) {
   let k0 = best.findIndex(([x, z]) => !A.has(x, z)), k1 = best.length - 1;
   while (k1 > 0 && B.has(best[k1][0], best[k1][1])) k1--;
   if (k0 < 0) k0 = 0;
-  const n = Math.max(1, k1 - k0 + 1), hA = o.hA ?? A.h, hB = o.hB ?? B.h;
+  const n = Math.max(1, k1 - k0 + 1), hA = o.hA ?? c.h[I(a.x, a.z)], hB = o.hB ?? c.h[I(b.x, b.z)];
   let last = null;
   best.forEach(([x, z, ax], k) => {
     if (own(x, z) && (k < k0 || k > k1)) return;
     const hh = k < k0 ? hA : k > k1 ? hB : Math.round(hA + (hB - hA) * (k - k0 + 1) / (n + 1));
     for (let dz = -hw; dz <= hw; dz++) for (let dx = -hw; dx <= hw; dx++) {
       const X = x + dx, Z = z + dz, i = I(X, Z);
-      if (!c.inside(X, Z, 1) || P.occ[i] >= 0) continue;
+      if (!c.inside(X, Z, 1) || P.occ[i] >= 0 || P.no[i]) continue;
       if (c.type[i] !== T.VOID && !P.corr[i]) continue;
       floor(c, X, Z, t, hh); P.corr[i] = 1;
     }

@@ -189,9 +189,9 @@ export const SIDES2 = [
   ], pay(5500), 'Edrin has his ring.', { when: 'done:k9' }),
 
   // ---- Kingsbarrow ----
-  side('kb_mason', 'kingsbarrow.gallery', 'The Forty-First Face', [
-    ['', 'A dead mason stands on a trestle before the forty-first statue with a chisel. The body of the statue is finished. The face is a smooth oval. He raises the chisel to it, and lowers it, and raises it.'],
-    [L, 'He cannot carve it from memory. It is forbidden. A king’s likeness is taken from the death mask.'],
+  side('kb_mason', 'kingsbarrow.gallery', 'The Last Face', [
+    ['', 'A dead mason stands on a trestle before the last statue with a chisel. The body of the statue is finished. The face is a smooth oval. He raises the chisel to it, and lowers it, and raises it.'],
+    ['', 'Then he turns and holds the chisel out toward the Grave Goods, where the death masks of the kings are kept, and waits, as a man waits to be handed something.'],
   ], [
     { t: 'find', poi: 'kingsbarrow.hoard', say: 'See whether anything among the Grave Goods would serve the mason.',
       scene: [
@@ -199,14 +199,14 @@ export const SIDES2 = [
         ['', 'You take the slate to the mason. He looks at it for the length of a held breath. Then he begins, very quickly, to cut.'],
         ['', 'The face he carves has kind eyes and far too many buttons under it.'],
       ], note: 'The king’s statue in the Kingsbarrow has a face at last, carved from a drawing his son made.' },
-  ], pay(6000), 'The forty-first statue is finished.'),
+  ], pay(6000), 'The last statue is finished.'),
 
   side('kb_ledger', 'kingsbarrow.hoard', 'The Bread Book', [
     ['', 'Hadrien’s ledgers are stacked by his bier. One is bound in black. It lists, by street and house, every family that refused the Oath, and the day its ration was stopped.'],
   ], [
     { t: 'go', zone: 'carrowsewers', poi: 'carrowsewers.cistern', say: 'Carry the black ledger to Tamsen Rook, under Carrowmere.',
       scene: [
-        ['Tamsen', 'Rook. Tanner’s Row, the third house. Father, mother, five children. Ration stopped the ninth of the frost month.'],
+        ['Tamsen', 'Rook. Tanner’s Row, the third house. Father, mother, five children. Ration stopped at the first frost.'],
         ['Tamsen', 'We didn’t know which house. We didn’t know there’d been five. We’ve had nothing with our names in it but the stones we sink.'],
         ['', 'She reads the book aloud that night on the ledge, by a rush light, to everyone the cistern holds. For each house, somebody stands up.'],
         ['', 'The watch stands at the head of the ledge in the old king’s mail while she reads. Nothing comes down the outfall.', 'mail=ledge'],
@@ -267,7 +267,7 @@ export const SIDES2 = [
   // ---- The Black Marches ----
   side('bm_inside', 'marches.works', 'The Man Inside', [
     ['', 'One of the knights in the Siege Works does not attack. It stands with its sword point in the ground. From inside the helm, very faintly, a man’s voice is speaking.'],
-    ['Voice', 'I can hear you. I can’t hold it off for long. Aldren of the March. I led the left. Tell me. Did he open it?'],
+    ['Voice', 'I can hear you. I can’t hold it off for long. Rhys of the March. I led the left. Tell me. Did he open it?'],
   ], [
     { t: 'kill', kind: 'possessed_knight', n: 3, say: 'Empty the armour of the knights in the Siege Works.',
       scene: [
@@ -275,7 +275,7 @@ export const SIDES2 = [
         ['Voice', 'Then somebody got as far as his chair. That’s further than any of us got. Good. Good.', 'ended'],
         ['Voice', 'Not yet. But you’re going on. That’s more than I’d hoped to hear.', '!ended'],
       ], note: 'A rebel lord trapped in his own armour since the Door War asked whether the door had been opened.' },
-  ], pay(8000), 'Aldren of the March is out of his armour.'),
+  ], pay(8000), 'Rhys of the March is out of his armour.'),
 
   side('bm_herald', 'marches.field', 'The Roll of Both Armies', [
     ['', 'A dead herald walks the Field of Standards with a roll of vellum as thick as a man’s thigh. At each pole he stops, reads the device from the ferrule, and writes.'],
@@ -424,10 +424,10 @@ export const SIDES2 = [
       ], set: { founder: 1 } },
     { t: 'go', poi: 'hollowstar.shard', say: 'Go back and tell the old man his name.',
       scene: [
-        ['', 'You tell him: Aubrey Herrington. And that there are forty roofs now.', '!hero:jamie'],
-        ['Old Man', 'Herrington. Yes. Forty. I only ever meant the one. My wife wanted to be out of the wind.', '!hero:jamie'],
+        ['', 'You tell him: Aubrey Herrington. And that there is a street of roofs now.', '!hero:jamie'],
+        ['Old Man', 'Herrington. Yes. A street. I only ever meant the one. My wife wanted to be out of the wind.', '!hero:jamie'],
         ['', 'Jamie crouches down by the old man, so that their heads are level, and tells him himself.', 'hero:jamie'],
-        ['Jamie', 'You’re Aubrey Herrington. You put up the first roof in the Hollow, and they named it for you. There’s forty roofs now. I’m one of yours. Jamie. I keep a shop by the well.', 'hero:jamie'],
+        ['Jamie', 'You’re Aubrey Herrington. You put up the first roof in the Hollow, and they named it for you. There’s a street of roofs now. I’m one of yours. Jamie. I keep a shop by the well.', 'hero:jamie'],
         ['Old Man', 'Herrington. Yes. One of mine. I only ever meant the one roof. My wife wanted to be out of the wind.', 'hero:jamie'],
         ['', 'Jamie holds out his hand with the plumb-line ring on it. The old man looks at the mark for a long time, and touches it with a finger you can see the ground through.', 'hero:jamie&item:plumb_ring'],
         ['', 'He is easier to see than he was. He puts the plumb bob in his pocket.'],
@@ -443,7 +443,7 @@ export const SIDES2 = [
       scene: [
         ['', 'You give the sergeant the marching order from the gatehouse of Karn Hold. He reads it to the bottom, and the countersign, and turns it over to see if there is anything on the back.', 'relief=carry'],
         ['Sergeant', 'That’s ours. Captain’s seal. Never left the gatehouse, did it.', 'relief=carry'],
-        ['', 'He folds it in four and buttons it inside his coat, where it would have gone the morning they marched, if they had.', 'relief=carry'],
+        ['', 'He buttons it inside his coat, where it would have gone the morning they marched, if they had.', 'relief=carry'],
         ['', 'You tell him the fort has stood down. That its last sentry was relieved, by name, at the gate, and the order filed there: Received.', 'done:c_leif&relief=file'],
         ['', 'You tell him the fort has fallen quiet, and that nobody is waiting on that wall now.', '!relief=carry&!done:c_leif'],
         ['Leif', 'Sergeant.', 'hero:leif'],

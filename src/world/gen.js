@@ -252,14 +252,15 @@ export function addExit(c, def, tiles, spawn, face) {
   for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) c.noStand.add(c.I(spawn.x + dx, spawn.z + dz));
   return e;
 }
-/** The walls round what can be walked: every void tile within `far` of a floor becomes wall of `kind`. */
-export function wallUp(c, kind = 1, far = 3) {
+/** The walls round what can be walked: every void tile within `far` of a floor becomes wall of `kind`. o.lift: each
+ *  wall stands from the floor it walls in (a room up a stair has its walls up with it). */
+export function wallUp(c, kind = 1, far = 3, o = {}) {
   const near = new Uint8Array(N * N);
   let front = [];
   for (let z = c.z0; z <= c.z1; z++) for (let x = c.x0; x <= c.x1; x++) { const i = c.I(x, z); if (c.type[i] !== T.VOID && !c.wall[i]) front.push(i); }
   for (let d = 1; d <= far; d++) {
     const next = [];
-    for (const i of front) { const x = i % N, z = (i / N) | 0; for (const [dx, dz] of D8) { const X = x + dx, Z = z + dz, j = c.I(X, Z); if (c.inMap(X, Z) && c.type[j] === T.VOID && !c.wall[j] && !near[j] && !c.keep[j]) { near[j] = 1; c.wall[j] = kind; next.push(j); } } }
+    for (const i of front) { const x = i % N, z = (i / N) | 0; for (const [dx, dz] of D8) { const X = x + dx, Z = z + dz, j = c.I(X, Z); if (c.inMap(X, Z) && c.type[j] === T.VOID && !c.wall[j] && !near[j] && !c.keep[j]) { near[j] = 1; c.wall[j] = kind; if (o.lift) c.h[j] = c.h[i]; next.push(j); } } }
     front = next;
   }
 }

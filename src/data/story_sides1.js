@@ -62,15 +62,15 @@ export const SIDES1 = [
   ], pay(600), 'The toll at the second bend is broken.'),
 
   side('fr_bird', 'frostgate.bridge', 'A Last Bird', [
-    ['Ottar', 'I am next. Look at me. A month, the women say. When I go, there are no birds to take me, and I will get up and walk into my daughter’s tent.'],
-    ['Ottar', 'Hesk says there was an egg in the high nest that had not hatched. Wolves are up there after it. One bird would do, for one old man.'],
+    ['Ottar', 'I’m next. Look at me. A month, the women say. When I go there’s no birds to take me, and I’ll get up and walk into my daughter’s tent.'],
+    ['Ottar', 'Hesk says there was an egg in the high nest that hadn’t hatched. Wolves are up there after it. One bird would do, for one old man.'],
   ], [
     { t: 'kill', kind: 'werewolf', n: 4, say: 'Drive the wolves off the Eyrie path.' },
     { t: 'find', poi: 'frostgate.eyrie', say: 'Look in the high nest.',
       scene: [
         ['', 'The egg has hatched. The chick is the size of a goose, blind yet, and it has a woman’s chin. Hesk Karn has been climbing up to feed it mutton from his own bowl.'],
-        ['Hesk', 'Do not tell them it is me. They would say it is unlucky. One of its kind had me by the hair.'],
-        ['Hesk', 'In a year it will be as big as its mother, and it will have to be fed more than mutton. We know that. Ottar says it is a fair bargain. He says the old always paid it.'],
+        ['Hesk', 'Don’t tell them it’s me. They’d say it’s unlucky. One of its kind had me by the hair.'],
+        ['Hesk', 'In a year it’ll be as big as its mother, and it’ll want more than mutton. We know that. Ottar says it’s a fair bargain. He says the old always paid it.'],
       ], note: 'One harpy chick survives in the Eyrie. The Karn folk are raising it, knowing what it will be.' },
   ], pay(700), 'The Karn folk will have one bird.', { when: 'done:n2' }),
 
@@ -92,7 +92,6 @@ export const SIDES1 = [
 
   side('kh_wall', 'karnhold.undercroft', 'Walled In', [
     ['', 'Part of the Undercroft has been bricked off, and the bricks have been pushed out from within. On the inner face of the wall, at every height a hand could reach, are tally scratches in fives.'],
-    [L, 'A sick ward. They walled their own fevered in, so that the guests above would not take it. Somebody in there counted the days.'],
   ], [
     { t: 'kill', kind: 'plague_knight', n: 5, say: 'Put down the plague knights that came out of the walled ward.',
       scene: [
@@ -178,16 +177,16 @@ export const SIDES1 = [
 
   side('gs_door', 'glasssea.ruin', 'Rope Street', [
     ['', 'An old woman is sieving sand at the Buried Gate with a wicker tray. Beside her is a heap of what she has found: hinges, a thimble, half a tile.'],
-    ['Sifter', 'Rope Street ran from here to the court. I was born at number nine. I’ve found four and six. If I had my own doorstone I’d know where to sit of an evening.'],
+    ['Sifter', 'Rope Street ran from here to the court. I was born at number fifteen. I’ve found four and six. If I had my own doorstone I’d know where to sit of an evening.'],
   ], [
     { t: 'kill', kind: 'slinger', n: 4, say: 'Drive the slingers off the line of the old street.' },
-    { t: 'find', poi: 'glasssea.court', say: 'Look for the ninth doorstone, toward the Heir’s Court.',
+    { t: 'find', poi: 'glasssea.court', say: 'Look for the fifteenth doorstone, toward the Heir’s Court.',
       scene: [
-        ['', 'The ninth doorstone has a hollow worn in it by feet and a groove at one side where a child sharpened something, over years. You mark the place with a lance shaft.'],
+        ['', 'The fifteenth doorstone has a hollow worn in it by feet and a groove at one side where a child sharpened something, over years. You mark the place with a lance shaft.'],
         ['Sifter', 'That’s my groove. I did that with a nail. My mother smacked me for it.'],
         ['', 'She sits down on the stone with her tray in her lap and looks along a street that is not there.'],
       ], note: 'An old woman of the Glass Sea has her doorstep back.' },
-  ], pay(600), 'Number nine, Rope Street, has been found.'),
+  ], pay(600), 'Number fifteen, Rope Street, has been found.'),
 
   // ---- The Warrens ----
   side('wr_rings', 'warrens.throne', 'The Heap', [
@@ -218,7 +217,7 @@ export const SIDES1 = [
   // ---- Sunken Asur ----
   side('as_forty', 'asur.baths', 'Subject Forty', [
     ['', 'One of the figures in the Baths does not move as the others do. It is a tailor’s dummy of wicker and wax with a brass tag riveted to its chest. It raises one hand, slowly, and points to its own mouth, which is painted on.'],
-    [L, 'There is someone in that. He put a living person’s wits into a thing that could not die, to see how long they lasted.'],
+    [L, 'There is someone in that.'],
   ], [
     { t: 'find', poi: 'asur.sanctum', say: 'Find the Magister’s record of Subject Forty.',
       scene: [
@@ -458,8 +457,7 @@ export const SIDES1 = [
   ], pay(900), 'Clerk Amery’s passes have been found.'),
 
   side('rd_doors', 'redoubt.span', 'The Inside of the Doors', [
-    ['', 'The outer doors of the Redoubt are bronze, twice the height of a man. The outside is smooth. The inside is covered in dents, each the size of a fist.'],
-    [L, 'Those were made from this side. By the guards.'],
+    ['', 'The outer doors of the Redoubt are iron, a foot thick. The outside is smooth. The inside is covered in dents, each the size of a fist.'],
   ], [
     { t: 'kill', kind: 'armored_giant', n: 3, say: 'Put down the armoured giants on the Long Span.',
       scene: [
@@ -504,7 +502,7 @@ export const SIDES1 = [
 
   side('cd_clutch', 'caldera.heart', 'Kill Them Small', [
     ['', 'In the ash of the Fire’s Heart, where the red dragon lay, there are four eggs. Three have hatched. The dragonlings are the length of your arm and are already quarrelling over a goat.'],
-    [L, 'In ten years each of those is what you have just killed. There is no kind way to say it. Kill them now.'],
+    [L, 'In ten years each of those is what you have just killed. Kill them now.'],
   ], [
     { t: 'kill', kind: 'dragonling', n: 4, say: 'Kill the red dragon’s clutch while they are small.',
       scene: [
@@ -518,7 +516,7 @@ export const SIDES1 = [
           { id: 'spare', name: 'Carry it down', desc: 'The Underforge needs a fire that will not go out, and does not want feeding with the dead. Take it to the Charge Hand.',
             scene: [
               ['', 'You carry it down the mountain in a pot of warm ash. It does not wake.'],
-              [L, 'I told you what it will be. I will not say it again.'],
+              ['', 'Lisandra walks the whole way down on the far side of the path from the pot.'],
             ], note: 'I spared the last of the red dragon’s clutch, against Lisandra’s word, and carried it down from the Caldera.' },
         ] } },
     { t: 'go', zone: 'foundry', poi: 'foundry.crucible', when: 'clutch=spare', say: 'Take the hatchling to the Charge Hand at the Crucible.',

@@ -17,20 +17,20 @@ const backOf = (z) => z.exits.find((e) => e.back), onOf = (z) => z.exits.find((e
 // ---------------------------------------------------------------- the boss's halls ----
 // Each returns the hall (a room, put down) and sets the arena. x: its middle; z0: its north edge.
 export function bossHall(c, P, kind, x, z0, o = {}) {
-  const look = c.look, I = c.I;
+  const look = c.look, I = c.I, b = o.h || 0;
   if (kind === 'pit') {
     // a round hall with a bowl sunk in its middle, stepped down to a floor four half-steps below
-    const rad = o.r || 10, R = put(P, room(P, 'round', x - rad, z0, rad * 2 + 1, rad * 2 + 1, { role: 'boss', t: T.FLOOR }));
+    const rad = o.r || 10, R = put(P, room(P, 'round', x - rad, z0, rad * 2 + 1, rad * 2 + 1, { role: 'boss', t: T.FLOOR, h: b }));
     const m = { x: R.x0 + rad, z: R.z0 + rad };
-    for (const i of R.tiles) { const X = i % N, Z = (i / N) | 0, d = Math.hypot(X - m.x, Z - m.z); const hh = d < 3.6 ? -4 : d < 7.6 ? -Math.round(7.6 - d) : 0; c.h[i] = Math.max(-4, hh); c.type[i] = d < 3.6 ? T.FLOOR2 : d < 7.6 ? T.CAVE : T.FLOOR; }
-    R.h = 0;
+    for (const i of R.tiles) { const X = i % N, Z = (i / N) | 0, d = Math.hypot(X - m.x, Z - m.z); const hh = d < 3.6 ? -4 : d < 7.6 ? -Math.round(7.6 - d) : 0; c.h[i] = b + Math.max(-4, hh); c.type[i] = d < 3.6 ? T.FLOOR2 : d < 7.6 ? T.CAVE : T.FLOOR; }
+    R.h = b;
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.39, X = Math.round(m.x + Math.cos(a) * (rad - 1.2)), Z = Math.round(m.z + Math.sin(a) * (rad - 1.2)); if (R.has(X, Z) && Z < m.z + rad - 2) (k % 2 ? fire(c, X, Z, 'brazier', { big: 1 }) : kit(c, 'pillar', X, Z, { h: 3.2, big: 1 })); }
     c.arena = { x: m.x, z: m.z, r: 7, room: R, kind: 'pit' };
     return R;
   }
   if (kind === 'bridge') {
     // a long hall that is all drop but for a bridge up its middle to a dais at its far end
-    const w = o.w || 19, d = o.d || 26, R = put(P, room(P, 'rect', x - (w >> 1), z0, w, d, { role: 'boss' }));
+    const w = o.w || 19, d = o.d || 26, R = put(P, room(P, 'rect', x - (w >> 1), z0, w, d, { role: 'boss', h: b }));
     const m = R.cx, deep = o.deep || look.chasm || 'void';
     for (const i of R.tiles) {
       const X = i % N, Z = (i / N) | 0;
@@ -38,7 +38,7 @@ export function bossHall(c, P, kind, x, z0, o = {}) {
       if (Z >= R.z1 - 2) continue;                                                           // the near landing
       if (Math.abs(X - m) <= 1) { c.type[i] = T.PLANK; continue; }                           // the bridge
       c.block[i] = 1; c.keep[i] = 1;
-      if (deep === 'lava') { c.type[i] = T.LAVA; c.h[i] = -7; } else if (deep === 'water') { c.type[i] = T.WATER; c.h[i] = -5; } else { c.type[i] = T.VOID; c.h[i] = -6; }
+      if (deep === 'lava') { c.type[i] = T.LAVA; c.h[i] = b - 7; } else if (deep === 'water') { c.type[i] = T.WATER; c.h[i] = b - 5; } else { c.type[i] = T.VOID; c.h[i] = b - 6; }
     }
     for (const s of [-1, 1]) { fire(c, m + s * 3, R.z1 - 1, 'brazier', { big: 1 }); fire(c, m + s * 4, R.z0 + 6, 'brazier', { big: 1 }); kit(c, 'pillar', R.x0 + 1 + (s > 0 ? w - 3 : 0), R.z0 + 1, { h: 3.4, big: 1 }); }
     for (let Z = R.z0 + 8; Z < R.z1 - 3; Z += 4) for (const s of [-1.6, 1.6]) kit(c, 'post', m + s, Z, { solid: false });
@@ -47,9 +47,9 @@ export function bossHall(c, P, kind, x, z0, o = {}) {
   }
   if (kind === 'nave') {
     // a nave: two rows of columns up to an apse, the seat on a dais in the apse
-    const w = o.w || 15, d = o.d || 26, R = put(P, room(P, 'apse', x - (w >> 1), z0, w, d, { role: 'boss' }));
+    const w = o.w || 15, d = o.d || 26, R = put(P, room(P, 'apse', x - (w >> 1), z0, w, d, { role: 'boss', h: b }));
     const m = R.cx, apse = R.z0 + (w >> 1);
-    for (const i of R.tiles) { const X = i % N, Z = (i / N) | 0; if (Z <= apse - 1) { c.h[i] = 1; c.type[i] = T.FLOOR2; } else if (Math.abs(X - m) <= 1) c.type[i] = T.FLOOR2; }
+    for (const i of R.tiles) { const X = i % N, Z = (i / N) | 0; if (Z <= apse - 1) { c.h[i] = b + 1; c.type[i] = T.FLOOR2; } else if (Math.abs(X - m) <= 1) c.type[i] = T.FLOOR2; }
     for (let Z = apse + 3; Z <= R.z1 - 2; Z += 3) for (const s of [-1, 1]) kit(c, 'pillar', m + s * ((w >> 1) - 2), Z, { h: 3.4, big: 1 });
     kit(c, o.seat || 'throne', m, R.z0 + 1, { face: [0, 1], big: 1 });
     for (const s of [-1, 1]) { fire(c, m + s * 2, apse, 'brazier', { big: 1 }); fire(c, m + s * ((w >> 1) - 1), R.z1 - 1, 'brazier'); kit(c, 'banner', R.x0 + (s > 0 ? w - 1 : 0), apse + 3, { solid: false, face: [-s, 0] }); }
@@ -57,9 +57,9 @@ export function bossHall(c, P, kind, x, z0, o = {}) {
     return R;
   }
   // a throne hall: an aisle between columns up to the dais
-  const w = o.w || 17, d = o.d || 20, R = put(P, room(P, 'rect', x - (w >> 1), z0, w, d, { role: 'boss' }));
+  const w = o.w || 17, d = o.d || 20, R = put(P, room(P, 'rect', x - (w >> 1), z0, w, d, { role: 'boss', h: b }));
   const m = R.cx;
-  for (const i of R.tiles) { const X = i % N, Z = (i / N) | 0; if (Z <= R.z0 + 3) { c.h[i] = 1; c.type[i] = T.FLOOR2; } else if (Math.abs(X - m) <= 1) c.type[i] = T.FLOOR2; }
+  for (const i of R.tiles) { const X = i % N, Z = (i / N) | 0; if (Z <= R.z0 + 3) { c.h[i] = b + 1; c.type[i] = T.FLOOR2; } else if (Math.abs(X - m) <= 1) c.type[i] = T.FLOOR2; }
   kit(c, o.seat || 'throne', m, R.z0 + 1, { face: [0, 1], big: 1 });
   for (const s of [-1, 1]) kit(c, 'statue', m + s * 3, R.z0 + 1, { rot: -s * 0.4 });
   for (let Z = R.z0 + 6; Z <= R.z1 - 2; Z += 3) for (const s of [-1, 1]) kit(c, 'pillar', m + s * 5, Z, { h: 3, big: 1 });
@@ -172,7 +172,8 @@ const PLANS = {
     const J = [{ x: entry.cx + c.int(-6, 6), z: entry.z0 - 7 }];
     let x = J[0].x, z = J[0].z, vert = true;
     while (z > hall.z1 + 16) {
-      if (vert) z = Math.max(hall.z1 + 12, z - c.int(16, 24)); else x = Math.max(area.x0 + 14, Math.min(area.x1 - 14, x + (c.r() < 0.5 ? -1 : 1) * c.int(16, 26)));
+      if (vert) z = Math.max(hall.z1 + 12, z - c.int(20, 30));
+      else { const nx = Math.max(area.x0 + 14, Math.min(area.x1 - 14, x + (c.r() < 0.5 ? -1 : 1) * c.int(18, 30))); x = Math.abs(nx - x) < 14 ? x + (x < c.cx ? 20 : -20) : nx; }
       J.push({ x, z }); vert = !vert;
     }
     const chans = [], juncs = [];
@@ -186,7 +187,7 @@ const PLANS = {
     for (let k = 1; k < J.length && prev; k++) { const q = junc(J[k]); if (!q) break; const ch = chan(J[k - 1], J[k]); if (ch) { ch.links.push(prev.id, q.id); prev.links.push(ch.id); q.links.push(ch.id); } prev = q; }
     // side channels off the junctions, each to a cistern
     for (const Q of juncs.slice(0, -1)) {
-      if (c.r() < 0.35) continue;
+      if (c.r() < 0.2) continue;
       const s = c.r() < 0.5 ? -1 : 1, len = c.int(14, 22), cx = Q.cx + s * (len + 4);
       const ci = room(P, 'round', cx - 6, Q.cz - 6, 13, 13, { role: 'cistern', packs: 1 });
       const ch = room(P, 'rect', Math.min(Q.cx, cx) + (s > 0 ? 5 : 7), Q.cz - 3, len - 7, 7, { role: 'channel', axis: 'x', packs: 1 });
@@ -249,31 +250,43 @@ export function genDungeon(zone, seed) {
   const area = { x0: c.x0 + 4, z0: c.z0 + 4, x1: c.x1 - 4, z1: c.z1 - 4 };
   const ctx = { area, entry, hall };
   (PLANS[plan] || PLANS.crypt)(c, P, ctx);
+  ctx.plan = plan; ctx.hallKind = hallKind;
+  return finishRooms(c, P, zone, ctx);
+}
+
+/** The second half of every zone of rooms: the rock filled with rooms till the floor is big enough, the tree of ways
+ *  with its loops, a hidden room or two, what each room is for, its things, the waystone, the ways in and on, the
+ *  walls, the chests and the dead. ctx: { entry, hall, hallKind, area, kinds, ante?, pre?, narrow?, wings?, back?,
+ *  roles?, treasure?, pool?, plan, fill?, loops?, places? (sets the zone's own places) }. */
+export function finishRooms(c, P, zone, ctx) {
+  const { look } = c, I = c.I, seed = c.seed, big = c.W * c.D, { entry, hall, hallKind, area, plan } = ctx;
   // the antechamber before the hall (unless the plan has one)
-  const ante = ctx.ante || put(P, (() => { for (let t = 0; t < 40; t++) { const w = c.int(9, 13), d = c.int(7, 9), R = room(P, c.pick(['rect', 'oct']), hall.cx - (w >> 1) + c.int(-4, 4), hall.z1 + 4 + c.int(0, 3), w, d, { role: 'ante' }); if (fits(P, R)) return R; } return room(P, 'rect', hall.cx - 3, hall.z1 + 4, 7, 5, { role: 'ante' }); })());
+  const ante = ctx.ante || put(P, (() => { for (let t = 0; t < 40; t++) { const w = c.int(9, 13), d = c.int(7, 9), R = room(P, c.pick(['rect', 'oct']), hall.cx - (w >> 1) + c.int(-4, 4), hall.z1 + 4 + c.int(0, 3), w, d, { role: 'ante', h: hall.h }); if (fits(P, R)) return R; } return room(P, 'rect', hall.cx - 3, hall.z1 + 4, 7, 5, { role: 'ante', h: hall.h }); })());
   // and the rest of the rock filled with rooms till the floor is big enough
-  const want = big * (zone.endless ? 0.2 : 0.26);
+  const want = big * (ctx.fill ?? (zone.endless ? 0.2 : 0.26));
   let got = P.rooms.reduce((a, R) => a + R.area, 0), miss = 0;
   while (got < want && miss < 60) {
     const [kind, a, b] = c.pick(ctx.kinds), w = c.int(a, b), d = kind === 'rect' && a < 5 ? c.int(16, 24) : c.int(a, b);
     const R = scatter(P, kind, c.r() < 0.5 ? w : d, c.r() < 0.5 ? d : w, area, {}, 20);
+    if (R && ctx.hAt) { R.h = ctx.hAt(R); for (const i of R.tiles) c.h[i] = R.h; }
     if (R) { got += R.area; miss = 0; } else miss++;
   }
   // the tree of ways and its loops: the hall only by its antechamber (and a theatre's wings)
-  const joinable = (A, B) => ![A, B].includes(hall) || [A, B].includes(ante) || (ctx.wings || []).some((W) => [A, B].includes(W));
+  const joinable = (A, B) => (![A, B].includes(hall) || [A, B].includes(ante) || (ctx.wings || []).some((W) => [A, B].includes(W))) && Math.abs(A.h - B.h) <= 3 && (!ctx.joinable || ctx.joinable(A, B));
   const pre = ctx.pre || new Set();
-  for (const [A, B] of tree(P, P.rooms.filter((R) => R !== hall), plan === 'galleries' || plan === 'sewer' ? 3 : 2, joinable)) {
+  for (const [A, B] of tree(P, P.rooms.filter((R) => R !== hall), ctx.loops ?? (plan === 'galleries' || plan === 'sewer' ? 3 : 2), joinable)) {
     if (pre.has(A.id) && pre.has(B.id) && A.links.includes(B.id)) continue;
     const narrow = ctx.narrow?.(A) || ctx.narrow?.(B);
     link(P, A, B, { hw: narrow ? 0 : 1 });
   }
-  if (!ante.links.includes(hall.id)) link(P, ante, hall, { hw: 1, bend: 0, hB: hallKind === 'stage' ? 3 : hall.h });
+  if (!ante.links.includes(hall.id)) link(P, ante, hall, { hw: 1, bend: 0 });
   // a hidden room: off some quiet corner, by a way too narrow to notice
   const hops = hopsFrom(P, entry);
   for (let t = 0, made = 0; t < 30 && made < (big > 12000 ? 2 : 1); t++) {
     const H = scatter(P, c.pick(['round', 'rect', 'oct']), c.int(5, 7), c.int(5, 7), area, { role: 'hidden' }, 10);
     if (!H) continue;
     const from = P.rooms.filter((R) => R !== H && R !== hall && R !== entry && R.role !== 'hidden' && hops[R.id] > 1).sort((a, b) => Math.hypot(a.cx - H.cx, a.cz - H.cz) - Math.hypot(b.cx - H.cx, b.cz - H.cz))[0];
+    if (from) { H.h = from.h; for (const i of H.tiles) c.h[i] = H.h; }
     if (from && link(P, from, H, { hw: 0, hidden: true, bend: 1 })) { made++; (c.hidden ||= []).push({ x: H.cx, z: H.cz, from: from.id }); }
   }
   // what each room is for: dead ends hold loot, the rest take turns between the dead and quiet, the big ones always fight
@@ -310,7 +323,7 @@ export function genDungeon(zone, seed) {
     if (hallKind === 'stage' && ctx.back) { const e = wayOut(c, onOf(zone), { x0: ctx.back.x - 2, x1: ctx.back.x + 2, z0: ctx.back.z, z1: ctx.back.z + 1, has: (X, Z) => Z >= ctx.back.z && Z <= ctx.back.z + 1 }, ctx.back.x, T.CAVE); e.spawn = { x: ctx.back.x, z: ctx.back.z + 1 }; }
     else wayOut(c, onOf(zone), hall, col);
   }
-  wallUp(c, 1, 60);
+  wallUp(c, 1, 60, { lift: true });
   flood(c, back.spawn);
   // the chests: one in every dead end, the vaults two, the hidden rooms one, and caches in quiet rooms to make six
   const chestIn = (R) => {
@@ -319,13 +332,14 @@ export function genDungeon(zone, seed) {
     const [x, z] = spots.sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]))[0];
     chest(c, x, z); return true;
   };
-  for (const R of [...byRole('vault'), ...byRole('loot'), ...byRole('hidden'), ...P.rooms.filter((q) => q.loot)]) { chestIn(R); if (R.role === 'vault') chestIn(R); }
+  for (const R of [...byRole('hidden'), ...byRole('vault'), ...loot.filter((q) => q.role === 'loot'), ...P.rooms.filter((q) => q.loot)]) { if (c.chests.length >= 12) break; chestIn(R); if (R.role === 'vault') chestIn(R); }
   for (const R of P.rooms.filter((q) => !q.fight && q !== entry && q !== hall)) { if (c.chests.length >= 7) break; if (!c.chests.some((ch) => R.has(ch.x, ch.z))) chestIn(R); }
   flood(c, back.spawn);
   c.pois.treasure = { x: ctx.treasure.cx, z: ctx.treasure.cz }; c.pois.pool = { x: ctx.pool.cx, z: ctx.pool.cz }; c.pois.arena ||= { x: c.arena.x, z: c.arena.z };
+  ctx.places?.(c, P, ctx);
   c.roomList = P.rooms; c.doors = P.doors; c.stairs = P.stairs;
   const fightRooms = P.rooms.filter((R) => R.fight).length;
-  populate(c, { packs: zone.packs || Math.max(14, Math.round(fightRooms * 1.4)), gap: 8, clear: 12, rooms: P.rooms });
+  populate(c, { packs: zone.packs || Math.max(16, Math.min(30, Math.round(fightRooms * 1.2))), gap: 8, clear: 12, rooms: P.rooms });
   return seal(c);
 }
 

@@ -285,7 +285,7 @@ export const ACT1 = [
           [L, 'There is no such saying. I made it up for the first of them, a woman named Hester Marrow, because she would not have come for the truth. It worked. So I kept it.'],
           [L, 'Edmund Lark is on this page. You have seen what he carried.', 'letter'],
           [L, 'The truth is that killing them does not put them back in the ground. There is a door they are meant to go through, and it has been held shut two hundred years. Somebody has to go and open it.'],
-          [L, 'For a hundred and sixty years I waited for him to come back down the stair. Then they began coming to the tree line by day, and I stopped waiting for him.'],
+          [L, 'For a hundred and seventy years I waited for someone to come back down that stair. Then they began coming to the tree line by day, and waiting was not enough.'],
           [L, 'I cannot leave this hill for long. I did not think anyone would walk into that for a stranger.'],
           ['Aggie', 'Forty-three of my beds. I changed the linen after every one.'],
         ],

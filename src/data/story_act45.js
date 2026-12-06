@@ -34,7 +34,7 @@ export const ACT4 = [
         ['Edmund Lark', 'I had your letter in my coat when they found me below the fort. The Warden kept it. He was a careful man.'],
         [L, 'I was sorry to lose you, Edmund. I cut the mark the same night. I cut all of them the same night.'],
         ['Hester Marrow', 'We know. We’ve talked about you a good deal down here. Half of us would do it again. The other half would like a word. It’ll keep. Get that arch open first.'],
-        [L, 'You said I was to keep nothing back. Then: I did not think they would speak to me at all.', 'lis=terms'],
+        [L, 'I did not think they would speak to me at all.', 'lis=terms'],
       ], note: 'In the line beyond the door I found the one I buried. I found Tam Pell, and the forty-three Lisandra sent before me. Hester Marrow says half of them would do it again. The dead are told to wait at the arch.' },
   ], { gold: 9000, xp: 0.6 }, 'I have seen who waits beyond the door.'),
 
@@ -90,7 +90,7 @@ export const ACT4 = [
     { t: 'find', zone: 'ashenplane', poi: 'ashenplane.stacks', say: 'Find the Underforge’s dead among the rows.',
       scene: [
         ['', 'One row is three thousand long. You know the count before you have walked a tenth of it.'],
-        ['', 'A shape near the end of row nine stands as you pass. It has no mouth, and yet you hear a man clear his throat.'],
+        ['', 'A shape third from the end of one row stands as you pass. It has no mouth, and yet you hear a man clear his throat.'],
         ['Ewan Coldiron', 'You were in the Bellows Room. We felt somebody read the plates. It’s like a hand on your shoulder. Who’s got the forge now?'],
         ['Dafydd', 'Ewan. It’s Dafydd. I’m sixty-one. You’d not know me.', 'hero:dafydd'],
         ['Ewan Coldiron', 'I know the voice. You sound like Da. Are you still on the shovel? You should’ve got off the shovel.', 'hero:dafydd'],
@@ -110,7 +110,7 @@ export const ACT4 = [
       after: [
         ['', 'The Pyre goes down into a bed of white ash and then into nothing. The man in the hood is the last of it to go out. He sets the tub down first.'],
         ['', 'For the first time the plane is cool. Along the rows the shapes of heat lose their shimmer and are only grey. Some of them begin to have faces.'],
-        ['The Stoker', 'That’s a fire properly out. Look. No smoke. I’ll sit down, I think. I’ve not sat down since the train was due.'],
+        ['The Stoker', 'That’s a fire properly out. Look. No smoke. I’ll sit down, I think. Somebody else can mind the fire.'],
       ], note: 'The Pyre was the Forgemaster, who went into his own Crucible. It is out. The burned are beginning to have faces again.' },
   ], { gold: 11000, xp: 1, items: [{ slot: 'weapon', rar: 4 }] }, 'The Ashen Plane is cool.'),
 
@@ -192,15 +192,15 @@ export const ACT4 = [
   main(4, 'a7', 'The Long Winter', 'a6', [
     { t: 'go', zone: 'longwinter', poi: 'longwinter.drift', say: 'Walk into the wind, across the Long Winter.',
       scene: [
-        ['', 'Lisandra goes ahead into the wind alone, and keeps her back to you until the Warden comes.', 'star=letgo'],
         ['', 'The wind blows across a plain of snow that has never melted. Soldiers are here: every man and woman who died under arms since the way was shut, in a column a mile wide, standing easy. Frost has grown on them like fur.'],
         ['', 'A man in a warden’s cloak comes down the column to meet you. He walks like a man doing his rounds.'],
-        ['The Warden', 'You relieved me. I’ve not forgotten it. I’ve relieved seven hundred and three since, on my own authority. I tell each one: your watch is done, stand easy. It isn’t true yet. It helps them stand.', 'warden=relieved'],
-        ['The Warden', 'You told me nobody was coming. I’ve told every one of these the same. Some took it hard. But there’s not a soldier here now waiting on orders that won’t come. We wait because we choose to.', 'warden=truth'],
-        ['Ragna', 'Warden. Shieldwall, with forty. Are mine here?', 'hero:ragna'],
-        ['The Warden', 'Sergeant. Third file from the left, all forty, dressed by the right. They’d not fall out till you were seen to.', 'hero:ragna'],
+        ['The Warden', 'You relieved me. I have not forgotten it. I have relieved seven hundred and three since, on my own authority. I tell each one: your watch is done, stand easy. It is not true yet. It helps them stand.', 'warden=relieved'],
+        ['The Warden', 'You told me nobody was coming. I have told every one of these the same. Some took it hard. But there is not a soldier here now waiting on orders that will not come. We wait because we choose to.', 'warden=truth'],
+        ['Ragna', 'Warden. Shieldwall, with a draft of recruits. Are mine here?', 'hero:ragna'],
+        ['The Warden', 'Sergeant. Third file from the left, the whole draft, dressed by the right. They would not fall out till you were seen to.', 'hero:ragna'],
         ['Leif', 'Sir. Private Palehelm. Is Corporal Dane with you? He had the gate tower.', 'hero:leif'],
-        ['The Warden', 'Fourth file. He’ll know you. Go on over, Private. I can hold the column a minute. It’s what I’m for.', 'hero:leif'],
+        ['The Warden', 'Fourth file. He will know you. Go on over, Private. I can hold the column a minute. It is what I am for.', 'hero:leif'],
+        ['', 'Lisandra speaks to Ansa and to the Warden, and not to you, until the Heart of Winter.', 'star=letgo'],
       ], note: 'The soldiers who died since the door was shut stand in column on the Long Winter. The Warden of the Border Fort has the keeping of them.' },
     { t: 'kill', kind: 'any', n: 8, zone: 'longwinter', say: 'Clear the frost things from the Stopped Column.',
       scene: [
@@ -217,7 +217,7 @@ export const ACT4 = [
         ['', 'The ice goes to slush, and the slush to water, and the water runs off downhill toward a red gate. The captain stands in it to his ankles.'],
         ['Captain Stannard', 'That is the thaw. Relief will march.'],
         ['', 'He steps off down the slope toward the column at the regulation pace, alone, and does not look back to see who follows.'],
-        ['The Warden', 'I’ll bring the column up behind you as far as the gate. Not to fight. We’ve done that.'],
+        ['The Warden', 'I will bring the column up behind you as far as the gate. Not to fight. We have done that.'],
       ], note: 'The Last Frost had a man in it: Captain Stannard of the Karn Hold relief, who halted for a thaw. It is broken. The Warden is bringing the soldiers up to the gate of the Red Court.' },
   ], { gold: 14000, xp: 1, items: [{ slot: 'helm', rar: 4 }] }, 'The Long Winter is crossed.'),
 
@@ -233,10 +233,10 @@ export const ACT4 = [
       scene: [
         ['', 'Behind the hall is a row of small rooms with the doors off. In each a petitioner is sitting who asked the question aloud, out of turn. Nobody has harmed them. Each has been given a chair, and a window that looks on a wall, and has been asked to consider.'],
         ['', 'One of them is a physician in a stained coat. His hands will not keep still.'],
-        ['The Physician', 'I attended the prince. Eleven days. On the ninth I told His Majesty there was nothing more in my art, and that the kind thing, the only thing, was poppy and an open window. He thanked me. He was always courteous. Then he had me shown out, and sent for a hedge witch, and after her a priest, and when those were no use he took the stair himself.'],
+        ['The Physician', 'I attended the prince. Eleven days. Long before the end I told His Majesty there was nothing more in my art, and that the kind thing, the only thing, was poppy and an open window. He thanked me. He was always courteous. Then he had me shown out, and sent for a hedge witch, and after her a priest, and when those were no use he took the stair himself.'],
         ['The Physician', 'I’ve had a long time to consider whether I was wrong. I wasn’t. The boy was dying. What I didn’t know then was that a king could decline to accept it.'],
         [L, 'You were not wrong, Master Orme. I was holding the basin.'],
-      ], note: 'The prince’s physician told the king on the ninth day that nothing more could be done. The king thanked him and sent for others.' },
+      ], note: 'The prince’s physician told the king long before the end that nothing more could be done. The king thanked him and sent for others.' },
     { t: 'boss', zone: 'redcourt', say: 'Get past the Lord Chamberlain.',
       before: [
         ['', 'At the far door stands a tall dead courtier with a white staff and a book of numbers. He does not look up.'],
@@ -252,6 +252,37 @@ export const ACT4 = [
       ], note: 'The Lord Chamberlain is down. The king heard seventeen petitions in the first year, and none since.' },
   ], { gold: 15000, xp: 1, points: 1, items: [{ slot: 'weapon', rar: 4 }], open: ['lastdoor'] }, 'The way to the Last Door is clear.'),
 ];
+
+// At the Seat (v2) the party may lay before the king what it carried here: [option id, what must hold, its name, its
+// words, its lines]. With three or more heard (HEARD) he opens the door with his own hand. DISAGREED: where the
+// player went against Lisandra on the road.
+const CARRIED = 'item:petition,done:kb_ledger,play=stage,star=letgo,bill=present';
+const HEARD = `3+:${CARRIED}&!raise=none`;
+const DISAGREED = 'asur=keep,sporehold=spare,play=burn,westbell=cracked,star=letgo';
+const RAISES = [
+  ['petition', 'item:petition', 'The rebels’ petition', 'Its seal has never been broken. Let him be the one to break it.', [
+    ['', 'You give him the rebels’ petition. The seal on it has never been broken. He breaks it, and reads it through twice.'],
+    ['The King', 'This never reached me. I am not certain I would have read it if it had.'],
+  ]],
+  ['ledger', 'done:kb_ledger', 'Hadrien’s black book', 'Every house that would not swear, and the day its bread stopped.', [
+    ['', 'You tell him what Hadrien kept in a black book: every house that would not swear, and the day its bread stopped.'],
+    ['The King', 'Hadrien. I left him the cellar keys and told him I would be back by the feast. If his books balance, I know what he wrote in the other column to make them.'],
+  ]],
+  ['stage', 'play=stage', 'Ferrow’s fourth act', 'Carrowmere has seen the boy ask to go.', [
+    ['', 'You describe the Playhouse to him: Ferrow on his knees to make the height, the window nailed shut, a full house that heard the boy ask to go.'],
+    ['The King', 'I stood in Ferrow’s room and told him what the play would be. So now they know that I heard my son ask.'],
+  ]],
+  ['star', 'star=letgo', 'The ramp under the star', 'The oldest of the dead walked into a lie sooner than wait another year.', [
+    ['', 'The oldest of the dead walked up the ramp under the Hollow Star into a thing they knew was lying, sooner than wait another year in his keeping. Ansa Verrin counted them. You give him her figure.'],
+    ['The King', 'I said that no one who has died has been lost. I said it to you just now, in this room.'],
+  ]],
+  ['bill', 'bill=present', 'Ismene’s bill', 'Her eyes, the years it took her to light a candle, and every child since.', [
+    ['Ismene', 'I came with a bill, Majesty. My eyes, and the years it took me to light a candle, and every child since who ought to have had it for nothing. I’ve seen your accounts. I know you kept none of it. I’m presenting it anyway.', 'hero:ismene'],
+    ['', 'You give him the bill Ismene drew up: her eyes, and the years it took her to light a candle, and every child since who ought to have had it for nothing.', '!hero:ismene'],
+    ['The King', 'Nobody has sent me a bill. They sent petitions, and then soldiers. I took it out of the ground. I did not think of it as taken from anyone.'],
+  ]],
+];
+const also = (lines, c) => lines.map(([who, text, w]) => [who, text, w ? `${w}&${c}` : c]);
 
 export const ACT5 = [
   main(5, 'v1', 'The Hall of Hands', 'a8', [
@@ -304,19 +335,19 @@ export const ACT5 = [
         ['The King', 'Your own dead are in my keeping. You saw them at the stair. You spoke with them. Open this and you will not do that again.'],
         [L, 'He asked to go, sire. Before you ever looked. He was not afraid of it. He asked me whether you would be all right.'],
         ['The King', 'He was nine. He did not know what he was asking for. I do.'],
-        // what the party has carried here, if it has
-        ['', 'You give him the rebels’ petition. The seal on it has never been broken. He breaks it, and reads it through twice.', 'item:petition'],
-        ['The King', 'This never reached me. I am not certain I would have read it if it had.', 'item:petition'],
-        ['', 'You tell him what Hadrien said in the First Tomb: that he kept the books, and they balance.', 'done:k10'],
-        ['The King', 'Hadrien. I left him the cellar keys and told him I would be back by the feast. If his books balance, I know what he wrote in the other column to make them.', 'done:k10'],
-        ['', 'You tell him that Carrowmere has seen the true fourth act, from Ferrow’s own pages. The whole city knows the boy asked to go.', 'play=stage'],
-        ['The King', 'I stood in Ferrow’s room and told him what the play would be. So now they know that I heard my son ask.', 'play=stage'],
-        ['', 'You tell him about the ramp under the Hollow Star. Three hundred and twelve of the oldest walked into a thing they knew was lying, sooner than wait another year in his keeping.', 'star=letgo'],
-        ['The King', 'I said that no one who has died has been lost. I said it to you just now, in this room.', 'star=letgo'],
-        ['Ismene', 'I came with a bill, Majesty. My eyes, and the years it took me to light a candle, and every child since who ought to have had it for nothing. I’ve seen your accounts. I know you kept none of it. I’m presenting it anyway.', 'bill=present&hero:ismene'],
-        ['', 'You give him the bill Ismene drew up: her eyes, and the years it took her to light a candle, and every child since who ought to have had it for nothing.', 'bill=present&!hero:ismene'],
-        ['The King', 'Nobody has sent me a bill. They sent petitions, and then soldiers. I took it out of the ground. I did not think of it as taken from anyone.', 'bill=present'],
-        ['', 'When he speaks again it is more slowly, as if he were reading the words back to himself and checking that they still hold.', '3+:item:petition,done:k10,play=stage,star=letgo,bill=present'],
+      ],
+      // what the party has carried here, if it has: the player says what goes in front of him first, or nothing
+      choice: { id: 'raise', when: `1+:${CARRIED}`, title: 'What do you put in front of him?', sub: 'He has heard every argument. He has not heard what you carried here. What you set down first, he takes up first.',
+        options: [
+          { id: 'all', name: 'Everything you carried', desc: 'Lay it all in front of him, in the order the road gave it to you.' },
+          ...RAISES.map(([id, c, name, desc, lines]) => ({ id, when: `${c}&2+:${CARRIED}`, name: `${name} first`, desc, scene: lines })),
+          { id: 'none', name: 'Nothing. Let the boy be the one.', desc: 'Lay nothing in front of him. If anything is to move him, let it be his son.',
+            scene: [['', 'You keep what you carried. The king waits for it, and when it does not come something in his face lets go, as if he had braced for a blow.']],
+            note: 'I laid nothing in front of the king. If anything moves him, let it be his son.' },
+        ] },
+      then: [
+        ...RAISES.flatMap(([id, c, , , lines]) => also(lines, `${c}&!raise=${id}&!raise=none`)),
+        ['', 'When he speaks again it is more slowly, as if he were reading the words back to himself and checking that they still hold.', HEARD],
         ['The King', 'I will not be moved off this door by argument. I have heard every argument. I made most of them to myself in the first year. If you mean to have it open, you will have to take me off it. I ask one thing. Do it quietly. He is asleep.'],
       ], banter: 'seat', note: 'The king showed me what he saw through the Last Door: a dark with no road in it. He shut the door so that nobody who died would be lost to that. He will not be argued off it.' },
     { t: 'boss', zone: 'seat', say: 'Take the king off the door.',
@@ -339,20 +370,22 @@ export const ACT5 = [
         ['Corin', 'You looked through a hole, Father. For about a minute. You were crying.'],
         ['', 'Nobody speaks. The king takes his hand from the door. He looks at you. He has kept this door since the day his son died, and he does not want to be the one to say.'],
         [L, 'It is yours to say, {name}. Not mine, and not his.'],
-        // where the player went against her on the road
-        [L, 'You carried the Magister’s book home when I said burn it.', 'asur=keep'],
-        [L, 'You left the children in Sporehold. I said burn it, and I have not changed my mind.', 'sporehold=spare'],
-        [L, 'You put Ferrow’s pages in the footlights. I wanted them played.', 'play=burn'],
-        [L, 'You left the names on the Foundry wall. I would have spent them.', 'westbell=cracked'],
-        [L, 'You let them go up the ramp. I would have kept them waiting for this.', 'star=letgo'],
-        [L, 'You did not take my word then. Do not take it now. Say what you see.', 'asur=keep|sporehold=spare|westbell=cracked|play=burn|star=letgo'],
+        // where the player went against her on the road: three times or more, one line for all of it; else the last
+        [L, 'You have not taken my word since Asur. Not once. Do not take it now. Say what you see.', `5+:${DISAGREED}`],
+        [L, 'You have gone against me more often than you have gone with me. Do not take my word now. Say what you see.', `3+:${DISAGREED}&!5+:${DISAGREED}`],
+        [L, 'You let them go up the ramp. I would have kept them waiting for this.', `star=letgo&!3+:${DISAGREED}`],
+        [L, 'You left the names on the Bellows wall. I would have spent them.', `westbell=cracked&!star=letgo&!3+:${DISAGREED}`],
+        [L, 'You put Ferrow’s pages in the footlights. I wanted them played.', `play=burn&!westbell=cracked&!star=letgo&!3+:${DISAGREED}`],
+        [L, 'You left the children in Sporehold. I said use the oil, and I have not changed my mind.', `sporehold=spare&!play=burn&!westbell=cracked&!star=letgo&!3+:${DISAGREED}`],
+        [L, 'You carried the Magister’s book home when I said burn it.', `asur=keep&!sporehold=spare&!play=burn&!westbell=cracked&!star=letgo&!3+:${DISAGREED}`],
+        [L, 'You did not take my word then. Do not take it now. Say what you see.', `1+:${DISAGREED}&!3+:${DISAGREED}`],
       ],
       choice: { id: 'door', clock: false, title: 'The Last Door', sub: 'The king saw nothing behind it. His son hears something. Nobody in the room knows. Everyone who has died since he shut it is waiting on what you say, and there is no hurry. Take as long as you need.',
         options: [
           { id: 'open', name: 'Open it', desc: 'The dead go through, all of them, into whatever is there. Nothing rises again. Nobody you buried will be waiting at the stair.',
             scene: [
-              ['', 'Before any of you can reach the bar, the king gets up off his knees and puts his own hand to it.', '3+:item:petition,done:k10,play=stage,star=letgo,bill=present'],
-              ['The King', 'Let me. It is my door.', '3+:item:petition,done:k10,play=stage,star=letgo,bill=present'],
+              ['', 'Before any of you can reach the bar, the king gets up off his knees and puts his own hand to it.', HEARD],
+              ['The King', 'Let me. It is my door.', HEARD],
               ['', 'It takes all of you to draw the bar. The door swings inward. The dark does not come out. It stays where it is, as a night stays outside an open door.'],
               ['Corin', 'I’ll go first. Then the others can see it’s all right.'],
               ['', 'He looks back once from the sill, at his father, who is on his feet now. Then he walks in, a white nightshirt getting smaller. It is a long time before you cannot see him. He does not stop, and he does not fall.'],
@@ -367,6 +400,8 @@ export const ACT5 = [
               ['The King', 'Thank you. You saw it. You understand. I did not think anyone would.'],
               ['Corin', 'Then I’ll stay up, Father. Since I’m awake. I can sit with you, and you can tell me what you’ve been doing.'],
               ['', 'The boy drags his blanket across the floor and sits against the door beside the chair. The king puts a hand on his head. It is the first time since the stair that he has touched him awake.'],
+              ['The King', 'Put the petition on the arm of the chair, where I can reach it. I will read it properly this time.', `${HEARD}&item:petition`],
+              ['', 'He opens his eyes again, and asks you to tell him once more what you laid in front of him. This time he listens to the end with them open.', `${HEARD}&!item:petition`],
               [L, 'I will go back to the hill. Somebody will be along. They always are.'],
             ], note: 'I left the Last Door shut. The king sits against it still, and his son sits awake beside him.' },
           { id: 'keeper', name: 'Let Lisandra keep it', when: 'lis=forgiven|lis=terms', desc: 'She takes his chair and opens the door to any of the dead who ask. Those who would rather wait may wait. She does not come home.',
@@ -381,7 +416,8 @@ export const ACT5 = [
               [L, 'Go home, {name}. You did not come here to stand with me.'],
               [L, 'You forgave me a lie once, on a night when you had every right not to. I have not forgotten it.', 'lis=forgiven'],
               [L, 'You held me to all of it, and I have told you all of it. I have never been able to say that to anyone.', 'lis=terms'],
-              ['', 'She sits down in his chair and sets her back to the door. After a while the king lowers himself to the floor beside her, with his shoulder to the wood.'],
+              ['', 'She sits down in his chair and sets her back to the door. After a while the king lowers himself to the floor beside her, with his shoulder to the wood.', `!3+:${CARRIED}|raise=none`],
+              ['', 'She sits down in his chair. For the first hour the king holds the door himself, standing, with his shoulder to the wood, so that she can sit a while before she starts. Then he lowers himself to the floor beside her.', HEARD],
             ], note: 'Lisandra took the king’s chair. She will open the Last Door for any of the dead who ask, and for no one who does not. The prince asked.' },
         ] } },
   ], { gold: 25000, xp: 1.5, points: 3, items: [{ slot: 'weapon', rar: 4 }, { slot: 'amulet', rar: 4 }], set: { ended: 1 } }, 'It is decided.'),
@@ -460,8 +496,8 @@ export const ACT5 = [
     { t: 'kill', kind: 'any', n: 200, zone: 'longdark', say: 'Go further down the Long Dark.',
       scene: [
         ['', 'The stair widens here into a road, and the column of the Long Winter comes down it four abreast, in step, with the frost going off them in the warmth. It takes most of an hour to pass. The Warden walks at its side, doing his rounds.', 'door=open|door=keeper'],
-        ['The Warden', 'Column of the Long Winter, going down. All files present. Nobody fell out on the stair. I counted twice. I’ll count them again at the bottom, if there’s a bottom.', 'door=open'],
-        ['The Warden', 'Column of the Long Winter, going down. Short a few files. They’ve stopped up top to think it over, and she lets them. The rest present. I counted twice. I’ll count them again at the bottom, if there’s a bottom.', 'door=keeper'],
+        ['The Warden', 'Column of the Long Winter, going down. All files present. Nobody fell out on the stair. I counted twice. I will count them again at the bottom, if there is a bottom.', 'door=open'],
+        ['The Warden', 'Column of the Long Winter, going down. Short a few files. They have stopped up top to think it over, and she lets them. The rest present. I counted twice. I will count them again at the bottom, if there is a bottom.', 'door=keeper'],
         ['', 'In the fourth file a corporal lifts a hand to Leif, and Leif lifts his back.', 'hero:leif&door=open|hero:leif&door=keeper'],
         ['', 'He gives the word. The column steps off, and the sound of it goes on under your feet long after the last file has gone.', 'door=open|door=keeper'],
         ['', 'Somebody is coming down the stair behind you with a lantern and a rattle. It is Jory Pell, out of breath, with a loaf under his arm.', 'door=shut'],

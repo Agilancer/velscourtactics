@@ -432,7 +432,7 @@ export class Renderer {
       if (on) {
         const a = j(0.371) * 6.28, tilt = 0.09 + 0.12 * j(0.733);
         sq.setFromAxisAngle(sa.set(Math.cos(a), 0, Math.sin(a)), tilt);
-        sp.set(t.x + c + (j(0.211) - 0.5) * 0.12, w.y(t.x, t.z) - 0.02, t.z + c + (j(0.457) - 0.5) * 0.12);
+        sp.set(t.x + c + (j(0.211) - 0.5) * 0.12, this.ground.surf(t.x + c, t.z + c) - 0.02, t.z + c + (j(0.457) - 0.5) * 0.12);
         sm.compose(sp, sq, ss.set(rad, (0.12 + 0.04 * t.size) * (0.75 + 0.5 * j(0.618)) * (stub ? 0.35 : 1), rad));
       } else sm.copy(zero);
       stumpSide.setMatrixAt(t.id, sm); stumpTop.setMatrixAt(t.id, sm);
@@ -459,7 +459,8 @@ export class Renderer {
       if (kind === 'palm' && pool) { lx = t.x - pool.x; lz = t.z - pool.z; lean = 0.08 + rt() * 0.08; }
       axis.set(lz, 0, -lx); if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0);
       q.setFromAxisAngle(axis.normalize(), lean).multiply(qy.setFromAxisAngle(UPV, t.rot));
-      m.position.set(t.x + c, 0, t.z + c);
+      const gy = this.ground.surf(t.x + c, t.z + c);                // (the ground as drawn: a tree on a terrace stands on it)
+      m.position.set(t.x + c, gy, t.z + c);
       m.quaternion.copy(q); m.scale.set(1, tall, 1);
       m.updateMatrix(); m.matrixAutoUpdate = false;
       land.add(m);
@@ -471,7 +472,7 @@ export class Renderer {
           else { m.visible = true; m.material = wear.ghost; this.treeShade(t.id, 1); stump(t, kind, false); }
         } };
       this.faders.push(f);
-      if (live[kind]) live[kind].push({ t, m, f, wear, tall });
+      if (live[kind]) live[kind].push({ t, m, f, wear, tall, gy });
     }
     // the tree models: as tall as the shapes they stand in for (an oak or a bare tree a little less, being broad; a
     // palm more), each tree's crown one of four tints, lit by one light model for all (`treeMaterial`). A bare tree
@@ -488,11 +489,11 @@ export class Renderer {
           p.size.y, p.geo.boundingBox.min.y, crown, this.shared, ghost));
         return { solid: make(false), ghost: make(true) };
       });
-      for (const { t, m, f, wear, tall } of live[kind]) {
+      for (const { t, m, f, wear, tall, gy } of live[kind]) {
         const k = SIZE_H[t.size] * up * tall / p.size.y, fen = look.fen && w.region[w.I(t.x, t.z)] === 3;
         Object.assign(wear, wears[(fen ? 4 : 0) + t.v % 4]);
         const kw = k * (look.wide || 1), kh = k * (look.tallK || 1);
-        m.geometry = p.geo; m.scale.set(kw, kh, kw); m.position.y = -(look.sink || 0) * p.size.y * kh; m.updateMatrix();
+        m.geometry = p.geo; m.scale.set(kw, kh, kw); m.position.y = gy - (look.sink || 0) * p.size.y * kh; m.updateMatrix();
         f.r = wide * kw * 0.9; f.h = p.size.y * kh;
         if (f.on) f.hide(f.on >= 2, f.on === 3); else f.show();
       }
@@ -512,7 +513,7 @@ export class Renderer {
     const v = new THREE.Vector3(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), mm = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     mound.renderOrder = -1;
     L.forEach(({ t, m, f }, i) => {
-      const rt = rng32(t.id * 13 + 5), y = w.y(t.x, t.z);
+      const rt = rng32(t.id * 13 + 5), y = this.ground.surf(t.x + (t.size - 1) / 2, t.z + (t.size - 1) / 2);
       v.set(look.cutAt[0], p.geo.boundingBox.min.y + (look.sink || 0) * p.size.y, look.cutAt[1]).applyMatrix4(m.matrix);
       const R = rk * p.size.y * m.scale.x * (0.85 + 0.3 * rt()), h = R * hk * (0.8 + 0.4 * rt()), x = v.x, z = v.z;
       q.setFromAxisAngle(UPV, rt() * 6.28);

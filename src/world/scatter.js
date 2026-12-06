@@ -191,7 +191,11 @@ export function buildScatter(r, vis, shared) {
   // ---- placing ----
   const bins = {};
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  // everything lies on the ground as drawn (its slopes and cut corners), not on its tile's flat level
+  const surf = r.ground.surf;
+  let base = 0;
   const put = (kind, x, y, z, s, hex, o = {}) => {
+    y += surf(x, z) - base;
     const key = kind + '|' + ((Math.floor(z / CH) * (N / CH)) + Math.floor(x / CH));
     const b = (bins[key] ||= { kind, m: [], c: [] });
     e.set((o.tilt || 0) * (rr() - 0.5), rr() * Math.PI * 2, (o.tilt || 0) * (rr() - 0.5));
@@ -210,6 +214,7 @@ export function buildScatter(r, vis, shared) {
     const i = w.I(x, z), t = vis[i];
     if (w.block[i] === 1 || t === T.VOID || t === T.LAVA) continue;
     const fam = FAM[t], reg = w.region[i], y = w.h[i] * STEP, town = w.inTown(x, z), road = w.road[i], under = w.block[i] === 2;
+    base = y;
     const any = (m = 0.46) => [x + (rr() - 0.5) * 2 * m, z + (rr() - 0.5) * 2 * m];
     // lily pads on the Fen's pools, out from the banks
     if (t === T.WATER) {
@@ -339,6 +344,7 @@ export function buildScatter(r, vis, shared) {
   // dark grass under an oak
   for (const t of w.trees) {
     const c = (t.size - 1) / 2, cx = t.x + c, cz = t.z + c, y = w.y(t.x, t.z), kind = treeKind(w, vis, t);
+    base = y;
     const R = 0.14 + 0.06 * t.size;
     const ring = (n, f) => { for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rr() * 0.9, d = R * (0.7 + rr() * 0.6); f(cx + Math.cos(a) * d, cz + Math.sin(a) * d); } };
     if (kind === 'palm') ring(4, (px, pz) => put(rr() < 0.5 ? 'tuft' : 'tuft2', px, y, pz, 0.24 + rr() * 0.1, 0x6a8a36, { vary: 0.25 }));
@@ -366,7 +372,7 @@ export function buildShadows(r) {
   for (const t of w.trees) {
     const c = (t.size - 1) / 2, kind = treeKind(w, vis, t), snow = snowy(t.x, t.z);
     const R = SIZE_R[t.size] * (kind === 'dead' || kind === 'char' ? 0.55 : kind === 'palm' ? 0.75 : 1.1);
-    list.push([t.x + c - 0.1 * R, w.y(t.x, t.z), t.z + c - 0.04 * R, (snow ? 1.4 : 1.7) * R, (snow ? 1.4 : 1.7) * R, snow ? 0.11 : 0.4, snow]);
+    list.push([t.x + c - 0.1 * R, r.ground.surf(t.x + c, t.z + c), t.z + c - 0.04 * R, (snow ? 1.4 : 1.7) * R, (snow ? 1.4 : 1.7) * R, snow ? 0.11 : 0.4, snow]);
   }
   for (const p of w.props) list.push([p.x - 0.08, w.y(p.x, p.z), p.z - 0.04, p.kind === 'wall' ? 1.5 : 1.15, p.kind === 'wall' ? 1.5 : 1.15, 0.4, snowy(p.x, p.z)]);
   for (const b of w.buildings) list.push([b.x + (b.w - 1) / 2 - 0.15, 0, b.z + (b.d - 1) / 2 - 0.1, b.w + 1.2, b.d + 1.2, 0.4, false]);

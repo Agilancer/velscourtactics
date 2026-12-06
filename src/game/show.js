@@ -744,6 +744,12 @@ export class Show {
     text = String(text);
     if (text.length > 18) text = text.slice(0, 17).trimEnd() + '…';
     const w = { text, cls, color, more: 0 };
+    // one blessing on the whole line is not six words in a row: the same word in the same beat shows twice at most
+    // (the pips under the bars say who has it)
+    if (cls !== 'down' && cls !== 'lvl') {
+      const seen = (this.wseen ||= new Map()), r = seen.get(text);
+      if (r && this.t - r.t < 0.4) { if (r.n >= 2) return; r.n++; } else seen.set(text, { t: this.t, n: 1 });
+    }
     if (cls === 'down' || cls === 'lvl') list.unshift(w);
     else if (list.length >= 3) list[2].more++;
     else list.push(w);
@@ -771,11 +777,23 @@ export class Show {
     this.floats.push(f); this.b.floats.append(e); this.place(f);
     return e;
   }
-  place(f) {
+  place(f, placed) {
     const m = f.u.model.position, p = this.r.project(m.x, m.y + this.height(f.u) + 0.25, m.z);
     // never up into the turn strip and the intent line: whatever rises stops under them (it rises 46px as it goes)
     const top = this.hudTop() + (f.word ? 74 : 110);
-    f.e.style.transform = `translate(${p.x + f.dx}px, ${Math.max(top, p.y - f.dy)}px)`;
+    let x = p.x + f.dx, y = Math.max(top, p.y - f.dy);
+    // words over two who stand close, out at the same moment, don't print over each other: the later steps up a line
+    // (or aside, when the strip is in the way)
+    if (f.word && placed) {
+      f.w ||= f.e.firstElementChild?.offsetWidth || 90;
+      for (let i = 0; i < 5; i++) {
+        const q = placed.find((o) => Math.abs(o.born - f.born) < 0.5 && Math.abs(o.x - x) < (o.w + f.w) / 2 + 6 && Math.abs(o.y - y) < 22);
+        if (!q) break;
+        if (q.y - 24 >= top) y = q.y - 24; else x = q.x + (x >= q.x ? 1 : -1) * ((q.w + f.w) / 2 + 8);
+      }
+      placed.push({ x, y, w: f.w, born: f.born });
+    }
+    f.e.style.transform = `translate(${x}px, ${y}px)`;
   }
   // the lowest edge of what sits along the top of the fight's screen (looked up twice a second)
   hudTop() {
@@ -790,7 +808,8 @@ export class Show {
   tick(dt) {
     this.t += dt;
     if (this.wq?.size) this.flushWords();
-    for (const f of this.floats) { if (this.t - f.born > f.life) f.e.remove(); else this.place(f); }
+    const placed = [];
+    for (const f of this.floats) { if (this.t - f.born > f.life) f.e.remove(); else this.place(f, placed); }
     this.floats = this.floats.filter((f) => this.t - f.born <= f.life);
     const ring = this.r.turnRing;
     if (ring?.visible) { const k = 1 + 0.1 * Math.sin(this.t * 5); ring.scale.set(k, 1, k); ring.material.opacity = 0.65 + 0.3 * Math.sin(this.t * 5); }

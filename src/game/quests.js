@@ -18,9 +18,10 @@
 //     bring  { item, n?, npc?, poi?, zone? }    carry a story item to someone
 //     have   { hero } | { party: n }
 //     wait   { days }
-//     choice { choice: { id, title, sub, clock?, options: [{ id, name, desc, when?, set?, give?, take?, scene?, note? }] } }
+//     choice { choice: { id, title, sub, clock?, when?, options: [{ id, name, desc, when?, set?, give?, take?, scene?, note? }] } }
 //   A choice's first option is what auto-play takes when its clock runs out; `clock: false` and auto-play waits for the
 //   player however long it takes. An option's give and take are a story item or a list of them (take after its scene).
+//   A choice with `when` is put only if that holds; if not, its flag stays unset and the step's `then` plays on.
 // A scene is a list of lines [who, text, when?]: who '' is the story's own voice; `when` is a condition, so a line can
 // belong to a companion who may not be there ('hero:leif') or to a road not taken ('warden=truth').
 // A condition: terms joined by & (all) or | (any): 'flag', '!flag', 'flag=value', 'hero:id' (walking with you),
@@ -304,7 +305,7 @@ export class Quests {
     for (const z of list(step.open)) st.flags['open_' + z] = true;
     if (step.dread) st.dread = Math.min(100, (st.dread || 0) + step.dread);   // (time spent while the dead are not idle)
     await this.play(step.scene || step.after);
-    if (step.choice) await this.choose({ ...step.choice, quest: q.id });
+    if (step.choice && cond(st, step.choice.when)) await this.choose({ ...step.choice, quest: q.id });
     await this.play(step.then);
     for (const k of list(step.take)) sto.items[k] = Math.max(0, (sto.items[k] || 0) - 1);
     if (step.note) this.keep(q.id, step.note);
