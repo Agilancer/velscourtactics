@@ -268,9 +268,12 @@ export class Show {
   // ---- before: the name, the cut-in, the circle and the gathering ----
   async begin(u, sk, L, tx, tz) {
     const fx = this.fx, P = palOf(L.el), feet = this.feet(u);
-    // an ultimate's band says the name first; the box along the top follows it
-    if (L.big >= 2) { fx.dim(0.62); this.b.camAt = this.at(u, 0.5); fx.zoom(0.8, 5); say('cutin'); await this.cutin(u, sk, L); }
-    else if (L.big) { fx.dim(0.38); fx.zoom(0.9, 5); }
+    // an ultimate's band says the name first; the box along the top follows it. Only a class's last skill, or a great
+    // one catching three or more, and each the first time in a fight: a band every turn is not an occasion, it is a wait
+    const seen = (this.cutSeen ||= new Set());
+    const cut = L.big >= 2 && u.hero && !seen.has(sk.id) && (L.big >= 3 || (tx != null && this.safe(() => this.b.affected(u, sk, tx, tz).length) >= 3));
+    if (cut) { seen.add(sk.id); fx.dim(0.62); this.b.camAt = this.at(u, 0.5); fx.zoom(0.8, 5); say('cutin'); await this.cutin(u, sk, L); }
+    else if (L.big) { fx.dim(L.big >= 2 ? 0.45 : 0.38); fx.zoom(0.9, 5); }
     this.banner(u, sk, L);
     if (sk.item) { fx.swirl(feet, 0xffe2a0, 10, 0.4, 1.2, CELL.glint, 0.1, 0.6); return this.b.wait(120); }
     if (L.spell && L.go !== 'melee') {
@@ -313,10 +316,10 @@ export class Show {
     const P = palOf(L.el), hex = '#' + P.mid.toString(16).padStart(6, '0');
     const c = el('div', 'cutin', `<div class="ci-band"><i class="ci-lines"></i><div class="ci-text"><small style="color:${u.color}">${esc(u.name)}</small><b>${esc(sk.name)}</b></div></div>`);
     c.style.setProperty('--el', hex); c.style.setProperty('--who', u.color || '#ffe2a0');
-    this.b.hud.append(c);
+    this.b.hud.append(c); this.b.hud.classList.add('cutting');
     this.fx.flash(hex, 0.25);
-    this.b.later(() => c.remove(), 1500);
-    return this.b.wait(900);
+    this.b.later(() => { c.remove(); if (!this.b.hud.querySelector('.cutin')) this.b.hud.classList.remove('cutting'); }, 1500);
+    return this.b.wait(765);           // (held for about 450 ms at 2x under auto-play)
   }
   // Big words across the middle: the fight starting, the fight won.
   splash(title, sub = '', cls = '') {
@@ -779,6 +782,8 @@ export class Show {
           default:
         }
       }
+      // a lord warded by its court (encounter.js: the shield way): a dome that holds while any of them stands
+      if (u.bulwark) hold(this.key(u, 'bulwark'), () => SPELLS.dome(fx, { target: m, h: H, el: 'arcane', s: 1.15, bulwark: true }));
       // a lord drawing breath: the ground it will land on, filling as the blow comes
       if (u.wind?.tiles?.length) {
         const w = u.wind, key = this.key(u, 'wind') + w.x + ',' + w.z;

@@ -373,6 +373,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .treebar input:focus { border-color: var(--gold-lt); box-shadow: 0 0 8px -2px var(--gold); }
 .treebar .pts { padding: 3px 9px; border-radius: 3px; background: rgba(14, 9, 7, .85); border: 1px solid #3a2814; font-size: .8rem; color: var(--dim); white-space: nowrap; }
 .treebar .pts b { color: var(--text); font-family: var(--font-head); } .treebar .pts.has { border-color: var(--gold); } .treebar .pts.has b { color: var(--gold-lt); }
+.treebar .sugg { position: relative; } .treebar .sugg.due::after { content: ''; position: absolute; right: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #d8402a; box-shadow: 0 0 6px #d8402a; }
 .treetip, .treecard { position: absolute; z-index: 3; width: 270px; max-width: calc(100% - 16px); padding: 9px 12px; border: 1px solid var(--gold-dk); border-radius: 4px; background: linear-gradient(rgba(38, 26, 12, .97), rgba(14, 9, 7, .98)); box-shadow: 0 0 0 1px #000, 0 8px 22px rgba(0, 0, 0, .7); font-size: .84rem; color: var(--text); }
 .treetip { pointer-events: none; } .treecard { right: 8px; bottom: 8px; }
 .treetip b, .treecard b { font-family: var(--font-head); font-size: .96rem; color: var(--gold-lt); } .treetip b.k-keystone, .treecard b.k-keystone { color: #ffe6a0; letter-spacing: .04em; }

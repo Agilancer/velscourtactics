@@ -10,7 +10,7 @@ import { lookFor, shieldFor, foeGear } from '../data/gear.js';
 import { CLASSES } from '../data/classes.js';
 import { FOLK, HEROES, LISANDRA_CHAT } from '../data/cast.js';
 import { ZOMBIES, KIND, zombieStats } from '../data/enemies.js';
-import { heroStats, partyHeroes } from './party.js';
+import { heroStats, heroSkills, basicAttack, partyHeroes } from './party.js';
 import { threat } from './tactics.js';
 import { sfx } from '../core/audio.js';
 import { pick } from '../core/util.js';
@@ -508,7 +508,8 @@ export class Explore {
     sfx.alert(g.world.inTown(L.x, L.z, 16));
     const near = this.foes.filter((o) => o === f || ((Math.hypot(o.x - f.x, o.zz - f.zz) <= 7.5 || Math.hypot(o.x - L.x, o.zz - L.z) <= 6.5) && (this.sees(o, f) || this.sees(o, L))));
     // how it looks, before a blow is struck: the dead's weight against the party's
-    const T = threat(partyHeroes(g.st).map((h) => heroStats(h)), near.map((o) => zombieStats(o.kind, o.level)));
+    const T = threat(partyHeroes(g.st).map((h) => { const s = heroStats(h); return { s, hp: Math.min(s.hp, h.hp ?? s.hp), skills: heroSkills(h), basic: basicAttack(h) }; }),
+      near.map((o) => { const s = zombieStats(o.kind, o.level); return { s, hp: s.hp, skills: o.z.skills.filter((sk) => !sk.lvl || o.level >= sk.lvl) }; }));
     const rival = near.find((o) => o.rival);
     g.ui.banner(rival ? rival.z.name : 'Seen!', `${near.length > 1 ? near.length + ' of the dead' : f.z.name + ' · level ' + f.level} · it looks ${T.word.toLowerCase()}`, true);
     if (rival) g.banter.say('rival', { t: rival.z.name.split(',')[0], force: true });

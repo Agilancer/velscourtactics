@@ -25,7 +25,7 @@ import { heroStats, heroSkills, basicAttack, gainXp, noteKill, partyHeroes, addT
 import { ordersOf } from './doctrine.js';
 import { campLevel, reserveShare, studyBonus } from './camp.js';
 import * as field from './field.js';
-import { plan as tacPlan, intent, threat } from './tactics.js';
+import { plan as tacPlan, intent, threat, isGreat } from './tactics.js';
 import * as enc from './encounter.js';
 import { note } from './chronicle.js';
 import { heroModel, ground, clinks } from './explore.js';
@@ -50,6 +50,7 @@ const lifeCost = (u, sk) => (sk.hpCost ? Math.max(1, Math.round(u.maxhp * sk.hpC
 /** What a skill costs this one, after what their tree takes off it. */
 export const costOf = (u, sk) => (sk.cost ? Math.max(1, Math.round(sk.cost * (1 + (u.s.costPct || 0) / 100))) : 0);
 const POINT_MAX = 5;
+const DOT_SHARE = 0.35;        // a poison, a burn, a bleed: this much of the blow that laid it, each turn it lasts
 const power = (u) => Math.max(u.s.atk, u.s.mag);
 
 export class Battle {
@@ -81,7 +82,7 @@ export class Battle {
     const hs = this.units.filter((u) => u.hero);
     this.norm = Math.max(1, hs.reduce((a, u) => a + u.maxhp, 0) / hs.length / 60);   // what one point of life is worth to the AI's sums
     enc.setup(this);
-    this.threat = threat(this.units.filter((u) => u.hero).map((u) => u.s), this.units.filter((u) => u.side === 'foe').map((u) => u.s));
+    this.threat = threat(this.units.filter((u) => u.hero), this.units.filter((u) => u.side === 'foe'));
     this.buildHud();
     enc.begin(this);
     this.cursor = { x: L.x, z: L.z };
@@ -276,6 +277,7 @@ export class Battle {
     if (this.has(t, 'berserk')) v *= 1.2;
     if (this.has(t, 'shock') && (magic || sk.el === 'storm')) v *= 1.25;
     if (sk.el === 'holy' && t.undead) v *= 1.5;
+    if (t.bulwark) v *= 0.12;   // a lord warded by its court (encounter.js: the shield way)
     // the school: what the striker has learned of it, and what the struck is weak to or shrugs off
     const school = sk.el || (magic ? 'arcane' : 'phys'), K2 = a.s.ks || {}, TK = t.s.ks || {};
     if (a.s.el?.[school]) v *= 1 + a.s.el[school] / 100;
@@ -352,7 +354,14 @@ export class Battle {
     const pow = by ? power(by) : 12 * growth(t.lvl);
     if (S.doom) { s.amt = Math.round(pow * (st[3] || 2)); s.raw = pow; s.by = by?.id; }
     if (S.soak) s.amt = Math.max(s.amt || 0, Math.round(pow * (st[3] || 1.5) + t.maxhp * 0.1));
-    if (S.dot) { s.dp = (1 + (by?.s.dotPct || 0) / 100) * (st[0] === 'burn' && by?.s.ks?.pyre ? 2 : 1); s.by = by?.id; }
+    if (S.dot) {
+      s.dp = (1 + (by?.s.dotPct || 0) / 100) * (st[0] === 'burn' && by?.s.ks?.pyre ? 2 : 1); s.by = by?.id;
+      // a turn's harm: about a third of the blow that laid it (this.lastHit), or for one laid without a blow (a song, a
+      // zone, a burst) a third of a plain one from whoever laid it; ground that does it on its own takes its old share
+      // of life. (A lord or keeper takes at least half of that share: see run.)
+      const hit = this.lastHit || (by ? this.damage(by, t, { id: 'dot', kind: by.s.mag > by.s.atk ? 'magic' : 'phys', pow: 1, r: [1, 1], aoe: 0, shape: 'dot' }, true).n : 0);
+      s.per = Math.max(s.per || 0, by ? Math.max(1, Math.round(hit * DOT_SHARE)) : Math.ceil(t.maxhp * S.dot));
+    }
     this.show.status(t, st[0], true);
     this.say(`${this.nm(t)}: <span style="color:${S.color}">${esc(S.name)}</span>${s.amt && S.soak ? ` (${s.amt})` : ''}`, 'st');
     return true;
@@ -382,9 +391,13 @@ export class Battle {
     if (cls === 'crit' || cls === 'wall') this.direct(t.model.position, 0.8, 560);
     if (t.hero && t.hp > 0 && t.hp < t.maxhp * 0.25 && !t.saidLow) { t.saidLow = true; this.g.banter.say('low', { who: t.hero, chance: 0.7 }); }
     else if (cls === 'crit' && by?.hero) this.g.banter.say('crit', { who: by.hero, chance: 0.3 });
-    this.show.num(t, n, cls === 'crit' ? 'crit' : cls === 'dot' ? 'dot' : 'dmg', ['back', 'side', 'wall'].includes(cls) ? cls : '', h);
-    if (cls === 'dot') this.show.dot(t);
-    if (!this.batch || cls === 'thorn') this.say(`${this.nm(t)} takes <b class="dmg">${n}</b>${cls === 'crit' ? ' <i>critical</i>' : cls === 'back' ? ' <i>from behind</i>' : ''}${note ? ` <i>${esc(note)}</i>` : ''}`, cls === 'dot' ? 'dot' : 'hit');
+    if (cls === 'dot' && this.ticking && this.active === t) { this.ticking.n += n; if (note) this.ticking.what.push(note); }
+    else {
+      this.show.num(t, n, cls === 'crit' ? 'crit' : cls === 'dot' ? 'dot' : 'dmg', ['back', 'side', 'wall'].includes(cls) ? cls : '', h);
+      if (cls === 'dot') this.show.dot(t);
+    }
+    if (cls === 'dot' && this.ticking && this.active === t) { /* told once, summed, when the turn's start is done */ }
+    else if (!this.batch || cls === 'thorn') this.say(`${this.nm(t)} takes <b class="dmg">${n}</b>${cls === 'crit' ? ' <i>critical</i>' : cls === 'back' ? ' <i>from behind</i>' : ''}${note ? ` <i>${esc(note)}</i>` : ''}`, cls === 'dot' ? 'dot' : 'hit');
     setAnim(t.model, 'hit', 0.3);
     if (t.rage) t.mp = Math.min(100, t.mp + 10);
     if (t.hp <= 0) this.kill(t, by);
@@ -437,6 +450,7 @@ export class Battle {
     if (by?.tally && by !== u) by.tally.kills++;
     // a lord's great blow dies with it, and the ground it turned goes back (only its own turns counted that down)
     if (u.wind || this.hazards.some((h) => h.by === u.id)) { u.wind = null; this.hazards = this.hazards.filter((h) => h.by !== u.id); enc.drawMarks(this); }
+    enc.onDeath(this, u);
     if (!quiet && !u.summon) {
       const last = u.side === 'foe' && !this.units.some((o) => o.alive && o.side === 'foe');
       this.direct(u.model.position, last ? 0.66 : 0.78, last ? 1200 : 620);
@@ -498,6 +512,8 @@ export class Battle {
     else if (sk.item) this.st.consum[sk.item]--;
     else if (u.side === 'party' && !u.summon) u.mp = Math.max(0, u.mp - costOf(u, sk));
     if (!held && sk.cd) u.cd[sk.id] = sk.cd + 1;
+    // (when each skill was last used, for the AI's soft cooldown on blessings; and how many great skills the party has opened)
+    if (!held && !sk.item) { (u.cast ||= {})[sk.id] = u.turnN || 0; if (isGreat(u, sk)) this.greatN = (this.greatN || 0) + 1; }
     if (!held && u.ptsKind && !sk.item && !sk.charge) { if (sk.spend) { u.spendN = u.pts; u.pts = 0; } else u.pts = Math.min(POINT_MAX, u.pts + 1 + (sk.build || 0)); }
     if (sk.charge && !held) return this.hold(u, sk, tx, tz);
     const base = held ? sk.charge : 1;
@@ -619,8 +635,7 @@ export class Battle {
             tally.set(t, (tally.get(t) || 0) + got);
             const take = (sk.drain || 0) + (u.s.leech || 0) / 100;
             if (take && u.alive && got) this.mend(u, Math.max(1, Math.round(got * take)), { el: 'blood' });
-            this.addStatus(t, sk.st, u);
-            this.addStatus(t, sk.st2, u);
+            this.lastHit = d.n; this.addStatus(t, sk.st, u); this.addStatus(t, sk.st2, u); this.lastHit = 0;
             if (sk.mark && t.alive && h === 0) this.addStatus(t, ['mark', sk.mark[0], 1, sk.mark[1]], u);
             if (sk.delay && t.alive) this.tempo(t, -sk.delay);
             if (d.crit && u.s.ks?.overcharge && t.alive) this.addStatus(t, ['shock', 2, 1], u);
@@ -799,7 +814,7 @@ export class Battle {
     for (const o of hit) {
       const d = this.damage(by || u, o, sk, false, o);
       this.hurt(o, d.n, by, d.crit ? 'crit' : '');
-      this.addStatus(o, T.st, by);
+      this.lastHit = d.n; this.addStatus(o, T.st, by); this.lastHit = 0;
     }
     await this.wait(260);
     return true;
@@ -900,23 +915,29 @@ export class Battle {
       // a little mana back (and life, for those whose tree gives it)
       if (u.hero && !u.rage && u.s.mpRegen) u.mp = Math.min(u.maxmp, u.mp + Math.max(1, Math.round(u.maxmp * u.s.mpRegen / 100)));
       if (u.s.hpRegen && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + Math.max(1, Math.round(u.maxhp * u.s.hpRegen / 100)));
-      const heavy = u.zdef?.lord || u.zdef?.boss ? 0.5 : 1;      // (what eats a share of life eats less of a lord's)
+      const lordly = u.zdef?.lord || u.zdef?.boss;
+      // what eats at them this turn (statuses, the ground) is shown and told as one sum
+      this.ticking = { n: 0, what: [] };
       for (const s of [...u.st]) {
         const S = STATUS[s.id];
         if (!S) { u.st = u.st.filter((o) => o !== s); continue; }
-        if (S.dot) this.hurt(u, Math.max(1, Math.ceil(u.maxhp * S.dot * (s.dp || 1) * heavy)), this.units.find((o) => o.id === s.by) || null, 'dot', 0, S.name.toLowerCase());
+        // (a lord or keeper takes at least half the old share of its life, however weak the hand that laid it)
+        if (S.dot) this.hurt(u, Math.max(1, Math.ceil(Math.max(s.per ?? u.maxhp * S.dot, lordly ? u.maxhp * S.dot * 0.5 : 0) * (s.dp || 1))), this.units.find((o) => o.id === s.by) || null, 'dot', 0, S.name.toLowerCase());
         if (S.hot && u.alive) this.mend(u, Math.ceil(u.maxhp * S.hot), { el: 'light' });
         if (S.skip) skip = S;
         if (--s.turns <= 0) { u.st = u.st.filter((o) => o !== s); if (S.cc) u.ccFree = 2; if (S.doom && u.alive) await this.doomFalls(u, s); }
       }
-      // the ground they are standing on, if somebody has left something there
+      // the ground they are standing on, if somebody has left something there (fouled ground bites its own side too,
+      // at half, and lays nothing on them: where a zone goes is a choice with a cost)
       if (u.alive) for (const z of field.zonesAt(this, u.x, u.z)) {
         if (!u.alive) break;
         if (z.heal) { if (z.side === u.side) this.mend(u, Math.round(z.raw * z.pow * 1.2), { el: z.el }); continue; }
-        if (z.side === u.side) continue;
-        this.hurt(u, this.through(z.raw * z.pow * z.dp, z.raw, u), this.units.find((o) => o.id === z.owner) || null, 'dot', 0, z.name.toLowerCase());
-        if (u.alive) this.addStatus(u, z.st, this.units.find((o) => o.id === z.owner) || null);
+        const own = z.side === u.side, by = this.units.find((o) => o.id === z.owner) || null;
+        this.hurt(u, Math.max(1, Math.round(this.through(z.raw * z.pow * z.dp, z.raw, u) * (own ? 0.5 : 1))), own ? null : by, 'dot', 0, z.name.toLowerCase());
+        if (u.alive && !own) this.addStatus(u, z.st, by);
       }
+      const tk = this.ticking; this.ticking = null;
+      if (tk.n > 0) { this.show.num(u, tk.n, 'dot'); this.show.dot(u); this.say(`${this.nm(u)} takes <b class="dmg">${tk.n}</b> <i>${esc([...new Set(tk.what)].join(', '))}</i>`, 'dot'); }
       this.checkOver();
       if (this.over) break;
       if (!u.alive) continue;
@@ -1211,8 +1232,10 @@ export class Battle {
     if (!u.alive) return;
     if (p.sk && !this.over) await this.act(u, p.sk, p.x, p.z);
     else if (!p.sk && !u.acted && !u.moved) await this.wait(120);
-    // a second look: having acted first, there may still be a move worth making (and the other way round)
+    // a second look: having moved, there may still be something worth doing from here; having acted where it stood
+    // (a song, a shield), the walk in toward them is still to make
     if (!this.over && u.alive && !u.acted) { const q = this.plan(u); if (q.sk && (!q.tile || (q.tile.x === u.x && q.tile.z === u.z))) await this.act(u, q.sk, q.x, q.z); }
+    else if (!this.over && u.alive && u.acted && !u.moved && !u.held && this.moveRange(u) > 0) { const q = this.plan(u); if (q.tile && (q.tile.x !== u.x || q.tile.z !== u.z)) await this.moveTo(u, q.tile); }
   }
 
   // ---- the end ----

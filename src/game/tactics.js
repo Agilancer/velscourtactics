@@ -17,13 +17,40 @@ const lifeCost = (u, sk) => (sk.hpCost ? Math.max(1, Math.round(u.maxhp * sk.hpC
 const hurts = (sk) => sk && (sk.kind === 'phys' || sk.kind === 'magic');
 const first = (u) => u.name.split(' ')[0];
 
-/** How the fight looks before it starts: the dead's weight against the party's, in a word. */
+/** How the fight looks before it starts, in a word: each side's harm a turn (Battle.damage's sum: strength weighed
+ * against the other side's armour or ward, by speed, by luck at the edge), set against the life it has to get through,
+ * Lanchester fashion: (their harm x their life) / (ours x ours). Under one the party should win, with about
+ * sqrt(1 - r) of its life left. A mender gives back part of what the party takes, a reach of three or more gets in first.
+ * heroes and foes: units (b.units) or bare stats; THREAT_AT below are fitted to tools/pace.mjs outcomes. */
+export const THREAT_AT = [0.18, 0.42, 0.72, 1.05];          // the lines between the five words (see the report on it)
 export function threat(heroes, foes) {
-  const us = heroes.reduce((a, s) => a + s.hp / 10 + Math.max(s.atk, s.mag) * 2.2, 0);
-  const them = foes.reduce((a, s) => a + s.hp / 10 + s.atk * 2.2, 0);
-  const r = them / Math.max(1, us);
-  const i = r < 0.45 ? 0 : r < 0.8 ? 1 : r < 1.15 ? 2 : r < 1.6 ? 3 : 4;
-  return { ratio: r, i, word: ['A formality', 'In hand', 'Even', 'Ugly', 'Grave'][i] };
+  const S = (x) => x.s || x, life = (x) => x.hp || 0;
+  const avg = (list, k) => list.reduce((a, x) => a + (S(x)[k] || 0), 0) / Math.max(1, list.length);
+  // one blow of strength 1 through the other side's armour (Battle.damage without the luck)
+  const blow = (s, magic, def, res) => { const A = Math.max(1, magic ? Math.max(s.mag || 0, (s.atk || 0) * 0.8) : Math.max(s.atk || 0, (s.mag || 0) * 0.6)); return A * A / (A + 0.5 * Math.max(0, magic ? res : def)); };
+  // what a unit's turns are worth on average: six turns of its harmful skills, the best one ready each turn
+  // (a blast or a line catches more than one, a chain jumps on), each through the armour it meets
+  const turn = (x, nOpp, def, res) => {
+    const s = S(x), list = [x.basic, ...(x.skills || [])].filter((k) => k && hurts(k));
+    if (!list.length) return blow(s, (s.mag || 0) > (s.atk || 0), def, res) * (x.s ? 1 : 1.25);
+    const hits = (k) => Math.min(nOpp, 1 + (k.aoe ? k.aoe * 0.45 * 2 : 0) + (k.shape === 'line' || k.shape === 'cone' ? 0.7 : 0) + (k.chain || 0) * 0.6);
+    const val = list.map((k) => ({ k, v: blow(s, k.kind === 'magic', def, res) * (k.pow || 1) * hits(k) * (k.st && STATUS[k.st[0]]?.dot ? 1.25 : 1) })).sort((a, c) => c.v - a.v);
+    const cd = new Map(); let sum = 0;
+    for (let t = 0; t < 6; t++) {
+      const q = val.find((o) => !(cd.get(o.k) > 0)) || val[val.length - 1];
+      sum += q.v; for (const [k, n] of cd) cd.set(k, n - 1);
+      if (q.k.cd) cd.set(q.k, q.k.cd);
+    }
+    return sum / 6;
+  };
+  const side = (list, nOpp, def, res) => list.reduce((a, x) => { const s = S(x); return a + turn(x, nOpp, def, res) * (s.spd || 6) * (1 + (s.crit || 0) / 200); }, 0);
+  let us = side(heroes, foes.length, avg(foes, 'def'), avg(foes, 'res')), them = side(foes, heroes.length, avg(heroes, 'def'), avg(heroes, 'res'));
+  // a mender gives back part of what the party takes
+  const menders = heroes.filter((x) => x.skills?.some((k) => k.kind === 'heal')).length;
+  them *= Math.max(0.65, 1 - 0.07 * menders);
+  const r = (them * foes.reduce((a, x) => a + life(x), 0)) / Math.max(1, us * heroes.reduce((a, x) => a + life(x), 0));
+  const i = THREAT_AT.findIndex((t) => r < t), k = i < 0 ? 4 : i;
+  return { ratio: r, i: k, left: r < 1 ? Math.sqrt(1 - r) : 0, word: ['A formality', 'In hand', 'Even', 'Ugly', 'Grave'][k] };
 }
 
 // The weights this unit fights by: its stance under auto-play, bent by the player's call if one stands.
@@ -48,8 +75,8 @@ function heavy(b, foes, friends) {
   const heroes = friends.filter((f) => f.hero);
   return heroes.reduce((a, f) => a + f.hp / f.maxhp, 0) / Math.max(1, heroes.length) < 0.5;
 }
-/** A class's great skill: one of its last (level 70 on), or one that takes five turns or more to come back. */
-export const isGreat = (u, sk) => !!(u.hero && sk && !sk.basic && !sk.item && ((sk.lvl || 0) >= 70 || (sk.cd || 0) >= 5));
+/** A class's great skill: its last (level 115 on), or one that takes five turns or more to come back. */
+export const isGreat = (u, sk) => !!(u.hero && sk && !sk.basic && !sk.item && ((sk.lvl || 0) >= 115 || (sk.cd || 0) >= 5));
 // What knocking `o` n tiles along `dir` would be worth: into a wall or a body, or onto one of our traps.
 function shoveGain(b, u, o, dir, n) {
   if (b.unmoved(o)) return 0;

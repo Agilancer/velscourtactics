@@ -95,10 +95,12 @@ export function heroStats(h) {
   for (const k of FLAT) s[k] += (A[k] || 0) + (BOON[k] || 0);
   for (const k of ['def', 'res']) if (BOON[k]) s[k] += Math.round(BOON[k] * G);
   for (const k in A) if (k.startsWith('el_')) s.el[k.slice(3)] = A[k];
+  for (const k in A) if (k.startsWith('rs_')) s.rs[k.slice(3)] = (s.rs[k.slice(3)] || 0) + A[k];
   if (A.rsAll) s.rs.all = A.rsAll;
   s.ks = T.ks;
-  s.spd = Math.max(1, Math.round(s.spd)); s.move = Math.max(1, s.move);
-  s.dodge = Math.min(40, s.dodge); s.block = Math.min(50, s.block); s.costPct = Math.max(-50, s.costPct);
+  s.spd = Math.max(1, Math.round(s.spd)); s.move = Math.max(1, s.move); s.jump = Math.max(1, s.jump);
+  s.dodge = Math.max(0, Math.min(40, s.dodge)); s.block = Math.min(50, s.block); s.costPct = Math.max(-50, s.costPct);
+  s.crit = Math.max(0, s.crit); s.critDmg = Math.max(0, s.critDmg); s.healPct = Math.max(-90, s.healPct);
   if (C.resource === 'rage') s.mp = 100;
   return s;
 }

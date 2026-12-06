@@ -7,14 +7,14 @@ const pay = (gold, x = {}) => ({ gold, xp: 0.4, ...x });
 export const SIDES2 = [
   // ---- The King’s Road ----
   side('kr_mile', 'kingsroad.mile', 'The Next Mile', [
-    ['Varn', 'The mile after mine was Dorrit’s. She ties this ribbon on for me each spring. This spring she did not come. Her mile has leaves on it. She would never leave leaves.'],
-    ['Varn', 'When one of us stops minding the work, we stop minding everything. I have seen it. I would go myself, but I cannot leave my mile.'],
+    ['Varn', 'The mile after mine was Dorrit’s. She ties this ribbon on for me each spring. This spring she didn’t come. Her mile’s got leaves on it. She’d never leave leaves.'],
+    ['Varn', 'When one of us stops minding the work, we stop minding everything. I’ve seen it. I’d go myself, but I can’t leave my mile.'],
   ], [
     { t: 'kill', kind: 'ghoul', n: 5, say: 'See what has become of the mender of the next mile.',
       scene: [
         ['', 'Dorrit’s broom lies across the paving. She is among the ghouls in the ditch, on all fours, with a hank of ribbon still round her wrist. She has forgotten the road, and after the road she forgot the rest.'],
         ['', 'You bring Varn the broom. He stands it against the milestone beside his own.'],
-        ['Varn', 'I shall do both miles. It is only a matter of starting earlier. I do not sleep.'],
+        ['Varn', 'I’ll do both miles. It’s only a matter of starting earlier. I don’t sleep.'],
       ], note: 'A dead road-mender who stopped her work became a ghoul. Varn sweeps her mile as well as his own.' },
   ], pay(3000), 'Varn has two miles.'),
 
@@ -25,15 +25,33 @@ export const SIDES2 = [
     { t: 'find', poi: 'kingsroad.bridge', say: 'Cut down the living prisoner and get her off the road.',
       scene: [
         ['', 'She is perhaps fifteen, the colour of a mushroom, and she has a sack of windfall crab apples tied to her belt that nobody thought to take.'],
-        ['Girl', 'I came up for these. There is a tree by the bridge. The little ones have never had fruit.'],
-        ['', 'She will not be walked home. She goes down a culvert under the bridge like an eel, and the sack goes after her.'],
-      ], note: 'The patrols on the King’s Road hang the living. Cut down a girl who had come up from the drains for apples.' },
+        ['Girl', 'I came up for these. There’s a tree by the bridge. The little ones have never had fruit.'],
+        ['Girl', 'My da’s in the end cage, by the Toll House. They had him a month before they had me. He’s still moving. You saw.'],
+        ['Girl', 'We sink ours. Weighted, at the outfall, so they can’t go up the ladder and swear. He never swore. But he’d be warm, up in the city. They feed them up there.'],
+      ],
+      choice: { id: 'gibbet', title: 'The end cage', sub: 'Her father is dead in a gibbet by the Toll House, and still moving. The Unsworn sink their dead. The Sworn take them in.',
+        options: [
+          { id: 'sink', name: 'Carry him down to be sunk', desc: 'He never swore. Take him down to the outfall and let his own people sink him, the way they do.',
+            scene: [['', 'You go back to the Toll House and cut him down. He weighs less than the sack of apples looked.']] },
+          { id: 'city', name: 'Cut him loose and let him go', desc: 'He has hung in a cage for a month. Let him walk to the city, where the dead sweep steps and are fed and warm, and she can look at him on market days.',
+            scene: [
+              ['', 'You go back and open the end cage. He climbs down stiffly, the way the dead do, and stands on the paving looking toward the lamps of Carrowmere. Then he walks off up the road toward them.'],
+              ['Girl', 'He’ll sweep a step. They all do. I’ll go up and find which one.'],
+            ] },
+        ] },
+      then: [['', 'She will not be walked home. She goes down a culvert under the bridge like an eel, and the sack goes after her.']],
+      note: 'The patrols on the King’s Road hang the living. Cut down a girl who had come up from the drains for apples.' },
+    { t: 'go', zone: 'carrowsewers', poi: 'carrowsewers.outfall', when: 'gibbet=sink', say: 'Carry the girl’s father down to the Outfall.',
+      scene: [
+        ['', 'At the Outfall the girl ties the weights on herself, the way she has been shown, and checks each knot twice. Tamsen says the words. He goes down without a sound, and the black water closes over him and is still.'],
+        ['', 'Afterwards the girl sits on the lip of the outfall and eats one of the crab apples, slowly, the whole of it, core and all.'],
+      ], note: 'The girl’s father was sunk at the Outfall, the Unsworn way.' },
   ], pay(3000), 'One of the living is off the King’s Road.'),
 
   // ---- Carrowmere ----
   side('cw_baker', 'carrow.market', 'Nothing from the Tray', [
     ['Baker', 'The child who takes from my tray each morning is mine. Pia. She used to say thank you, and the name of the bun. Last month it was only thank you. This week she holds out her hand and says nothing.'],
-    ['Baker', 'You know what comes after nothing. They go to the waifs, in the alleys, and bite. I cannot do it. I have tried to make myself. I set out the tray instead.'],
+    ['Baker', 'You know what comes after nothing. They go to the waifs, in the alleys, and bite. I can’t do it. I’ve tried to make myself. I set out the tray instead.'],
   ], [
     { t: 'kill', kind: 'child', n: 3, say: 'Find Pia among the waifs before she is one of them altogether.',
       scene: [

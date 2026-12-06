@@ -472,7 +472,7 @@ const GROWN = {
   dragonling: { weak: ['cold'], resist: ['fire'], more: [S('whelp_spit', 'Spit', 0, [2, 5], 1, 'enemy', 'magic', 0.8, { lvl: 35, el: 'fire', st: ['burn', 2, 0.5] })] },
   bone_knight: { weak: ['storm', 'holy'], resist: ['shadow', 'poison', 'phys'], more: [S('barrow_guard', 'Barrow Guard', 0, [0, 0], 0, 'self', 'buff', 0, { lvl: 40, st: ['guard', 3, 1], st2: ['counter', 3, 1], anim: 'guard' })] },
   red_knight: { weak: ['storm'], resist: ['fire', 'poison'], more: [S('red_oath', 'Red Oath', 0, [0, 0], 0, 'self', 'buff', 0, { lvl: 25, st: ['berserk', 3, 1] })] },
-  dread_knight: { weak: ['holy'], resist: ['blood', 'phys'], more: [S('shield_wall', 'Shield Wall', 0, [0, 0], 1, 'self', 'buff', 0, { lvl: 86, st: ['guard', 2, 1], anim: 'guard' })] },
+  dread_knight: { weak: ['holy'], resist: ['blood', 'phys'], more: [S('shield_wall', 'Close the Wall', 0, [0, 0], 1, 'self', 'buff', 0, { lvl: 86, st: ['guard', 2, 1], anim: 'guard' })] },
   dread_lancer: { weak: ['holy'], resist: ['blood'], more: [S('set_lance', 'Set Lance', 0, [0, 0], 0, 'self', 'buff', 0, { lvl: 90, st: ['counter', 3, 1], anim: 'guard' })] },
   possessed_knight: { weak: ['holy'], resist: ['shadow', 'phys'], more: [S('the_voice', 'The Voice', 0, [1, 3], 0, 'enemy', 'debuff', 0, { lvl: 50, st: ['charm', 1, 0.35] })] },
   necro_lord: { weak: ['holy', 'fire'], resist: ['shadow', 'cold'], more: [S('muster', 'Muster', 0, [1, 2], 0, 'tile', 'summon', 0, { lvl: 34, call: 'ghoul' }), S('knit_all', 'Knit the Line', 0, [0, 4], 1, 'ally', 'heal', 1.4, { lvl: 40 })] },

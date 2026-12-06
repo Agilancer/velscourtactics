@@ -1,11 +1,13 @@
 // The tree, drawn: one wheel every hero shares (data/tree.js), on a canvas that is dragged about and zoomed with the
 // wheel or two fingers. Gold is what the hero holds; a pale ring is what could be taken next; the rest is dim. Tap a
 // node to see the way to it lit and what it costs; tap it again (or Take) to spend the points. A held node that
-// nothing else hangs from can be given back for gold. The box finds nodes by what they say.
+// nothing else hangs from can be given back for gold. The box finds nodes by what they say. Suggest lights the way a
+// careful player would go next (tree.js nextStep, the same as tools/pace.mjs's tended party); a hero with points to
+// spend has it lit as the tree opens.
 // Drawn when something changes, not every frame: the book is open over a running game.
 import { el, esc } from '../core/util.js';
 import { CLASSES, TREE_SKILLS } from '../data/classes.js';
-import { NODES, EDGES, NODE, ADJ, SECTOR_NAMES, STARTS, nodeDesc, treeOf, pointsLeft, pointsSpent, pointsTotal, pathTo, allocate, canRefund, refund, refundCost, respecCost, respec } from '../data/tree.js';
+import { NODES, EDGES, NODE, ADJ, SECTOR_NAMES, STARTS, LAND_INFO, KEYSTONE_MAX, nodeDesc, treeOf, pointsLeft, pointsSpent, pointsTotal, pathTo, allocate, canRefund, refund, refundCost, respecCost, respec, nextStep, whyNot, keystonesHeld } from '../data/tree.js';
 import { sfx } from '../core/audio.js';
 
 const R = { small: 11, notable: 18, keystone: 25, start: 21 };
@@ -24,7 +26,7 @@ export class TreeView {
     host.classList.add('treehost');
     host.innerHTML = `<canvas></canvas>
       <div class="treebar"><input type="search" placeholder="Find: life, fire, crit…" value="${esc(V.q || '')}"><span class="pts"></span><span class="grow"></span>
-        <button class="btn sm" data-a="home" title="Back to where this class begins">Home</button><button class="btn sm" data-a="out">−</button><button class="btn sm" data-a="in">+</button><button class="btn sm" data-a="respec"></button></div>
+        <button class="btn sm sugg" data-a="suggest" title="Light the way a careful player would go next">Suggest</button><button class="btn sm" data-a="home" title="Back to where this class begins">Home</button><button class="btn sm" data-a="out">−</button><button class="btn sm" data-a="in">+</button><button class="btn sm" data-a="respec"></button></div>
       <div class="treetip hide"></div><div class="treecard hide"></div>`;
     this.cv = host.querySelector('canvas'); this.cx = this.cv.getContext('2d');
     this.tip = host.querySelector('.treetip'); this.card = host.querySelector('.treecard');
@@ -43,7 +45,10 @@ export class TreeView {
     q.onfocus = () => { this.ui.busy = true; }; q.onblur = () => { this.ui.busy = false; };
     for (const b of host.querySelectorAll('[data-a]')) b.onclick = () => this.button(b.dataset.a);
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host);
-    this.find(); this.sync(); this.draw();
+    this.find(); this.sync();
+    // (points waiting: the next step is lit at once, and the Suggest button wears a dot)
+    if (pointsLeft(h) > 0 && !V.pick) this.suggest(false);
+    this.draw();
   }
   dispose() { this.ro?.disconnect(); this.ui.busy = false; }
   setHero(h) { this.h = h; this.sync(); this.draw(); }
@@ -56,8 +61,10 @@ export class TreeView {
     for (const id of this.have) for (const nb of ADJ.get(id)) if (!this.have.has(nb)) this.near.add(nb);
     const pick = this.V.pick && NODE.get(this.V.pick);
     this.path = pick && !this.have.has(pick.id) ? new Set(pathTo(h, pick.id) || []) : new Set();
+    if (this.sugg && [...this.sugg].every((id) => this.have.has(id))) this.sugg = null;
     const left = pointsLeft(h);
-    this.host.querySelector('.pts').innerHTML = `<b>${left}</b> to spend · ${pointsSpent(h)} of ${pointsTotal(h)} spent`;
+    this.host.querySelector('.pts').innerHTML = `<b>${left}</b> to spend · ${pointsSpent(h)} of ${pointsTotal(h)} spent · keystones ${keystonesHeld(h)} of ${KEYSTONE_MAX}`;
+    this.host.querySelector('.sugg').classList.toggle('due', left > 0);
     this.host.querySelector('.pts').classList.toggle('has', left > 0);
     const rb = this.host.querySelector('[data-a="respec"]'), cost = respecCost(h);
     rb.innerHTML = `Start over <i class="ic ic-gold"></i>${cost}`; rb.classList.toggle('off', !pointsSpent(h));
@@ -117,8 +124,17 @@ export class TreeView {
     if (!this.ui.pay(cost)) return;
     refund(h, id); this.changed();
   }
+  /** Lights the next step a careful player would take, and picks its end. `pan`: bring it into view. */
+  suggest(pan = true) {
+    const path = nextStep(this.h, CLASSES);
+    if (!path.length) { this.sugg = null; if (pan) this.ui.toast('Nothing near is worth the walk for this hero.'); return; }
+    this.sugg = new Set(path); this.V.pick = path[path.length - 1];
+    if (pan) { const nd = NODE.get(this.V.pick); this.V.x = nd.x; this.V.y = nd.y; this.V.k = Math.max(this.V.k, 0.8); }
+    this.sync();
+  }
   button(a) {
     const V = this.V, h = this.h;
+    if (a === 'suggest') { sfx.ui(); this.suggest(true); return this.draw(); }
     if (a === 'in' || a === 'out') { const r = this.cv.getBoundingClientRect(); return this.zoomAt(a === 'in' ? 1.3 : 1 / 1.3, r.left + r.width / 2, r.top + r.height / 2); }
     if (a === 'home') { const s = NODE.get(treeOf(h)[0]); V.x = s.x * 0.82; V.y = s.y * 0.82; V.k = 0.9; return this.draw(); }
     if (a === 'respec') {
@@ -167,8 +183,11 @@ export class TreeView {
     } else {
       // what the way there adds up to
       if (path.length > 1) { const sum = {}; for (const id of path) for (const k in NODE.get(id).add) sum[k] = (sum[k] || 0) + NODE.get(id).add[k]; c.append(el('p', 'way', `The way there, ${path.length} points: ${esc(nodeDesc({ add: sum }))}`)); }
-      const b = el('button', 'btn sm go' + (left ? '' : ' off'), left >= path.length ? `Take · ${path.length} point${path.length > 1 ? 's' : ''}` : left ? `Take ${left} of ${path.length}` : `Needs ${path.length} point${path.length > 1 ? 's' : ''}`);
-      if (left) b.onclick = () => this.take();
+      const why = path.length ? whyNot(h, nd.id) : '';
+      if (why) c.append(el('p', 'way', esc(why)));
+      if (this.sugg?.has(nd.id)) c.append(el('p', 'way', 'The suggested next step.'));
+      const b = el('button', 'btn sm go' + (left && !why ? '' : ' off'), why ? 'Three keystones held' : left >= path.length ? `Take · ${path.length} point${path.length > 1 ? 's' : ''}` : left ? `Take ${left} of ${path.length}` : `Needs ${path.length} point${path.length > 1 ? 's' : ''}`);
+      if (left && !why) b.onclick = () => this.take();
       acts.append(b);
     }
     const x = el('button', 'btn sm', 'Close'); x.onclick = () => { this.V.pick = null; this.sync(); this.draw(); };
@@ -184,19 +203,19 @@ export class TreeView {
     bg.addColorStop(0, '#1d1a22'); bg.addColorStop(1, '#0b0a0e');
     c.fillStyle = bg; c.fillRect(0, 0, S.w, S.h);
     const P = (nd) => this.toScreen(nd.x, nd.y, S);
-    // the wheel's rings, faint, and each sector's name out past its start
+    // the six lands: a faint line between each two, each land's name out past its rim, and its classes under the name
     const [ox, oy] = this.toScreen(0, 0, S);
-    c.lineWidth = 1; c.strokeStyle = 'rgba(216,180,90,0.07)';
-    for (const r of [200, 500, 700, 900]) { c.beginPath(); c.arc(ox, oy, r * k, 0, Math.PI * 2); c.stroke(); }
-    if (k > 0.33) {
-      c.font = `600 ${Math.max(11, 15 * k)}px Cinzel, Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (const cls in STARTS) {
-        const nd = NODE.get(STARTS[cls]), a = Math.atan2(nd.y, nd.x), [x, y] = this.toScreen(Math.cos(a) * 1085, Math.sin(a) * 1085, S), own = cls === this.h.cls;
-        c.fillStyle = own ? 'rgba(240,208,128,0.95)' : 'rgba(200,190,170,0.4)';
-        c.fillText(SECTOR_NAMES[nd.sector], x, y);
+    c.lineWidth = 1; c.strokeStyle = 'rgba(216,180,90,0.08)';
+    for (const L of LAND_INFO) { const a = L.angle + Math.PI / 6, [x1, y1] = this.toScreen(Math.cos(a) * 300, Math.sin(a) * 300, S), [x2, y2] = this.toScreen(Math.cos(a) * 1350, Math.sin(a) * 1350, S); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+    c.beginPath(); c.arc(ox, oy, 300 * k, 0, Math.PI * 2); c.stroke();
+    if (k > 0.3) {
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (const L of LAND_INFO) {
+        const [x, y] = this.toScreen(Math.cos(L.angle) * 1420, Math.sin(L.angle) * 1420, S), own = L.classes.includes(this.h.cls);
+        c.font = `600 ${Math.max(12, 17 * k)}px Cinzel, Georgia, serif`; c.fillStyle = own ? 'rgba(240,208,128,0.95)' : 'rgba(200,190,170,0.42)';
+        c.fillText(L.name, x, y);
         c.font = `${Math.max(9, 11 * k)}px Georgia, serif`; c.fillStyle = own ? 'rgba(240,208,128,0.7)' : 'rgba(200,190,170,0.28)';
-        c.fillText(CLASSES[cls].name, x, y + Math.max(12, 17 * k));
-        c.font = `600 ${Math.max(11, 15 * k)}px Cinzel, Georgia, serif`;
+        c.fillText(L.classes.map((id) => CLASSES[id]?.name).join(' · '), x, y + Math.max(13, 19 * k));
       }
     }
     // edges: held to held in gold, the lit way in pale, the rest dim
@@ -240,11 +259,12 @@ export class TreeView {
       // what it is about: a spot of its family's colour (dimmer on what is far off)
       if (r > 4) { c.beginPath(); c.arc(x, y, r * (nd.kind === 'small' ? 0.42 : 0.36), 0, Math.PI * 2); c.fillStyle = col; c.globalAlpha = (dim ? 0.25 : 1) * (held ? 1 : near || way ? 0.85 : 0.45); c.fill(); }
       c.globalAlpha = 1;
+      if (this.sugg?.has(nd.id) && !held) { c.beginPath(); c.arc(x, y, r + 4 * k + 3, 0, Math.PI * 2); c.strokeStyle = '#7fe0ff'; c.lineWidth = 2; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]); }
       if (this.V.pick === nd.id || this.hover === nd) { c.beginPath(); c.arc(x, y, r + 5, 0, Math.PI * 2); c.strokeStyle = this.V.pick === nd.id ? '#ffffff' : 'rgba(255,255,255,0.5)'; c.lineWidth = 2; c.stroke(); }
       if (nd.kind !== 'small' && k > 0.55) {
         c.font = `${nd.kind === 'keystone' ? '600 ' : ''}${Math.max(10, 12.5 * k)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'top';
         c.fillStyle = held ? '#f0d080' : dim ? 'rgba(200,190,170,0.25)' : 'rgba(225,215,195,0.8)';
-        c.fillText(nd.name, x, y + r + 4);
+        c.fillText(nd.kind === 'start' ? CLASSES[nd.cls]?.name || nd.name : nd.name, x, y + r + 4);
       }
     }
   }

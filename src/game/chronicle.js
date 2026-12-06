@@ -3,6 +3,7 @@
 // Also the red dots: what has arrived since the player last looked (`st.fresh`), and what counts as new where.
 import { CLASSES } from '../data/classes.js';
 import { QUESTS } from '../data/enemies.js';
+import { pointsLeft } from '../data/tree.js';
 
 const KEEP = 160;
 // kinds: fight · loss · fall · find · quest · join · level · rival · dread · shop · boon · day · lord
@@ -31,9 +32,11 @@ export function dotCounts(st) {
   const f = fresh(st);
   const bag = st.bag.filter((it) => f.items[it.uid]).length;
   const heroes = Object.values(st.heroes).filter((h) => heroIsNew(st, h)).length;
+  // (a hero in the line with points for the tree is a dot too, auto-play or not: spending them is the player's work)
+  const tree = (st.party || []).filter((id) => st.heroes[id] && pointsLeft(st.heroes[id]) > 0).length;
   const quests = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length
     + Object.keys(f.story).filter((id) => st.story?.q?.[id]?.state === 'active').length;     // (the story's: game/quests.js)
   const rivals = Object.keys(f.rivals).filter((id) => st.rivals?.[id]).length;
   const chron = unread(st);
-  return { bag, heroes, party: bag + heroes, quests, rivals, chron, journal: quests + rivals + chron, boon: st.boonDue ? 1 : 0 };
+  return { bag, heroes, tree, party: bag + heroes + tree, quests, rivals, chron, journal: quests + rivals + chron, boon: st.boonDue ? 1 : 0 };
 }
