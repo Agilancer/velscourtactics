@@ -229,7 +229,7 @@ off as they come over (`tools/bm/marks`).
 | `assets/models/foes/` | bm's monsters, 39 kinds in 88 looks, slimmed, their own clips in the file | `tools/bm/foes.py`, `tools/bm/slim.py` |
 | `assets/props/`, `assets/tex/crypt/` | the chest with its lid, the crypt's iron doors, the catacomb stone | `src/world/render.js` |
 | `assets/ui/` | bars, buttons, tabs, slots, menu icons, goods, gems, spell pictures | `src/ui/art.js` |
-| `assets/icon/`, `favicon.ico`, `manifest.webmanifest` | the tab and home-screen icon (the medallion with a sword in it, no letters) and the 1200×630 card links show | `index.html`'s head |
+| `assets/icon/`, `favicon.ico`, `apple-touch-icon*.png`, `manifest.webmanifest` | the tab and home-screen icon (the medallion with a sword in it, no letters) and the 1200×630 card links show | `index.html`'s head |
 
 The plague knight's crosses are painted off as `tools/bm/foes.py` copies it (`PAINT`). `node tools/check.mjs` doesn't
 look at models; `viewer.html` shows any manifest key with what it carries.
