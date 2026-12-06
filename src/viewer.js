@@ -8,10 +8,11 @@ import { loadManifest, withOverride, setAnim, animate, shadowDisc } from './gfx/
 import { setGear, stowGear } from './gfx/gear.js';
 import { lookFor, shieldFor, foeGear } from './data/gear.js';
 import { CLASSES } from './data/classes.js';
+import { HEROES } from './data/cast.js';
 
 const $ = (s) => document.querySelector(s);
-const ORDER = ['idle', 'walk', 'run', 'jump', 'attack', 'cast', 'hit', 'dead', 'revive', 'wounded', 'stunned', 'guard', 'cheer', 'taunt', 'point', 'talk', 'item'];
-const LOOP = new Set(['idle', 'walk', 'run', 'wounded', 'stunned', 'guard', 'talk', 'cheer']);
+const ORDER = ['idle', 'ready', 'walk', 'run', 'jump', 'attack', 'cast', 'hit', 'dead', 'revive', 'wounded', 'stunned', 'guard', 'cheer', 'taunt', 'point', 'talk', 'item'];
+const LOOP = new Set(['idle', 'ready', 'walk', 'run', 'wounded', 'stunned', 'guard', 'talk']);
 
 // ---- scene: the game's sky, sun and rim light ----
 const canvas = $('#view');
@@ -123,12 +124,14 @@ function show(keys) {
   for (const s of shown) row.remove(s.root);
   shown = keys.filter((k) => manifest[k]).map((key) => {
     // a class body carries its class's weapon and shield at its armour tier (<class>_<g>_t<n>; the class's own model, tier 1)
-    const cm = /^(.+)_[mf](?:_t(\d))?$/.exec(key), C = cm && CLASSES[cm[1]];
-    const model = withOverride(key, null, { cls: new URLSearchParams(location.search).get('cls') || (C ? cm[1] : null) });
+    // (a recruit carries their own class's)
+    const cm = /^(.+)_[mf](?:_t(\d))?$/.exec(key), hero = Object.values(HEROES).find((h) => h.model === key);
+    const cls = cm && CLASSES[cm[1]] ? cm[1] : hero?.cls, C = cls && CLASSES[cls];
+    const model = withOverride(key, null, { cls: new URLSearchParams(location.search).get('cls') || cls || null });
     model.userData.stowed = stowed;
     if (C && !C.hidden) {
-      const tier = cm[2] ? +cm[2] - 1 : 0;
-      setGear(model, { main: lookFor({ kind: C.weapon[0], tier }, cm[1]), off: shieldFor(cm[1], tier) });
+      const tier = cm?.[2] ? +cm[2] - 1 : 0;
+      setGear(model, { main: lookFor({ kind: C.weapon[0], tier }, cls), off: shieldFor(cls, tier) });
     }
     const fm = /^zombie_(.+?)(?:_(\d))?$/.exec(key);   // a foe from bm carries what its kind does (data/gear.js, FOE_GEAR)
     if (fm) setGear(model, foeGear(fm[1], fm[2] ? +fm[2] - 1 : 0));

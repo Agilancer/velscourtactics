@@ -7371,7 +7371,12 @@
     },
     "mx": "ismene",
     "skirt": true,
-    "gait": "gown"
+    "gait": {
+      "stride": 0.9,
+      "lift": 0.8,
+      "width": 0.85,
+      "jog": true
+    }
   },
   "mortimer": {
     "file": "mortimer.glb",

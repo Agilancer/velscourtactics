@@ -1304,7 +1304,12 @@ export class Battle {
         sfx.win(); music.stinger('triumph'); sub = `Won · ${this.slain.length} put down`;
         this.r.fx.stop(0.18); this.r.fx.flash('#fff3d0', 0.45); this.show.end();
         this.show.splash('Victory', `${this.slain.length} put down`, 'win'); hold = 1300;
-        for (const u of heroes) if (u.alive) { setRest(u.model, 'idle'); setAnim(u.model, 'cheer'); this.show.cheer(u); }
+        // (not all on one beat: four bows in unison look drilled)
+        heroes.filter((u) => u.alive).forEach((u, i) => {
+          setRest(u.model, canPlay(u.model, 'easy') ? 'easy' : 'idle');     // at ease, the gear still in hand
+          const go = () => { setAnim(u.model, 'cheer'); this.show.cheer(u); };
+          if (i) setTimeout(go, 100 + Math.random() * 300); else go();
+        });
       } else {
         // a stalemate (see stalemate): what was put down still counts, and nobody is stood back up for free
         sfx.sheath(); this.show.end(); sub = 'No way across';
@@ -1504,7 +1509,7 @@ export class Battle {
     }
     if (this.cardFor && (this.cardT = (this.cardT || 0) + cam) > 0.4) { this.cardT = 0; this.showCard(this.cardFor.alive ? this.cardFor : null); }
     // how each of them stands while waiting: reeling if stunned, bent double if nearly done for, braced if guarding
-    if (!this.over) for (const u of this.units) if (u.alive) setRest(u.model, this.has(u, 'stun') || this.has(u, 'freeze') || this.has(u, 'stasis') ? 'stunned' : u.hp < u.maxhp * 0.3 ? 'wounded' : this.has(u, 'guard') ? 'guard' : 'idle');
+    if (!this.over) for (const u of this.units) if (u.alive) setRest(u.model, this.has(u, 'stun') || this.has(u, 'freeze') || this.has(u, 'stasis') ? 'stunned' : u.hp < u.maxhp * 0.3 ? 'wounded' : this.has(u, 'guard') ? 'guard' : canPlay(u.model, 'ready') ? 'ready' : 'idle');
     const a = this.active, mode = this.sel.mode;
     const framed = !this.camAt && this.frame?.a.alive && mode !== 'over' && mode !== 'menu' && mode !== 'target' && mode !== 'move' ? this.framing() : null;
     if (!framed && this.framedZoom) { this.framedZoom = false; if (!this.camAt) this.r.fx.zoom(1, 3); }

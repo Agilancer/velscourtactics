@@ -897,6 +897,7 @@ stretch of a clip into a take: eased in from the idle, its blow landing on a set
 | `<basic>_1`, `_2`, `_3` | the plain blow (`swing`, `thrust`, `shoot`, `bolt`...) from level 1, 5 and 10 (`game/party.js` basicTier) |
 | `sk_<skill id>` | that skill (`game/battle.js` plays a skill's own take where the figure has one, else its `anim`) |
 | `cheer`, `taunt` | the fight won; after a kill |
+| `easy` | (a loop) at ease with the gear still in hand: the fight won, until the screen changes |
 
 Every take says when its blows land (`hits`): the battle waits for the first before the damage shows, and spaces a
 combo's numbers by the rest. A weapon in the hand is held in the take's Mixamo fist while it plays (`gfx/gear.js`
@@ -918,9 +919,10 @@ A take can be more than one stretch of one clip:
 
 Cheers and taunts ease in over 6 frames instead of 3 and hold the weapon up. The draw and sheathe moves leave it in
 the fist. A cheer or a taunt is a big, plain gesture, because a small one reads as the idle at a figure's size: the
-hop with the weapon flung up (`leap_up`), the Jump, Yelling leant back (`yell_big`), Entry's deep bow (`entrybow`),
-sitting down, often ending on a held pose (`then`). A fist pump, a chest thump, Excited and the power-up barely move
-there. It never plays a clip one of its own class's skills plays, so it can't be taken for an attack. What
+weapon raised to the sky (`snslift`), a roar with it flung up (`roar`), Yelling leant back (`yell_big`), Entry's deep
+bow (`entrybow`), a blown kiss, a pistol raised to the sky at full reach. Never a hop: the cheer plays once, at the
+fight's end and on a level gained, and eases into the armed at-ease loop (`easy`). Excited bounces the hips 8 cm. A fist pump, Excited and the power-up barely move there. Mixamo's
+"standing poses" are no ending: Male Standing Pose is hunched 33 degrees over, the `!` Female one tipped 36 degrees. It never plays a clip one of its own class's skills plays, so it can't be taken for an attack. What
 the hand holds goes with the gesture: `aim: 'down'` through a bow, so a mace or staff hangs by the leg instead of
 standing up out of the back; `aim: 'raise'` in a roar, so a staff or blade leans out from the face; the shield arm kept.
 
@@ -948,3 +950,72 @@ A bank is the figure's bones' turns against their rest, one frame in 24, as Int1
 a `.json` naming the clips, their blows, their grip ease, and the fist (where it holds, its axis, its knuckles) in each
 hand. A hero bank was made on `heroes/paladin_m1.glb` and says how big that body is (`motionScale`): the pelvis's
 travel is scaled to each body's own.
+
+### Stances, the takes every figure has, and the Universal Animation Library
+
+A Meshy figure baked from its own GLB (`tools/blender/ual.py`, `bake_glb(key, cls)`) has two stances instead of one idle:
+`idle` (`MX_idle`, at ease: what it does out of a fight, gear put away) and `ready` (`MX_ready`, the fight's, gear in the
+hands). Both are whole looping motions, not a pose with the arms pinned out. The ready stance is by class (ual.py
+`READY`): a shield up (paladin, lancer), a sword guard (the knights, the ninja), an axe's (the slime lord), the pistol
+held low in both hands (`LOW_READY`, the gunner), a spell hand raised (wizard, carrion witch), a wand held up like a
+torch (the necromancer), or a guard held (`('hold', clip, second)`: one moment of a clip kept alive by the at-ease
+idle's own breathing and sway, `held_loop`): crouched, the weapon two-handed across the body (ranger, bard, barbarian,
+dragoon, totem master, death knight), both hands up before the chest (arcane sorcerer), a fighter's guard (the boomerang
+knight, the ninja). No two classes that fight side by side should share one: on a mixed board the ready is what tells
+them apart. (UAL's clips are 30 fps: a time in `READY` is the source's own seconds.)
+
+Every take starts and ends on the ready stance's first frame, and the game places what the hands hold at that frame
+(`gfx/gear.js` fitGear, given `clips.ready`), so a stance whose hands are low leaves a staff upright and a pistol at the
+foe. A bank's `pole` says a pole goes level there instead (the dragoon's spear across her guard: moves.py `POLE`, gear.js
+`place`). The battle rests a figure on `ready` where it has one (`game/battle.js`), out of a fight on `idle`; the two
+blend over 0.4 s (`gfx/models.js` CALM).
+
+Every such figure also has, whatever its class (moves.py `COMMON`): `hit` (the head and body snapped back, the arms
+mostly kept as the stance holds them), `item` (a drink), `dead` (a fall) and `revive` (up off the floor from where the
+fall left it). Its `cheer` plays once and eases out (`to`) into `easy` (`MX_easy`), and is not a loop
+(`gfx/models.js` LOOPS). The fight won, the figure stands at ease with its gear still in hand until the screen changes
+(`game/battle.js` rests it on `easy`): the field idle with the gear hand turned so what it holds rests as it should
+(moves.py `EASY`: a staff or a spear stood upright, a mace or a sword hung point down by the leg, a bow with its limbs
+up and down the body; `LOW_READY`'s pistol held low; a kite shield's arm kept as the stance holds it, `SHIELDED`, since
+the shield rides the forearm and lies level on a hanging one; the bard's upper body kept as the stance holds it,
+`BRACED`, or the strapped lute stands on end by his face). Hung from the field idle's own hand a staff lay level, like a
+couched lance, and stood upright it hid behind the body with its crystal on the cheek: an `EASY` entry can be
+`(how, arm)`, that arm kept as the stance holds it (`'R'`) or as the torch idle holds a torch, up and out (`'torch'`), and
+`'rest'` / `'rest2'` lean the shaft 15 / 25 degrees out from the body. Classes whose gear rests well as it hangs (an axe,
+knives) have no `easy`: `idle` plays instead (`FALLBACK`). A cheer is a big gesture that reads from above: something raised overhead (a weapon, both
+hands), a battle cry with the chest out, a stance taken. A roar with the head thrown back and the arms low reads as being
+struck, and a bow behind a tower shield as cowering. The party's cheers start 0.1-0.4 s apart (`game/battle.js`), so four
+of them never bow as one.
+
+Many of these come from Quaternius's Universal Animation Library (CC0; the two `.glb` files `ual.py` `UAL_FILES`
+names), loaded as `ual:<clip>`. Some sources are stitched from several of its clips (`composites`): a spell raised,
+loosed and let go, a pistol fired twice or fanned five times, kneeling at work and back up. A pistol shot's own kick is a
+few degrees, so a take's `kick` throws the forearm up after each shot (`_kick`: from the blow, at its height two frames
+later, so the blow's own frame shows a level gun). Blows land where the source peaks: measure it (the hand's reach and
+height, the spine's lean, frame by frame) before setting a move's blow. A chop's fist comes down by the hip, where the
+Mixamo fist hangs a mace's head straight at the floor: `strike` turns the hand about the blow so the head leads ahead
+and down at the foe. A caster's free-hand strike is mirrored with the staff arm kept (`mirror`, `keep: 'R'`), so the
+staff stands clear of the thrusting hand.
+
+`keep` holds bones as the stance has them against their parents: an arm against the chest, `'S'` the spine against the
+hips. Where a take stands the hips up out of a crouched stance, what is kept tips back with them (the bard's lute, played
+low in his crouch, came up with its neck through his face). `chest` turns the first spine bone back to the stance's turn
+in the world, so with `keep: 'RLS'` the whole upper body is the stance's and the take moves only the legs, hips and head:
+`tilt` still leans it on top of that. The bard keeps `'LS'` with `chest`: the lute and the fretting arm stay put and
+the strumming arm follows the clip (a downstroke, an arm swept up, a hand thrown off the strings). A `keep` can be weighted,
+`('L', 0.6)`: the slime lord's shield arm most of the way as the stance holds it through his chop.
+
+`reach: (side, degrees[, 'blow'])` swings that whole arm up at the shoulder (down if negative), over the take or only about
+its blow: Maudlin's eye gouge lands at a foe's eyes from a jab that stops at the chest, and Brakka's free arm comes down
+at his chop instead of hanging cocked over his shoulder.
+
+Never put a comment partway along a line of a class's table with more entries after it on that line: the comment swallows
+them (it has hidden skills twice). Count the table's entries after editing it.
+
+To choose between moves, bake candidates as extra states (`zz_a`, `zz_b`... added to a class's table in memory, never in
+the file), film each at its blow in the viewer and look at them side by side. A still at play size shows what a
+player will read; the names of the clips do not.
+
+Baking every figure, in the work .blend: `bake_all([(key, cls), ...], log)` bakes one a tick on Blender's timer (a call
+from outside may only wait a minute) and writes each line of progress to `log`. bm's hero banks (`make_hero`) have no
+stances and none of the common takes: a hero body plays its own.
