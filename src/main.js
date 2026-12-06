@@ -418,6 +418,7 @@ class Game {
       this.auto.noteLoss(pos.x, pos.z);
       restAll(st); st.day++;
       st.dread = Math.min(100, st.dread + 5);
+      if (report.kind === 'gate') st.dread = 70;           // (they went back to the trees with what they came for, for now)
       if (report.killer) this.makeRival(report.killer, report.where);
       this.newDay();
       if (this.travel.away) this.travel.swap('hollow');     // (carried home, wherever it happened)
@@ -473,7 +474,7 @@ class Game {
     if (k.lord || String(k.id).startsWith('gate')) return;
     let r = st.rivals[k.id];
     const z = ZOMBIES[KIND[k.kind]];
-    if (r) { r.wins++; r.lvl = Math.min(r.lvl + 1, k.lvl + 3); r.day = st.day; r.bounty = Math.round(r.bounty * 1.4); }
+    if (r) { r.wins++; r.lvl = Math.max(r.lvl, Math.min(r.lvl + 1, lead(st).lvl + 3)); r.day = st.day; r.bounty = Math.round(r.bounty * 1.4); }   // (it grows, but not past three levels over the leader)
     else {
       const used = new Set(Object.values(st.rivals).map((o) => o.first));
       const first = pick(RIVAL_NAMES.filter((n) => !used.has(n)).concat(used.size >= RIVAL_NAMES.length ? RIVAL_NAMES : []));

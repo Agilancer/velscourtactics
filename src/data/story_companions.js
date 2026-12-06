@@ -284,7 +284,7 @@ export const COMPANIONS = [
     { t: 'find', zone: 'hollow', poi: 'hollow.well', say: 'Jasper wants to match the marks on the well to the names in his book.',
       scene: [
         ['', 'He lays the town book open on the rim and goes along the marks with a wax pencil, numbering them. Lisandra watches from across the square. She does not stop him.'],
-        ['Jasper', 'The nineteenth is Edmund Hale. I have him. The first is only “a woman from Thornby, a potter”. Hester Marrow, you say. Good. That is two.'],
+        ['Jasper', 'The nineteenth is Edmund Lark. I have him. The first is only “a woman from Thornby, a potter”. Hester Marrow, you say. Good. That is two.'],
         [L, 'The thirty-first was Anwen Price. She sang. Write that she sang.'],
         ['', 'It is all she offers. Jasper writes it down as if it were a deed to land.'],
       ], note: 'Jasper has begun matching the forty-three marks on the well to the names in the town book.' },

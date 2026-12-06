@@ -248,7 +248,7 @@ export const ACT3 = [
         ['', 'The Knight Commander stands at the head of the Oath Bridge in red plate with his visor down. Behind him the bridge is lined with lancers, butts to the stone, as far as the lamps reach.'],
         ['', 'You hold up the signet.', 'item:signet'],
         ['The Knight Commander', 'That is the king’s ring. It is not on the king’s hand.'],
-        ['The Knight Commander', 'I am Brannoch Hale. I have held this bridge two hundred years on one order. The ring gives you the right to be heard. It does not give you the right to pass. Speak.'],
+        ['The Knight Commander', 'I am Brannoch Tey. I have held this bridge two hundred years on one order. The ring gives you the right to be heard. It does not give you the right to pass. Speak.'],
         [L, 'Brannoch. The city feeds its own to a pit. The door-forts are full of men who cannot remember what the war was. He has not come back, and he is not coming back. Somebody has to go to him.'],
         ['The Knight Commander', 'Lady Maye. I thought it was your voice. Cathal spoke of you every watch, until the gate closed behind him.'],
         ['The Knight Commander', 'I believe you. It makes no difference. If I let you by on belief, then for two hundred years I could have let anyone by, and I have turned back some who begged. I can be beaten. I cannot stand aside. Do me that courtesy.'],
@@ -257,7 +257,7 @@ export const ACT3 = [
         ['', 'He goes to one knee, and then with care lies down on his side, as a man in plate must. Along the bridge the lancers ground their points. They do not attack. They have been waiting for someone to outrank them.'],
         ['The Knight Commander', 'The door will not open to the living. He sealed it with the same act that ended the war. The cup he drank from lies where he dropped it, on the Field of Standards, and a green drake sleeps on it. Carry the cup to the door. The door will know it.'],
         ['The Knight Commander', 'If you see Cathal. Tell him Hale held.'],
-      ], note: 'Brannoch Hale, the Knight Commander, would not stand aside and could be beaten. The door in the hill will open to whoever carries the king’s cup from the Field of Standards.' },
+      ], note: 'Brannoch Tey, the Knight Commander, would not stand aside and could be beaten. The door in the hill will open to whoever carries the king’s cup from the Field of Standards.' },
   ], { gold: 7000, xp: 1, items: [{ slot: 'weapon', rar: 4 }] }, 'The Oath Bridge is open.'),
 
   main('k13', 'The Black Marches', 'k12', [

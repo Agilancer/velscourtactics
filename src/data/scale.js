@@ -6,12 +6,12 @@ export const MAX_LEVEL = 200;
 export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n + 0.0009 * n * n; };
 
 // The dead grow faster than a bare hero does: by about what a tended tree, kept-up kit and a full line add (tuned with
-// tools/pace.mjs --match, so that a party kept in order ends an even fight with about two thirds of its life, and one
-// left to itself does not). FOE: [at level 1, more by the level in the third place] for life and armour, and for harm.
+// tools/pace.mjs --match, so that a party kept in order, in kit a little behind its level, ends an even fight with about
+// two thirds of its life, and one left to itself does not).
 // FOE: [level, how many times over] for life and armour, and for harm, drawn straight between the marks.
 export const FOE = {
-  hp: [[1, 2.2], [5, 4], [12, 5.7], [30, 8.7], [50, 11.3], [80, 16], [120, 22.7], [150, 30], [200, 38.7]],
-  atk: [[1, 2.15], [5, 2.75], [12, 2.85], [30, 4.3], [50, 5.25], [80, 6.3], [120, 7.7], [150, 8.75], [200, 10.8]],
+  hp: [[1, 2.1], [5, 2.6], [12, 3.9], [30, 6.6], [50, 7.4], [80, 11.2], [120, 19.5], [150, 21], [200, 30]],
+  atk: [[1, 1.9], [5, 2.05], [12, 2.2], [30, 3.35], [50, 3.45], [80, 4.5], [120, 6.1], [150, 6.15], [200, 8.2]],
 };
 const ramp = (pts, L) => {
   if (L <= pts[0][0]) return pts[0][1];
@@ -27,8 +27,9 @@ export const foeSpeed = (base, L) => 1 + Math.round(base * (1 + 0.8 * Math.min(1
 
 /** Experience for putting down one of the dead of level L (before its kind's weight). */
 export const killXp = (L) => Math.round(10 + 6 * L + 0.04 * L * L);
-/** About how many on-level fights a level takes: one at first, some seventy by 150, well over a hundred by 200. */
-export const fightsFor = (L) => 1 + 0.0237 * L ** 1.6;
+/** About how many on-level fights a level takes: one at first, some sixty-five by 150, a hundred by 200 (so that, at
+ *  the rate tools/pace.mjs measured, level 150 is about three days of auto-play at 1x and 200 about six). */
+export const fightsFor = (L) => 1 + 0.021 * L ** 1.6;
 /** How many of the dead an on-level fight is taken to hold (the first packs are twos and threes). */
 export const packAt = (L) => Math.min(4.2, 1.8 + 0.2 * L);
 export const xpNeed = (L) => Math.round(killXp(L) * packAt(L) * fightsFor(L));

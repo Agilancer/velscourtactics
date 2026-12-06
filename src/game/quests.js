@@ -475,15 +475,14 @@ export class Quests {
     const lvl = lead(st).lvl, nerve = st.orders?.nerve ?? 2;
     const targets = questTargets(st);
     const whyOf = (t) => (t.line === 'main' ? 'Following the road' : t.line === 'companion' ? 'On a companion’s errand' : 'Seeing to something asked');
-    for (const t of targets) {
+    const here = (t) => {
       const q = QUEST[t.quest];
-      if (t.zone && t.zone !== zone) continue;
       const why = whyOf(t);
       const n = t.npc && this.npc(t.npc);
       if (n && ['talk', 'bring', 'offer'].includes(t.type)) return { why, detail: q.name, targets: [n], act: (x) => g.interact({ kind: 'npc', npc: x }) };
       const p = t.poi && this.locate(t.poi);
       if (p && ['go', 'find', 'talk', 'bring', 'offer'].includes(t.type)) {
-        if (this.near(t.poi)) continue;                          // (there already: the step will see to itself)
+        if (this.near(t.poi)) return null;                       // (there already: the step will see to itself)
         return { why, detail: q.name, targets: [{ x: Math.round(p.x), z: Math.round(p.z) }], near: Math.max(1, Math.min(6, Math.floor(p.r))), act: () => { this.onPoi(t.poi); } };
       }
       if (t.type === 'kill') {
@@ -501,9 +500,15 @@ export class Quests {
         const at = away ? ws && g.travel.beside?.(g.world, ws) && ws : inn;
         if (at) return { why, detail: `${q.name}: a night’s sleep`, targets: [at], act: () => g.rest() };
       }
-    }
-    // somewhere else: the main road first, then a companion's
-    const tr = g.travel;
+      return null;
+    };
+    // the main road and the companions here; then the road to where they want the party; then what strangers ask here
+    const local = (side) => { for (const t of targets) if ((t.line === 'side') === side && (!t.zone || t.zone === zone)) { const got = here(t); if (got) return got; } return null; };
+    return local(false) || this.roadTo(targets, zone, lvl, whyOf) || local(true);
+  }
+  // the road to the zone the main road or a companion wants, if it is open and no more than a level over the party
+  roadTo(targets, zone, lvl, whyOf) {
+    const g = this.g, st = this.st, tr = g.travel;
     if (!tr?.hops) return null;
     for (const t of targets) {
       if (t.line === 'side' || !t.zone || t.zone === zone || !ZONE[t.zone]) continue;

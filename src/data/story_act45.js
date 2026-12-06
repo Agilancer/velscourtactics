@@ -30,7 +30,7 @@ export const ACT4 = [
         ['Hester Marrow', 'There she is. I said she would come down herself one day. I did not think it would take her forty-three of us.'],
         [L, 'Hester.'],
         ['Hester Marrow', 'I got as far as the Dry Court. I want you to know that. I was on the stair to the cistern when they pulled me down. One of them was a man I used to buy clay from. I thought I was the one in the saying for eleven days. I have never been so happy. I could spit.'],
-        ['Edmund Hale', 'I had your letter in my coat when the Warden took me. I thought, she will be sorry to lose the letter.'],
+        ['Edmund Lark', 'I had your letter in my coat when the Warden took me. I thought, she will be sorry to lose the letter.'],
         [L, 'I was sorry to lose you, Edmund. I cut the mark the same night. I cut all of them the same night.'],
         ['Hester Marrow', 'We know. We have talked about you a good deal down here. Half of us would do it again. The other half would like a word with you. But it will keep. Get that arch open first.'],
         [L, 'They are being gentle with me. I had it ready for them to be otherwise.', 'lis=forgiven'],

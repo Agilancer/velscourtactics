@@ -572,9 +572,11 @@ export const CRYPT_PACK = [['bone_golem', 11], ['necromancer', 10], ['necromance
  * `d` is the setting's difficulty (scale.js DIFFS). rs: percent less harm from an element (less than nothing: more). */
 export function zombieStats(kind, level, d = DIFFS[1]) {
   const z = ZOMBIES[kind], H = foeLife(level), A = foeHarm(level), big = z.lord || z.boss ? 3 : 1;
-  // the ordinary dead differ by less than their weights say (a giant has more life than a goblin, not six times as
-  // much), so that one land's packs are not twice another's at the same level; lords and keepers keep theirs in full
-  const k = (v) => (big > 1 ? v : v ** 0.6), hp = k(z.hp), atk = k(z.atk), def = k(z.def);
+  // the dead differ by less than their weights say (a giant has more life than a goblin, not six times as much), so
+  // that one land's packs are not twice another's at the same level; lords and keepers keep more of theirs
+  // (and past level 100 a lord or keeper takes a quarter longer to put down by 200, as the party's kit runs away)
+  const late = big > 1 ? 1 + 0.25 * Math.max(0, Math.min(1, (level - 100) / 100)) : 1;
+  const k = (v) => v ** (big > 1 ? 0.7 : 0.6), hp = k(z.hp) * late, atk = k(z.atk), def = k(z.def);
   const rs = {};
   for (const e of z.weak || []) rs[e] = -30;
   for (const e of z.resist || []) rs[e] = 30;

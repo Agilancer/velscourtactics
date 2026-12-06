@@ -142,10 +142,10 @@ export const ACT1 = [
           ] },
         then: [
           ['', 'Inside his coat is a packet of letters, sealed and never sent, and one that was received. It is in a careful old hand. It says the bearer is the one the road was promised, and asks the Warden to give him passage north.'],
-          ['', 'It is dated nineteen years ago. The bearer’s name is Edmund Hale.'],
+          ['', 'It is dated nineteen years ago. The bearer’s name is Edmund Lark.'],
           [L, 'Give me that, please.'],
           [L, 'He was a cooper’s son. I will tell you about him. I would rather not do it here.'],
-        ], set: { letter: 1 }, note: 'The Warden carried a nineteen-year-old letter in Lisandra’s hand, naming a man called Edmund Hale as the one the road was promised.' },
+        ], set: { letter: 1 }, note: 'The Warden carried a nineteen-year-old letter in Lisandra’s hand, naming a man called Edmund Lark as the one the road was promised.' },
     ],
     reward: { gold: 400, xp: 1, items: [{ slot: 'weapon', rar: 2 }] }, done: 'The north road is open. The Border Fort is quiet.' },
 
@@ -287,7 +287,7 @@ export const ACT1 = [
           ['Jasper', 'That is my hand, from the twentieth on. I took it over from my father. I never asked what the list was for.', 'hero:jasper'],
           [L, 'I walked each of them down the Long Road. I told each of them what I told you. That one would come who could put the dead back in the ground, and that I believed it was them.'],
           [L, 'There is no such saying. I made it up for the first of them, a woman named Hester Marrow, because she would not have come for the truth. It worked. So I kept it.'],
-          [L, 'Edmund Hale was the nineteenth. You have seen what he carried.', 'letter'],
+          [L, 'Edmund Lark was the nineteenth. You have seen what he carried.', 'letter'],
           [L, 'The truth is that killing them does not put them back in the ground. There is a door they are meant to go through, and it has been held shut two hundred years. Somebody has to go and open it. I cannot leave this hill for long. I did not think anyone would walk into that for a stranger.'],
           ['Aggie', 'Forty-three of my beds. I changed the linen after every one.'],
         ],

@@ -5,32 +5,36 @@
 //                                  PORT=... to look elsewhere)
 // RATE is fights an hour of auto-play at 1x: see the note on it below for what was measured and what was not.
 import { MAX_LEVEL, growth, foeGrowth, killXp, fightsFor, packAt, xpNeed, gapXp } from '../src/data/scale.js';
-import { ZOMBIES, zombieStats } from '../src/data/enemies.js';
+import { ZOMBIES, zombieStats, eliteChance } from '../src/data/enemies.js';
 import { CLASSES } from '../src/data/classes.js';
 import { TIERS, tierForLevel } from '../src/data/items.js';
 import { heroStats, kitFor } from '../src/game/party.js';
 import { STARTS, autoBuild } from '../src/data/tree.js';
 
-// Fights an hour of auto-play at 1x. Early is measured: a fresh party's first fifteen fights took 785 seconds of the
-// game's clock, walking, resting and one loss included (about 24 s of walking and 28 s of fighting each). Late is
-// worked out from it: the same walk, and the 45 s an on-level fight takes from level 80 up (see --match), less 15%
-// for rests, losses and the road to town.
-export const RATE = { early: 66, late: 44 };
+// Fights an hour of auto-play at 1x, the fights it loses taken out (they give nothing). Early is measured: a fresh
+// party, kept as a diligent player would keep it, played its first 59 fights (level 1 to 28) in 4064 seconds of the
+// game's clock, walking and resting included (14 s of walking and 55 s of fighting each), and lost 6 of them: 52 an
+// hour, 47 that count. Late is worked out, not measured: the --match fights from level 80 up last about 85 s at 1x,
+// a real pack (often fewer than four) about four fifths of that, with a longer walk in the far lands (20 s), less a
+// tenth for losses: 36. The far lands' roads and the lords' fights are not in it, so the late days may run longer.
+export const RATE = { early: 47, late: 36 };
 const rateAt = (L) => RATE.early + (RATE.late - RATE.early) * Math.min(1, L / 120);
 const pad = (v, n) => String(v).padStart(n);
 
 function table() {
   console.log('Level   xp to next   kills/level  fights/level   fights so far   hours so far   days (24h)   foe life x   tier');
-  let fights = 0, hours = 0;
+  let fights = 0, hours = 0; const at = {};
   const marks = new Set([1, 2, 3, 5, 8, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 199]);
   for (let L = 1; L < MAX_LEVEL; L++) {
-    // an on-level fight: packAt(L) of the dead, each worth killXp(L) (an average kind), to a hero of that level
-    const perFight = killXp(L) * packAt(L) * gapXp(L, L), f = xpNeed(L) / perFight;
+    // an on-level fight: packAt(L) of the dead, each worth killXp(L) times an average kind's weight (zombieStats: the
+    // world's kinds come to about 1.3 of life once weighed, so 0.6 + 0.4 * 1.3), an elite among them worth twice
+    const perFight = killXp(L) * packAt(L) * gapXp(L, L) * (0.6 + 0.4 * 1.3) * (1 + eliteChance(L)), f = xpNeed(L) / perFight;
     if (marks.has(L)) console.log(`${pad(L, 5)} ${pad(xpNeed(L), 12)} ${pad((xpNeed(L) / killXp(L)).toFixed(0), 12)} ${pad(f.toFixed(1), 13)} ${pad(Math.round(fights), 15)} ${pad(hours.toFixed(1), 14)} ${pad((hours / 24).toFixed(2), 12)} ${pad(foeGrowth(L).toFixed(1), 11)}   ${TIERS[tierForLevel(L)].name}`);
-    fights += f; hours += f / rateAt(L);
+    fights += f; hours += f / rateAt(L); at[L + 1] = hours;
   }
   console.log(`${pad(MAX_LEVEL, 5)} ${pad('-', 12)} ${pad('-', 12)} ${pad('-', 13)} ${pad(Math.round(fights), 15)} ${pad(hours.toFixed(1), 14)} ${pad((hours / 24).toFixed(2), 12)} ${pad(foeGrowth(MAX_LEVEL).toFixed(1), 11)}   ${TIERS[tierForLevel(MAX_LEVEL)].name}`);
   console.log(`\n(at ${RATE.early} fights an hour early and ${RATE.late} from level 120 on; rests, losses and the walk between packs are in the rate)`);
+  console.log(`Days of auto-play at 1x to reach level 50: ${(at[50] / 24).toFixed(1)}, 100: ${(at[100] / 24).toFixed(1)}, 150: ${(at[150] / 24).toFixed(1)}, 200: ${(at[200] / 24).toFixed(1)} (at 2x, a little under two thirds of that: the walking does not quicken)`);
   // the two sides, bare numbers, by level: a tended hero (kit of the level, the tree spent as tree.js autoBuild would)
   // against one of the dead of that level
   console.log('\nLevel   paladin life/atk/arm     wizard life/mag        shambler life/atk     brute life/atk      blows to drop a shambler   its blows to drop the paladin');
@@ -65,12 +69,13 @@ async function browser() {
     const st0 = window.setTimeout.bind(window); window.setTimeout = (fn, ms, ...a) => st0(fn, Math.min(ms || 0, 4), ...a);
     window.step = (n = 1, dt = 1 / 20) => { for (let i = 0; i < n; i++) game.update(dt); };
     const LINE = ['paladin', 'lancer', 'ranger', 'wizard', 'bard', 'ninja'];
-    /** A party of six at a level: kit of the level (`rar`: its rarity), the tree spent (`tend`: how much of it). */
-    window.party = (L, { rar = 1, tend = 1, plus = 0 } = {}) => {
+    /** A party of six at a level: kit of the level, or `lag` levels behind it (`rar`: its rarity), the tree spent
+     *  (`tend`: how much of it). */
+    window.party = (L, { rar = 1, tend = 1, plus = 0, lag = 0 } = {}) => {
       const st = P.newState({ name: 'Pace', cls: LINE[0], g: 'm' }); st.flags.opened = true; st.auto = true; st.consum = { potion: 3, ether: 2, tonic: 1 };
       LINE.forEach((cls, i) => {
         const h = i ? P.newHero('h' + i, { name: C.CLASSES[cls].name, cls, g: 'f', lvl: L }) : st.heroes.lead;
-        h.lvl = L; h.equip = {}; P.kitFor(h, L, rar); for (const s in h.equip) if (h.equip[s]) h.equip[s].plus = plus;
+        h.lvl = L; h.equip = {}; P.kitFor(h, Math.max(1, L - lag), rar); for (const s in h.equip) if (h.equip[s]) h.equip[s].plus = plus;
         h.tree = [T.startOf(cls)]; h.pts = -Math.round((L - 1) * (1 - tend)); T.autoBuild(h, C.CLASSES);
         h.bar = []; P.fillBar(h, true);
         st.heroes[h.id] = h; if (i) st.party.push(h.id);
@@ -88,7 +93,7 @@ async function browser() {
       // own that stand within three levels of it)
       const at = Zs.filter((z) => z.foes?.length && z.level[0] <= fl && fl <= z.level[1]);
       const near = at.length ? at : fl >= 20 ? [Zs.filter((z) => z.foes?.length).sort((a, c) => Math.abs((a.level[0] + a.level[1]) / 2 - fl) - Math.abs((c.level[0] + c.level[1]) / 2 - fl))[0]] : [];
-      const pool = opts.kinds || (near.length ? [...new Set(near.flatMap((z) => z.foes))].map((id) => E.KIND[id]).filter((i) => i != null)
+      const pool = opts.kinds || (near.length ? [...new Set(near.flatMap((z) => z.foes))].map((id) => E.KIND[id]).filter((i) => i != null && !E.ZOMBIES[i].lord && !E.ZOMBIES[i].boss)
         : E.ZOMBIES.map((z, i) => i).filter((i) => !E.ZOMBIES[i].lord && !E.ZOMBIES[i].boss && ex.foes.some((f) => f.kind === i && Math.abs(f.level - fl) <= 3)));
       // the nearest pack of the world's own, made over: its bodies, the kinds and level asked for
       const foes = [...ex.foes].sort((a, c) => Math.hypot(a.x - Ld.x, a.zz - Ld.z) - Math.hypot(c.x - Ld.x, c.zz - Ld.z)).slice(0, n);
@@ -115,7 +120,10 @@ async function browser() {
 }
 async function match() {
   const { b, p } = await browser();
-  const rows = [['an even pack of 4', {}], ['a pack of 5, two levels up', { n: 5, up: 2 }], ['untended (no tree, plain kit)', { tend: 0, rar: 0 }], ['a lord and three', { lordFight: true }], ['half tended (half the tree, plain kit)', { tend: 0.5, rar: 0 }], ['a keeper and three', { bossFight: true }]];
+  // (kept: the tree spent, plain kit two levels behind, what finds and the Hollow's shelves give a party that keeps up)
+  const K = { lag: 2, rar: 0 };
+  const rows = [['an even pack of 4, the party kept', K], ['the same, kit of the level and uncommon', {}], ['a pack of 5, two levels up', { ...K, n: 5, up: 2 }],
+    ['untended (no tree spent)', { ...K, tend: 0 }], ['half tended (half the tree)', { ...K, tend: 0.5 }], ['a lord and three', { ...K, lordFight: true }], ['a keeper and three', { ...K, bossFight: true }]];
   const only = process.env.ROWS ? process.env.ROWS.split(',').map(Number) : null;
   const levels = (process.env.LEVELS || '1,5,12,25,50,80,120,160,200').split(',').map(Number), N = +(process.env.N || 3);
   const lords = ZOMBIES.map((z, i) => (z.lord ? i : -1)).filter((i) => i >= 0), bosses = ZOMBIES.map((z, i) => (z.boss ? i : -1)).filter((i) => i >= 0);

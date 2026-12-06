@@ -223,7 +223,7 @@ export const SIDES2 = [
       scene: [
         ['', 'Eleven times the living came to the Oath Bridge and asked to pass. He lists each. A priest. Two brothers with a cart. A woman carrying a child who had been dead some days, who asked only that the door be opened long enough to put him through.'],
         ['', 'Beside that entry, in a different ink, added later: “Turned back. She did not argue. I have thought of her every watch since. B.H.”'],
-      ], note: 'Brannoch Hale turned eleven petitioners back from the Oath Bridge in two hundred years, and remembered one of them every day.' },
+      ], note: 'Brannoch Tey turned eleven petitioners back from the Oath Bridge in two hundred years, and remembered one of them every day.' },
   ], pay(7000, { items: [{ slot: 'helm', rar: 4 }] }), 'The Commander’s daybook has been read.'),
 
   // ---- The Black Marches ----
@@ -442,7 +442,7 @@ export const SIDES2 = [
         ['', 'You tell him: Hale held.'],
         ['The Door’s Keeper', 'Did he. Brannoch. Two hundred years on that bridge, with nobody to tell him he was doing it well. He always needed telling. I used to do it. He would go red to the ears.'],
         ['The Door’s Keeper', 'If you pass that way again, tell him this. So did I. And that I am sorry I made him the senior.'],
-      ], note: 'Told Cathal Maye that Brannoch Hale held the bridge.' },
+      ], note: 'Told Cathal Maye that Brannoch Tey held the bridge.' },
   ], pay(18000), 'Cathal has the Commander’s message.', { when: 'done:v1&done:k12' }),
 
   // ---- The Seat ----
