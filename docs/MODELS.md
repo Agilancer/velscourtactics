@@ -320,9 +320,12 @@ Wolf: `idle`, `run`, `bite`, `hit`, `dead`. Slime: `idle`, `hop`, `lunge`, `dead
 
 Out of a fight the party and the recruits waiting to be asked carry their gear put away (`stowGear` in `src/gfx/gear.js`;
 `heroModel(h, true)` in `explore.js`): shields, polearms, bows, lutes and anything longer than a belt takes across the
-back, swords, axes, maces, knives, wands, boomerangs and pistols at the hip, a blade hilt up and cross-drawn. Where is
-measured off the body's own skinned mesh in the first frame of its idle, and what is on the back follows the torso as a
-whole (hips to neck, shoulder to shoulder), not one spine bone. A lance (any pole over 2.6 m) is too long for a back and
+back, swords, axes, maces, knives, wands, boomerangs and pistols at the hip, a blade hilt up and cross-drawn, a pistol
+holstered muzzle down with its butt to the rear, a bow and a long blade flat to the back. Where is measured off the
+body's own skinned mesh in the first frame of its idle (not the fight's stance, which turns the torso), in the torso's
+own frame for the back and the pelvis's for the hips, and each piece is laid a finger's width off the body by the side of
+it that lies against it (a staff's shaft, not its head). What is on the back follows the torso as a whole (hips to neck,
+shoulder to shoulder), not one spine bone. A lance (any pole over 2.6 m) is too long for a back and
 stays upright in the hand. A manifest's `props` go too, by their file (`shield` in the name: the back). In a fight, on
 the party screen and in character creation the gear is in hand. The viewer's Stowed button shows it.
 

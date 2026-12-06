@@ -80,23 +80,31 @@ function load(id, kind) {
 }
 
 const BONES = { handR: /(RightHand|hand_r)$/, armR: /(RightForeArm|lowerarm_r)$/, handL: /(LeftHand|hand_l)$/, armL: /(LeftForeArm|lowerarm_l)$/, chest: /(Spine2|spine_03)$/, hips: /(Hips|pelvis)$/,
-  neck: /(Neck|neck_01)$/, upL: /(LeftArm|upperarm_l)$/, upR: /(RightArm|upperarm_r)$/ };
+  neck: /(Neck|neck_01)$/, upL: /(LeftArm|upperarm_l)$/, upR: /(RightArm|upperarm_r)$/, thighL: /(LeftUpLeg|thigh_l)$/, thighR: /(RightUpLeg|thigh_r)$/ };
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
 
-// The rig of a real model. def: its manifest entry; idle: its idle clip, whose first frame it is posed in to measure.
-export function fitGear(holder, obj, def = {}, idle = null, grip = null, pole = null) {
-  const b = {};
-  obj.traverse((o) => { if (o.isBone) for (const [k, re] of Object.entries(BONES)) if (!b[k] && re.test(o.name)) b[k] = o; });
-  const u = holder.userData;
-  if (!b.handR || !b.armR || !b.handL || !b.armL) { u.rig = null; return; }
+// A body posed in the first frame of a clip; what it was is put back with unpose.
+function poseIn(holder, obj, clip) {
   const saved = [];
-  for (const tr of idle?.tracks || []) {
+  for (const tr of clip?.tracks || []) {
     const i = tr.name.lastIndexOf('.'), prop = tr.name.slice(i + 1), bone = obj.getObjectByName(tr.name.slice(0, i));
     if (!bone || (prop !== 'quaternion' && prop !== 'position')) continue;
     saved.push([bone, prop, bone[prop].clone()]);
     bone[prop].fromArray(tr.values, 0);
   }
   holder.updateMatrixWorld(true);
+  return saved;
+}
+function unpose(holder, saved) { for (const [bone, prop, v] of saved.reverse()) bone[prop].copy(v); holder.updateMatrixWorld(true); }
+
+// The rig of a real model. def: its manifest entry; idle: the clip whose first frame it is posed in to put the gear in
+// its hands (the fight's stance); calm: the one it stands in out of a fight, where the gear is put away (see stowed).
+export function fitGear(holder, obj, def = {}, idle = null, grip = null, pole = null, calm = null) {
+  const b = {};
+  obj.traverse((o) => { if (o.isBone) for (const [k, re] of Object.entries(BONES)) if (!b[k] && re.test(o.name)) b[k] = o; });
+  const u = holder.userData;
+  if (!b.handR || !b.armR || !b.handL || !b.armL) { u.rig = null; return; }
+  let saved = poseIn(holder, obj, idle);
   const inv = holder.matrixWorld.clone().invert();
   const inHolder = (bone) => new THREE.Matrix4().multiplyMatrices(inv, bone.matrixWorld);
   const at = (bone) => new THREE.Vector3().setFromMatrixPosition(inHolder(bone));
@@ -110,17 +118,22 @@ export function fitGear(holder, obj, def = {}, idle = null, grip = null, pole = 
     k: (u.height || 1.6) / BM_HEIGHT, busy,
     R: side(b.handR, b.armR, -1), L: side(b.handL, b.armL, 1),
     chest: b.chest ? { bone: b.chest, at: at(b.chest), to: toLocal(b.chest) } : null,
-    grip, hold: def.hold || null, pole,
-    stow: b.chest && b.hips ? measure(holder, obj, inv, at(b.chest), at(b.hips), u.height || 1.6) : null,
+    grip, hold: def.hold || null, pole, stow: null,
   };
-  if (u.rig.stow) {
-    Object.assign(u.rig.stow, { holder, chestBone: b.chest, hipsBone: b.hips, toChest: toLocal(b.chest), toHips: toLocal(b.hips) });
+  unpose(holder, saved);
+  // Where the gear is put away is measured as it stands out of a fight, and in the torso's own frame and the pelvis's,
+  // not the holder's: a fight's stance turns the torso (the wizard's by sixty degrees), and what was set behind the
+  // holder there swung out off the back as the body squared up.
+  if (b.chest && b.hips) {
+    saved = poseIn(holder, obj, calm || idle);
+    const H = u.height || 1.6, torso = b.neck && b.upL && b.upR ? [b.chest, b.hips, b.neck, b.upL, b.upR] : null;
+    const F = torso ? torsoFrame(torso, inv, new THREE.Matrix4()) : new THREE.Matrix4().setPosition(at(b.chest)), P = pelvisFrame(b, at);
+    u.rig.stow = { ...measure(obj, inv, F, P, H), F, P, holder, chestBone: b.chest, hipsBone: b.hips, toChest: toLocal(b.chest), toHips: toLocal(b.hips) };
     // what's on the back rides the torso as a whole (hips to neck, shoulder to shoulder), not one spine bone: a take
     // can bend Spine2 a long way from the idle's while the torso it skins stands as it did (the lancer's walk)
-    if (b.neck && b.upL && b.upR) u.rig.torso = { bones: [b.chest, b.hips, b.neck, b.upL, b.upR], F0inv: torsoFrame([b.chest, b.hips, b.neck, b.upL, b.upR], inv, new THREE.Matrix4()).invert() };
+    if (torso) u.rig.torso = { bones: torso, F0inv: F.clone().invert() };
+    unpose(holder, saved);
   }
-  for (const [bone, prop, v] of saved) bone[prop].copy(v);
-  holder.updateMatrixWorld(true);
   if (u.gear) setGear(holder, u.gear);
   stowProps(holder);
 }
@@ -147,26 +160,37 @@ export function carryStowed(holder) {
   for (const p of u.props || []) if (p.carry) TM.multiplyMatrices(TK, p.carry).decompose(p.obj.position, p.obj.quaternion, p.obj.scale);
 }
 
-// Where a body's back and hips are, off its skinned mesh as it stands (the holder's frame: it faces +Z, its left +X):
-// back, the middle of its back a little below the chest bone; hip.L / hip.R, how far out each side of the hips is.
-function measure(holder, obj, inv, chest, hips, H) {
-  const V = new THREE.Vector3(), M = new THREE.Matrix4();
+// The pelvis's frame in the holder's: at the hips bone, upright, across from the right thigh to the left.
+function pelvisFrame(b, at) {
+  const X = b.thighL && b.thighR ? at(b.thighL).sub(at(b.thighR)).setY(0) : new THREE.Vector3(1, 0, 0);
+  if (X.lengthSq() < 1e-8) X.set(1, 0, 0);
+  X.normalize();
+  return new THREE.Matrix4().makeBasis(X, UP, new THREE.Vector3().crossVectors(X, UP)).setPosition(at(b.hips));
+}
+
+// Where a body's back and hips are, off its skinned mesh as it stands. F: the torso's frame, P: the pelvis's (each in the
+// holder's; each faces +Z, its left +X). back, in F: the middle of the back a little below the chest bone; hip.L /
+// hip.R, in P: how far out each side of the hips is; up: how high the chest stands.
+function measure(obj, inv, F, P, H) {
+  const V = new THREE.Vector3(), W = new THREE.Vector3(), M = new THREE.Matrix4(), Fi = F.clone().invert(), Pi = P.clone().invert();
   let back = Infinity, hipL = -Infinity, hipR = Infinity;
-  const by = chest.y - 0.04 * H;
+  const by = -0.04 * H;
   obj.traverse((o) => {
     if (!o.isSkinnedMesh || o.userData.hull || !o.geometry.attributes.position) return;
     M.multiplyMatrices(inv, o.matrixWorld);
     const n = o.geometry.attributes.position.count, step = Math.max(1, Math.floor(n / 6000));
     for (let i = 0; i < n; i += step) {
       o.getVertexPosition(i, V); V.applyMatrix4(M);
-      if (Math.abs(V.y - by) < 0.05 * H && Math.abs(V.x - chest.x) < 0.08 * H && V.z < back) back = V.z;
+      W.copy(V).applyMatrix4(Fi);
+      if (Math.abs(W.y - by) < 0.05 * H && Math.abs(W.x) < 0.08 * H && W.z < back) back = W.z;
       // (not as far out as the hands, which hang at the same height)
-      if (Math.abs(V.y - hips.y) < 0.05 * H && Math.abs(V.z - hips.z) < 0.08 * H && Math.abs(V.x - hips.x) < 0.14 * H) { if (V.x > hipL) hipL = V.x; if (V.x < hipR) hipR = V.x; }
+      W.copy(V).applyMatrix4(Pi);
+      if (Math.abs(W.y) < 0.05 * H && Math.abs(W.z) < 0.08 * H && Math.abs(W.x) < 0.14 * H) { if (W.x > hipL) hipL = W.x; if (W.x < hipR) hipR = W.x; }
     }
   });
-  if (!isFinite(back)) back = chest.z - 0.12 * H;
-  if (!isFinite(hipL)) { hipL = hips.x + 0.11 * H; hipR = hips.x - 0.11 * H; }
-  return { H, back: new THREE.Vector3(chest.x, by, back), hips, hip: { L: hipL, R: hipR } };
+  if (!isFinite(back)) back = -0.12 * H;
+  if (!isFinite(hipL)) { hipL = 0.11 * H; hipR = -0.11 * H; }
+  return { H, up: new THREE.Vector3().setFromMatrixPosition(F).y, back: new THREE.Vector3(0, by, back), hip: { L: hipL, R: hipR } };
 }
 
 // A stand-in's rig: its arm groups hang straight down with the hand at the end.
@@ -259,13 +283,29 @@ export function holdGear(model, w) {
 const STOW_BACK = new Set(['pole', 'bow', 'lute', 'kite', 'tower']);
 const BELT = 1.15;                                  // a blade or haft longer than this (bm's metres) goes on the back
 const LANCE = 2.6;                                  // a pole longer than this stays in the hand
+// A piece's size in its own frame: the middle and size of its box, and a few hundred of its points (stowAt lays the
+// side of it that is over the back against the back).
+function shapeOf(obj) {
+  obj.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(obj), pts = [], V = new THREE.Vector3(), inv = obj.matrixWorld.clone().invert();
+  let n = 0;
+  obj.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; });
+  const step = Math.max(1, Math.floor(n / 600));
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position, M = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < p.count; i += step) pts.push(V.fromBufferAttribute(p, i).applyMatrix4(M).clone());
+  });
+  return { c: b.getCenter(v3(0, 0, 0)).applyMatrix4(inv), s: b.getSize(v3(0, 0, 0)), pts };
+}
 const boxes = new Map();
 function boxOf(id, scene) {
-  if (!boxes.has(id)) { scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(scene); boxes.set(id, { c: b.getCenter(v3(0, 0, 0)), s: b.getSize(v3(0, 0, 0)) }); }
+  if (!boxes.has(id)) boxes.set(id, shapeOf(scene));
   return boxes.get(id);
 }
 // The stowed place of a piece of the gear's frame (long +Y, flat ±X, face -Z), in the frame of the bone it rides.
 // slot: 'back' | 'L' | 'R' (the hips); tip: where its +Y goes; flat: where its -Z goes; over: on top of a stowed shield.
+// Each is worked out in the torso's frame (the back) or the pelvis's (the hips): see fitGear.
 function stowAt(rig, box, s, slot, tip, flat, over) {
   const st = rig.stow, H = st.H;
   tip = tip.clone().normalize(); flat = flat.clone().addScaledVector(tip, -flat.dot(tip)).normalize();
@@ -275,18 +315,41 @@ function stowAt(rig, box, s, slot, tip, flat, over) {
   const c = box.c.clone().multiplyScalar(s).applyQuaternion(q);           // from its grip to its middle, turned
   let mid;
   if (slot === 'back') {
-    const thick = Math.min(box.s.x, box.s.z) * s, half = box.s.y * s / 2;
-    // a shield's top at the shoulders; anything long with its foot well off the ground
-    const y = flat.z < -0.9 && tip.y > 0.99 ? st.back.y + 0.12 * H - half : Math.max(st.back.y, 0.27 * H + half * Math.abs(tip.y));
-    mid = v3(st.back.x, y, st.back.z - thick / 2 - 0.02 * H - (over ? 0.07 * H : 0));
+    const half = box.s.y * s / 2;
+    // a shield's top at the shoulders; anything long with its foot well off the ground (st.up: the chest's height)
+    const y = flat.z < -0.9 && tip.y > 0.99 ? st.back.y + 0.12 * H - half : Math.max(st.back.y, 0.27 * H - st.up + half * Math.abs(tip.y));
+    mid = v3(st.back.x, y, 0);
+    // the side of it that lies over the middle of the back (where the back was measured), a finger's width off it:
+    // a staff's shaft, not its head; a lute's face; a bow's limbs
+    const W = new THREE.Vector3();
+    let near = -Infinity;
+    for (const wide of [1, 2]) {
+      for (const p of box.pts) {
+        W.copy(p).multiplyScalar(s).applyQuaternion(q).sub(c).add(mid);
+        if (Math.abs(W.x - st.back.x) < 0.08 * H * wide && Math.abs(W.y - st.back.y) < 0.05 * H * wide && W.z > near) near = W.z;
+      }
+      if (isFinite(near)) break;
+    }
+    if (!isFinite(near)) near = box.s.z * s / 2;
+    mid.z = st.back.z - near - 0.01 * H - (over ? 0.06 * H : 0);
   } else {
-    mid = v3(st.hip[slot], st.hips.y - 0.02 * H, st.hips.z - 0.02 * H).addScaledVector(v3(slot === 'L' ? 1 : -1, 0, 0), Math.min(box.s.x, box.s.z) * s / 2 + 0.01 * H);
+    const out = slot === 'L' ? 1 : -1;
+    mid = v3(0, -0.02 * H, -0.02 * H);
     if (tip.y < 0) mid.addScaledVector(tip, box.s.y * s * 0.32);          // a blade hangs from its hilt at the belt
+    // its inner side, where it is level with the hips, a finger's width out from them
+    const W = new THREE.Vector3();
+    let near = Infinity;
+    for (const p of box.pts) {
+      W.copy(p).multiplyScalar(s).applyQuaternion(q).sub(c).add(mid);
+      if (Math.abs(W.y) < 0.08 * H && Math.abs(W.z) < 0.1 * H && W.x * out < near) near = W.x * out;
+    }
+    mid.x = st.hip[slot] + out * (0.01 * H - (isFinite(near) ? near : -Math.min(box.s.x, box.s.z) * s / 2));
   }
-  const pos = mid.sub(c), m = new THREE.Matrix4().compose(pos, q, v3(s, s, s));
-  if (slot === 'back' && rig.torso) return { side: slot, bone: st.holder, matrix: m, carry: m };   // carried by carryStowed
-  const b = slot === 'back' ? st.chestBone : st.hipsBone, to = slot === 'back' ? st.toChest : st.toHips;
-  return { side: slot, bone: b, matrix: to.clone().multiply(m) };
+  const m = new THREE.Matrix4().compose(mid.sub(c), q, v3(s, s, s));
+  if (slot !== 'back') return { side: slot, bone: st.hipsBone, matrix: st.toHips.clone().multiply(st.P).multiply(m) };
+  const inHolder = st.F.clone().multiply(m);
+  if (rig.torso) return { side: slot, bone: st.holder, matrix: inHolder, carry: inHolder };   // carried by carryStowed
+  return { side: slot, bone: st.chestBone, matrix: st.toChest.clone().multiply(inHolder) };
 }
 function stowed(rig, look, scene, over) {
   if (!rig.stow) return null;
@@ -298,16 +361,16 @@ function stowed(rig, look, scene, over) {
     case 'pole':
       if ((look.scale || 1) < 0.6) return stowAt(rig, box, s, 'L', v3(0.08, 1, 0.25), v3(0, 0, -1));   // a wand
       if (box.s.y > LANCE) return null;              // a lance is too long for any back: carried upright, as at the idle
-    // falls through: a staff, a spear or a lance across the back, head up over the right shoulder
-    case 'bow': return stowAt(rig, box, s, 'back', v3(-0.42, 1, 0), v3(0, 0, -1), over);
+      return stowAt(rig, box, s, 'back', v3(-0.42, 1, 0), v3(0, 0, -1), over);   // a staff or a spear, head up over the right shoulder
+    case 'bow': return stowAt(rig, box, s, 'back', v3(-0.42, 1, 0), v3(1, 0.42, 0), over);   // flat to the back, its curve across it
     case 'lute': return stowAt(rig, box, s, 'back', v3(0.5, 1, 0), v3(0, 0, -1), over);
     case 'haft':
       if (long) return stowAt(rig, box, s, 'back', v3(-0.42, 1, 0), v3(0, 0, flip), over);
       return stowAt(rig, box, s, 'L', v3(0.06, 1, 0.12), v3(0, 0, flip));       // head up at the left hip, bit back
     case 'rang': return stowAt(rig, box, s, 'R', v3(0, 1, 0.2), v3(-1, 0, 0));
     default: {
-      if (look.kind === 'pistol') return stowAt(rig, box, s, 'R', v3(-0.05, -1, 0.35), v3(0, 0, 1));   // holstered, butt back
-      if (long) return stowAt(rig, box, s, 'back', v3(0.42, -1, 0), v3(0, 0, -1), over);   // hilt over the right shoulder
+      if (look.kind === 'pistol') return stowAt(rig, box, s, 'R', v3(-0.08, -1, 0.12), v3(0, 0, -1));   // holstered: muzzle down, butt back
+      if (long) return stowAt(rig, box, s, 'back', v3(0.42, -1, 0), v3(1, 0.42, 0), over);   // hilt over the right shoulder, the flat to the back
       const slot = look.left ? 'R' : 'L';
       return stowAt(rig, box, s, slot, v3(slot === 'L' ? 0.1 : -0.1, -1, -0.5), v3(0, 0, -1));
     }
@@ -323,7 +386,7 @@ function stowProps(holder) {
   for (const p of u.props || []) {
     let at = null;
     if (u.stowed && rig.stow) {
-      if (!propBoxes.has(p.file)) { const o = p.obj.clone(); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); propBoxes.set(p.file, { c: b.getCenter(v3(0, 0, 0)), s: b.getSize(v3(0, 0, 0)) }); }
+      if (!propBoxes.has(p.file)) { const o = p.obj.clone(); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); propBoxes.set(p.file, shapeOf(o)); }
       // its size in the holder's frame: its scale on the hand times the hand's own
       const box = propBoxes.get(p.file), s = p.home[2] * (p.bone.getWorldScale(v3(0, 0, 0)).x / (holder.getWorldScale(v3(0, 0, 0)).x || 1));
       at = /shield/i.test(p.file) ? stowAt(rig, box, s, 'back', v3(0, 1, 0), v3(0, 0, -1), false)

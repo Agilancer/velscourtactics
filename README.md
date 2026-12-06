@@ -119,6 +119,10 @@ Shatter", "saving mana"); the camera leaning in on a crit, a kill, a body throug
 them; how the fight looks before it starts (a formality … grave); the party talking to itself (`src/game/banter.js`,
 lines in `BANTER` in `src/data/cast.js`); and the chronicle, for whoever left it running.
 
+When the dead see you, the party walks out of the line to the places set for it and draws there; once it's over they
+put their gear away and walk back to where they stood in the line, and the walk goes on from there (`Battle.enter` and
+`Battle.close`).
+
 In a fight: place your party on the green tiles, press Begin, then each turn is a Move and an act in
 either order. Click or tap a tile, or steer the cursor with the d-pad and press A (E or Enter on a keyboard: A walks left). Height, facing
 (hits from behind and the side do more) and reach all count. Knock them into a wall or a body and it hurts

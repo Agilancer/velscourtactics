@@ -207,10 +207,12 @@ export class Explore {
 
   // The party's bodies, each on a tile of its own. keep: the party has only changed (someone joined, left or moved in
   // the line), so whoever was walking stays where they stand and a newcomer falls in from where they were waiting,
-  // or at the tail. Otherwise (a new game, a fight just over, carried somewhere) the line forms up behind the leader.
-  rebuildParty(keep = false) {
+  // or at the tail. places: where each stands (hero -> { x, z, rot }: a fight over, they have walked back to the line).
+  // Otherwise (a new game, carried somewhere) the line forms up behind the leader.
+  rebuildParty(keep = false, places = null) {
     const { r, st, world } = this.g;
     const was = new Map();
+    if (places) for (const [hero, at] of places) if (!at.unseen) was.set(hero, at);
     if (keep && !this.step) for (const a of this.actors) if (a.model.visible) was.set(a.hero, { x: a.x, z: a.z, rot: a.model.rotation.y });
     for (const a of this.actors) { sleep(a.model); r.units.remove(a.model); }
     this.actors = []; this.moves = []; this.step = null;
@@ -521,15 +523,15 @@ export class Explore {
     }, 1100);
   }
 
-  // After a fight: clear away the fallen, stand the party back up in a chain.
-  resume(pos, slainIds, graceSecs = 2) {
+  // After a fight: clear away the fallen, stand the party back up in a chain (where they walked back to: places).
+  resume(pos, slainIds, graceSecs = 2, places = null) {
     const { r } = this.g;
     this.foes = this.foes.filter((f) => {
       if (!slainIds.includes(f.id)) { f.model.visible = true; f.model.position.set(f.x, this.g.world.y(f.x, f.zz), f.zz); return true; }
       sleep(f.model); r.units.remove(f.model); this.foeAt.delete(key(f.x, f.zz)); return false;
     });
     this.g.st.pos = { x: pos.x, z: pos.z };
-    this.rebuildParty();
+    this.rebuildParty(false, places);
     this.busy = false; this.grace = graceSecs;
     this.g.travel.after(slainIds);
     this.inTown = this.g.world.inTown(pos.x, pos.z);
