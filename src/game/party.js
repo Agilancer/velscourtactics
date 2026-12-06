@@ -3,8 +3,8 @@ import { CLASSES, SPELLS, TREE_SKILLS, BAR_SIZE, findSkill } from '../data/class
 import { WEAPONS, itemStats, makeItem, tierForLevel, itemLevel, setWearers, starterPiece, starterBuild } from '../data/items.js';
 import { shapeSkill, wornRules, augsFree } from '../data/mods.js';
 import { HEROES } from '../data/cast.js';
-import { QUESTS, ZOMBIES } from '../data/enemies.js';
-import { growth, xpNeed, MAX_LEVEL, foeLife, foeHarm } from '../data/scale.js';
+import { QUESTS, ZOMBIES, zombieStats } from '../data/enemies.js';
+import { growth, xpNeed, MAX_LEVEL } from '../data/scale.js';
 import { treeOf, treeSum, startOf, pointsLeft, autoBuild } from '../data/tree.js';
 import { boonSum, ordersOf } from './doctrine.js';
 import { campSum, campDefaults, studyUp, autoCut } from './camp.js';
@@ -118,37 +118,41 @@ export function heroStats(h) {
   return s;
 }
 
-// ---- how strong a party is, for auto-play's choosing of fights (auto.js): each hero against one of the same class and
-// level kept in order (tree spent, Rare kit of the level), and the level at which the dead are as much stronger or
-// weaker as the party is. A party in old kit with its points unspent fights as one some levels under its own. ----
-const REF = new Map();
-const heft = (s) => Math.sqrt(s.hp * Math.max(s.atk, s.mag));
-function refHeft(cls, lvl) {
+// ---- how strong a party is, for auto-play's choosing of fights (auto.js): how each hero stands against one of the
+// dead (the blows it can take over the blows it needs, its armour and ward counted as well as its life and strength),
+// set against one of the same class and level kept as most keep one (three quarters of the tree spent, Uncommon kit
+// two levels behind: pace.mjs's profile a, which wins an even fight with life to spare), and the level of the dead
+// the party stands against as that one stands against its own. A party in old kit with its points unspent fights as
+// one some levels under its own; one left to itself, a good many (and gets less for it, but wins). ----
+const REF = new Map(), DEAD = new Map();
+const deadAt = (L) => { if (!DEAD.has(L)) DEAD.set(L, zombieStats(0, L)); return DEAD.get(L); };
+const blow = (a, d) => 1.3 * a * a / (a + 0.5 * d);
+const stand = (s, L) => { const z = deadAt(L); return (s.hp / blow(z.atk, (s.def + s.res) / 2)) / (z.hp / Math.max(blow(s.atk, z.def), blow(s.mag, z.res))); };
+function refStats(cls, lvl) {
   const k = cls + ':' + lvl;
   if (!REF.has(k)) {
-    const h = { id: 'ref', cls, lvl, equip: {}, spells: [], tree: [startOf(cls)], pts: 0, bar: [], augs: {} };
-    kitFor(h, lvl, 2); autoBuild(h, CLASSES);
-    REF.set(k, heft(heroStats(h)));
+    const h = { id: 'ref', cls, lvl, equip: {}, spells: [], tree: [startOf(cls)], pts: -Math.round((lvl - 1) / 4), bar: [], augs: {} };
+    kitFor(h, Math.max(1, lvl - 2), 1); autoBuild(h, CLASSES);
+    REF.set(k, heroStats(h));
   }
   return REF.get(k);
 }
-const foeHeft = (L) => Math.sqrt(foeLife(L) * foeHarm(L));
 let POWER = { key: '', v: null };
-/** { lvl: the leader's, share: the party's strength against a party of its levels kept in order, eff: the level it
- *  fights like (never more than three over its own, nor twenty-five under) }. From level 10, fewer than four in the
- *  line counts against it. */
+/** { lvl: the leader's, share: the party's strength against a party of its levels kept as most keep one (1 is as good,
+ *  a half is half as much life and harm), eff: the level it fights like (never more than three over its own) }. From
+ *  level 10, fewer than four in the line counts against it. */
 export function partyPower(st) {
   const hs = partyHeroes(st).filter(Boolean), lvl = lead(st)?.lvl || 1;
   const key = hs.map((h) => `${h.cls}${h.lvl}:${(h.tree || []).length}:${Object.values(h.equip || {}).map((i) => (i ? i.uid + i.plus + i.tier : '')).join()}`).join('|') + BOON_KEY();
   if (POWER.key === key) return POWER.v;
-  let share = hs.reduce((a, h) => a + heft(heroStats(h)) / refHeft(h.cls, h.lvl), 0) / Math.max(1, hs.length);
-  if (hs.length < 4 && lvl >= 10) share *= Math.sqrt(hs.length / 4);          // (the first levels are walked short-handed by design)
-  // the level whose dead stand to this level's as the party stands to one kept in order (no more than three over)
-  const want = foeHeft(lvl) * share;
+  const ss = hs.map((h) => heroStats(h)), n = Math.max(1, hs.length);
+  const short = hs.length < 4 && lvl >= 10 ? hs.length / 4 : 1;             // (the first levels are walked short-handed by design)
+  const ours = (L) => short * ss.reduce((a, s) => a + stand(s, L), 0) / n;
+  const need = hs.reduce((a, h) => a + stand(refStats(h.cls, h.lvl), h.lvl), 0) / n;
+  // the highest level whose dead it stands against as well as such a party of its levels stands against theirs
   let eff = 1;
-  while (eff < Math.min(MAX_LEVEL, lvl + 3) && foeHeft(eff + 1) <= want) eff++;
-  eff = Math.max(eff, lvl - 25);
-  POWER = { key, v: { lvl, share, eff } };
+  while (eff < Math.min(MAX_LEVEL, lvl + 3) && ours(eff + 1) >= need) eff++;
+  POWER = { key, v: { lvl, share: Math.sqrt(ours(lvl) / need), eff } };
   return POWER.v;
 }
 const BOON_KEY = () => JSON.stringify(BOON);
@@ -307,6 +311,7 @@ export function migrate(st) {
   st.rivals ||= {}; st.boons ||= []; st.dread ||= 0; st.stats ||= { fights: 0, won: 0, lost: 0 };
   st.opts ||= {}; st.opts.diff ||= 'fair';
   st.zone ||= 'hollow'; st.zones ||= {};                   // (the world's zones: game/travel.js)
+  st.chainOrder ||= [];                                    // (the order the four roads were taken in: world/zones.js settleLevels)
   for (const id in st.zones) st.zones[id].fog ??= '';      // (the ground seen there, for the map: ui/map.js)
   st.story ||= { q: {}, flags: {}, items: {}, bosses: {}, seen: {}, lore: {}, picks: [], kills: { ...(st.kills || {}) } };   // (the story: game/quests.js)
   setBoons(st);

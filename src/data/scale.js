@@ -14,7 +14,7 @@ export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n
 // FOE: [level, how many times over] for life and armour, and for harm, drawn straight between the marks.
 export const FOE = {
   hp: [[1, 3.4], [5, 3.5], [12, 4.4], [30, 4.9], [50, 5.1], [80, 5.1], [120, 5.2], [160, 5.0], [200, 5.0]],
-  atk: [[1, 3.0], [5, 2.9], [12, 2.7], [30, 2.8], [50, 2.15], [80, 2.3], [120, 2.45], [160, 2.35], [200, 2.2]],
+  atk: [[1, 3.0], [5, 2.9], [12, 2.7], [30, 2.8], [50, 2.15], [80, 2.3], [120, 2.45], [160, 2.25], [200, 2.2]],
 };
 const ramp = (pts, L) => {
   if (L <= pts[0][0]) return pts[0][1];
@@ -31,10 +31,11 @@ export const foeSpeed = (base, L) => Math.round((3.2 + 0.58 * base) * (1 + 0.3 *
 
 /** Experience for putting down one of the dead of level L (before its kind's weight). */
 export const killXp = (L) => Math.round(10 + 6 * L + 0.04 * L * L);
-/** About how many on-level fights a level takes: one at first, some sixty-five by 150, a hundred by 200 (so that, at
- *  the rate tools/pace.mjs measured, level 150 is about two days of auto-play at 1x and 200 about four; it was three
- *  and six when 1x was half the speed the fights were built at). */
-export const fightsFor = (L) => 1 + 0.021 * L ** 1.6;
+/** About how many on-level fights a level takes: one at first, as before up to level 20, then more each level until
+ *  twice that from 100 on (some hundred and thirty by 150, two hundred by 200). At the rate tools/pace.mjs measured,
+ *  the story's end at 150 is about three days of auto-play at 1x and 200 about six: the owner asked for days before the
+ *  end game. (The first hours stay quick: a new party is not made to wait for its first skills.) */
+export const fightsFor = (L) => (1 + 0.021 * L ** 1.6) * (1 + Math.max(0, Math.min(1, (L - 20) / 80)));
 /** How many of the dead an on-level fight is taken to hold (the first packs are twos and threes). */
 export const packAt = (L) => Math.min(4.2, 1.8 + 0.2 * L);
 export const xpNeed = (L) => Math.round(killXp(L) * packAt(L) * fightsFor(L));

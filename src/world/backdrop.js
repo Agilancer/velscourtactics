@@ -16,8 +16,8 @@ const HIDE = (16.5 / Math.hypot(20, 20)) * Math.SQRT2;
 
 // what each backdrop is made of: its rock (a few shades), snow and where it starts, the mist at its foot
 const KINDS = {
-  snowpeaks: { rock: [0x59606e, 0x646b7a, 0x4e5462, 0x6e7484], snow: 0xe6ecf6, snowline: 0.42, rings: 'peak' },
-  peaks: { rock: [0x5c5c58, 0x66645e, 0x52524e, 0x4a5040], snow: 0xd8dce4, snowline: 0.82, rings: 'peak' },
+  snowpeaks: { rock: [0x3e4450, 0x474d5a, 0x373c47, 0x50566a], snow: 0xc8d0dc, snowline: 0.5, rings: 'peak' },
+  peaks: { rock: [0x4a4a46, 0x54524c, 0x42423e, 0x3e4436], snow: 0xc4c8d0, snowline: 0.82, rings: 'peak' },
   volcano: { rock: [0x2e2622, 0x3a2e28, 0x26201c, 0x443630], rings: 'peak', crater: true },
   mesas: { rock: [0xb4643c, 0xc8844c, 0x9c5232, 0xd8a472], rings: 'mesa' },
   hills: { rock: [0x3e4632, 0x46503a, 0x38402e, 0x4c4a3a], rings: 'hill', trees: 0x1c261c },
@@ -58,6 +58,8 @@ function mistMat(mist, basic = false) {
   const s = `vec3(${[16, 8, 0].map((b) => (((mist >> b) & 255) / 255).toFixed(4)).join(', ')})`;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float mist;\nvarying float vMist;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMist = mist;');
+    // (the sun's play across the facets held down, so a range reads as one far shape and not as cut paper)
+    if (!basic) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 0.5;\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.22;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMist;').replace('#include <fog_fragment>', `#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, ${s}, vMist);`);
   };
   m.customProgramCacheKey = () => 'mist' + mist + basic;
@@ -148,7 +150,9 @@ function building(h, glow, rnd, x, y, z, K, mist, tall) {
 }
 
 // ---- the kit's own pieces (assets/props/kit), loaded here with their colours and unlit glow ----
-const kits = new Map();
+const kits = new Map(), kitMaps = new Map();
+// (every kit file carries its own copy of the pictures it shares with the rest, under the picture's name: one of each)
+const oneMap = (t) => { if (!t?.name) return t; const k = kitMaps.get(t.name); if (k && k !== t) { t.dispose(); t.image?.close?.(); return k; } kitMaps.set(t.name, t); return t; };
 function loadPiece(key) {
   if (!kits.has(key)) kits.set(key, new GLTFLoader().loadAsync(`assets/props/kit/${key}.glb`).then((gltf) => {
     const parts = [];
@@ -157,9 +161,9 @@ function loadPiece(key) {
       if (!o.isMesh) return;
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
       g.userData.keep = true;
-      const src = o.material, glow = /glow/.test(src.name || '');
-      const m = glow ? new THREE.MeshBasicMaterial({ map: src.map, color: src.color, fog: false })
-        : new THREE.MeshLambertMaterial({ map: src.map, color: src.color, vertexColors: !!g.attributes.color });
+      const src = o.material, glow = /glow/.test(src.name || ''), map = oneMap(src.map);
+      const m = glow ? new THREE.MeshBasicMaterial({ map, color: src.color, fog: false })
+        : new THREE.MeshLambertMaterial({ map, color: src.color, vertexColors: !!g.attributes.color });
       parts.push({ g, m });
     });
     return parts;
@@ -250,15 +254,18 @@ export function buildBackdrop(r) {
       anim.push({ g, y, ph: rnd() * TAU, sp: 0.15 + rnd() * 0.2, spin: (rnd() - 0.5) * 0.02 });
     }
   } else {
-    const K = KINDS[kind] || KINDS.peaks, h = new Heap(), glow = new Heap();
+    const K = KINDS[kind] || KINDS.peaks, h = new Heap(), glow = new Heap(), h2 = new Heap();
+    const ways = (w.exits || []).map((e) => e.tiles?.[0] || e.spawn).filter(Boolean);   // (clear of the ways out: what lies beyond them shows)
     const b = w.bounds || { x0: 0, z0: 0, x1: N - 1, z1: N - 1 };
-    // two rows past each far edge: a near ridge, and a taller one behind going into the mist
-    const rows = kind === 'skyline' ? [[3, 9, 0.12], [9, 16, 0.3], [16, 24, 0.5]] : kind === 'hills' ? [[3, 9, 0.12], [9, 18, 0.35]] : [[4, 10, 0.1], [10, 22, 0.32]];
+    // two rows past each far edge, standing out of the haze the land beyond goes into (world/gen.js outland, faded by
+    // ground.js): a ridge, and a taller one behind going into the mist (a city's roofs nearer: its streets run on)
+    const rows = kind === 'skyline' ? [[3, 9, 0.12], [9, 16, 0.3], [16, 24, 0.5]] : kind === 'hills' ? [[9, 16, 0.3], [16, 28, 0.45]]
+      : kind === 'sea' ? [[8, 16, 0.22], [16, 26, 0.38]] : [[10, 18, 0.34], [18, 34, 0.5]];
     const spot = (edge, t, d) => (edge === 'n' ? [t, b.z0 - d] : [b.x0 - d, t]);
     for (const edge of ['n', 'w']) {
       const t0 = (edge === 'n' ? b.x0 : b.z0) - 34, t1 = (edge === 'n' ? b.x1 : b.z1) + 6;
       for (const [d0, d1, m0] of rows) {
-        const far = d0 > 8;
+        const far = d0 > (kind === 'skyline' || kind === 'sea' ? 8 : 10);
         for (let t = t0; t < t1;) {
           const d = d0 + rnd() * (d1 - d0), [x, z] = spot(edge, t, d);
           if (x < -60 || z < -60) { t += 4; continue; }
@@ -275,6 +282,7 @@ export function buildBackdrop(r) {
           else if (kind === 'sea') { H = (far ? 5 : 3) + rnd() * 5; R = 0.9 + rnd() * 1.4; if (rnd() < 0.35) { t += 5; continue; } }
           else { H = (far ? 11 : 6) + rnd() * (far ? 12 : 6); R = H * (0.55 + rnd() * 0.3); }
           if (d < R * 0.75 + 2) { t += 2; continue; }               // (its foot clear of the walk)
+          if (kind !== 'sea' && ways.some((p) => Math.hypot(p.x - x, p.z - z) < R + 12)) { t += 3; continue; }
           const L = landform(h, rnd, x, y, z, R, H, K, mst);
           if (K.crater && far && rnd() < 0.5) {                     // the fire in a cone's crater
             for (let s = 0; s < L.ring.length; s++) glow.tri(L.ring[s], L.ring[(s + 1) % L.ring.length], L.top, col(0xff6a28, 0.9 + rnd() * 0.2), 0.05);
@@ -287,7 +295,25 @@ export function buildBackdrop(r) {
         }
       }
     }
-    const solid = h.mesh(mistMat(mist)), lit = glow.mesh(mistMat(mist, true));
+    // the land just past the far edges (world/gen.js outland) dressed as it goes into the haze: dark pines where the
+    // look grows them, broken rock where it does not, each as misted as the ground under it (ground.js fade)
+    if (kind !== 'skyline' && kind !== 'sea') {
+      const pines = (look.trees || []).some(([k]) => /pine|oak/.test(k)) && (look.dens ?? 0) >= 0.2, fade = r.ground.fade, surf = r.ground.surf;
+      const tint = /snow/.test(String(look.trees?.[0]?.[0])) ? 0x34404a : 0x223024;
+      for (let k = 0; k < 9000; k++) {
+        const north = rnd() < 0.5, out = 1.5 + rnd() * 14, along = (north ? b.x0 - 14 : b.z0 - 14) + rnd() * ((north ? b.x1 - b.x0 : b.z1 - b.z0) + 18);
+        const x = north ? along : b.x0 - out, z = north ? b.z0 - out : along, X = Math.round(x), Z = Math.round(z);
+        if (!drawn(X, Z) || w.type[I(X, Z)] === T.ROAD || w.type[I(X, Z)] === T.WATER || rnd() > (pines ? 0.22 : 0.1)) continue;
+        if (ways.some((p) => Math.abs(p.x - x) + Math.abs(p.z - z) < 14)) continue;
+        const f = fade(x, z);
+        if (f < 0.08) continue;
+        const m0 = Math.min(0.95, 0.22 + (1 - f) * 0.9), y = surf(x, z) - 0.08;
+        if (pines) pine(h2, rnd, x, y, z, 2.2 + rnd() * 2.6, tint, m0);
+        else landform(h2, rnd, x, y, z, 0.5 + rnd() * 0.7, 0.9 + rnd() * 1.8, { ...K, snowline: 0.6, rings: 'peak', crater: false }, m0);
+      }
+    }
+    const solid = h.mesh(mistMat(mist)), lit = glow.mesh(mistMat(mist, true)), near = h2.mesh(mistMat(mist));
+    if (near) land.add(near);
     if (solid) land.add(solid);
     if (lit) land.add(lit);
     // the sea runs out under the void to the end of sight
@@ -323,13 +349,15 @@ export function buildBackdrop(r) {
 function hollowEdge(r, w, land) {
   const fade = r.ground.fade, rnd = rng32(9091), h = new Heap(), sky = w.look?.sky ?? 0x07060a;
   // only past the far edges (the near ones would stand between the camera and the walk)
+  const gates = (w.gates || []).filter((g) => g.far);
   for (let k = 0; k < 2600; k++) {
-    const along = -30 + rnd() * (N + 30), out = 1 + rnd() * 22, north = rnd() < 0.5;
+    const along = -30 + rnd() * (N + 30), out = 2.5 + rnd() * 21, north = rnd() < 0.5;
     const x = north ? along : -out, z = north ? -out : along;
+    if (gates.some((g) => Math.abs(g.x - x) + Math.abs(g.z - z) < 9)) continue;   // (the gate stands clear against the dark)
     const f = fade(x, z);
     if (f < 0.06) continue;
-    const mist = Math.min(0.97, (1 - f) * 1.1 + 0.08);
-    pine(h, rnd, x, -0.05, z, 2.6 + rnd() * 2.8, 0x16201a, mist);
+    const mist = Math.min(0.97, (1 - f) * 1.05 + 0.12);
+    pine(h, rnd, x, -0.05, z, (1.8 + rnd() * 2.2) * (0.7 + 0.5 * Math.min(1, out / 10)), 0x2a3a2c, mist);
   }
   const m = h.mesh(mistMat(sky));
   if (m) land.add(m);

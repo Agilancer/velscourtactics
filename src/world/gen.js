@@ -192,10 +192,16 @@ export function outland(c, M = 24) {
     const d = Math.max(c.x0 - x, x - c.x1, c.z0 - z, z - c.z1);
     c.block[i] = 1; c.keep[i] = 1; c.type[i] = t; c.h[i] = c.h[j]; c.region[i] = c.region[j];
     if (t === T.WATER || t === T.LAVA || c.road[j]) continue;
-    // (the rock heaves a little higher the further it goes, and the grass by a pass gives way to it)
-    const bump = Math.round(vnoise(x * 0.13, z * 0.13, c.seed + 77) * 5 * Math.min(1, d / 5));
-    if (!c.block[j] && d > 3 + vnoise(x * 0.3, z * 0.3, c.seed + 78) * 4) { c.type[i] = c.outRock ?? t; c.h[i] = c.h[j] + 4 + bump; }
-    else c.h[i] = c.h[j] + (c.block[j] ? bump : 0);
+    // (the land rises away from the edge, in a slope and not a wall, heaving a little higher the further it goes, and
+    // the grass by a pass gives way to rock as it climbs; world/ground.js draws ground outside the edge as one slope)
+    // Past the far edges (north, west) it climbs; past the near ones it falls away, so it never stands between the
+    // camera and the ground that is walked. (world/ground.js fades it into the haze as it goes.)
+    const bump = vnoise(x * 0.13, z * 0.13, c.seed + 77) * 5 * Math.min(1, d / 5);
+    const d0 = 1 + vnoise(x * 0.3, z * 0.3, c.seed + 78) * 3, up = Math.min(1, Math.max(0, (d - d0) / 7)), s = up * up * (3 - 2 * up);
+    const far = Math.max(c.x0 - x, c.z0 - z) >= Math.max(x - c.x1, z - c.z1);
+    const rise = far ? Math.round((c.block[j] ? bump : 4 + bump) * s) : -Math.min(c.h[j], Math.round((2 + bump * 0.6) * s));
+    c.h[i] = c.h[j] + rise;
+    if (!c.block[j] && rise >= 3) c.type[i] = c.outRock ?? t;
   }
 }
 

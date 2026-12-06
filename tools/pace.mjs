@@ -4,7 +4,9 @@
 //                                  a party (PROFILES) and a party left to itself, and prints the regression table: life
 //                                  left, wins, against the targets (needs the game served: python3 tools/serve.py 8417;
 //                                  PORT=... to look elsewhere; N=6 fights a cell, LEVELS=..., ROWS=0,2 to pick rows,
-//                                  PAGES=2 to play two fights at once)
+//                                  PAGES=2 to play two fights at once (one on a machine short of memory),
+//                                  FIGHTS=file.json to keep every fight's threat and outcome, to fit tactics.js
+//                                  THREAT_AT by)
 // RATE is fights an hour of auto-play at 1x: see the note on it below for what was measured and what was not.
 import { MAX_LEVEL, growth, foeGrowth, killXp, fightsFor, packAt, xpNeed, gapXp } from '../src/data/scale.js';
 import { ZOMBIES, KIND, zombieStats, eliteChance } from '../src/data/enemies.js';
@@ -35,12 +37,12 @@ if (process.env.PROFILES) for (const [k, o] of Object.entries(JSON.parse(process
 // Fights an hour of auto-play at 1x, the fights it loses taken out (they give nothing). Early is measured: a fresh
 // party, kept as a diligent player would keep it, played its first 59 fights (level 1 to 28) in 4064 seconds of the
 // game's clock, walking and resting included (14 s of walking and 55 s of fighting each), and lost 6 of them: 52 an
-// hour, 47 that count. Late is worked out, not measured: the --match fights from level 80 up last about 85 s at 1x,
-// a real pack (often fewer than four) about four fifths of that, with a longer walk in the far lands (20 s), less a
-// tenth for losses: 36. The far lands' roads and the lords' fights are not in it, so the late days may run longer.
-// (measured at the old 1x, which was half the speed the fights were built at; 1x is now that speed, so the fighting
-// half of each takes half as long: about 41 s a fight early and 62 s late, and the rates below)
-export const RATE = { early: 78, late: 58 };
+// hour, 47 that count (measured at the old 1x, which was half the speed the fights were built at; 1x is now that
+// speed, so the fighting half of each takes half as long: about 41 s a fight, 78 an hour). Late is worked out, not
+// measured: the --match fights of a kept party (a and b) from level 80 up last about 34 s at 1x, a real pack (often
+// fewer than four) about four fifths of that, with a longer walk in the far lands (20 s), less a tenth for losses:
+// 69. The far lands' roads and the lords' fights are not in it, so the late days may run longer.
+export const RATE = { early: 78, late: 69 };
 const rateAt = (L) => RATE.early + (RATE.late - RATE.early) * Math.min(1, L / 120);
 const pad = (v, n) => String(v).padStart(n);
 
@@ -169,14 +171,16 @@ async function page(b) {
 }
 // The regression table: each row a kind of fight and a way of keeping the party, each cell N fights with the classes
 // turned through all eighteen, and the target beside it.
+// (no lord stands before the crypt's keeper at 11, so the lords' rows start at 12)
+const LORDS_AT = [12, 30, 50, 80, 120, 160, 200];
 const ROWS = [
   { name: 'even pack of 4, a (kept)', p: 'a', target: 'wins >=2/3, with >=30% left in the fights it wins', ok: (w, left, L, won) => w >= 2 / 3 && won >= 30 },
   { name: 'even pack of 4, b (well kept)', p: 'b', target: '50-70% left', ok: (w, left) => w >= 0.9 && left >= 50 && left <= 70 },
   { name: 'even pack of 4, c (engaged)', p: 'c', target: 'loses 25-45% of its life', ok: (w, left) => w >= 0.95 && left >= 55 && left <= 75 },
   { name: 'even pack of 4, u (left to itself)', p: 'u', target: 'loses from about 20', ok: (w, left, L) => (L < 20 ? w >= 0.5 : w <= 0.34) },
-  { name: 'a lord and three, a', p: 'a', lord: true, target: 'wins about 40%', ok: (w) => w >= 0.25 && w <= 0.6 },
-  { name: 'a lord and three, b', p: 'b', lord: true, target: 'wins about 60%', ok: (w) => w >= 0.45 && w <= 0.8 },
-  { name: 'a lord and three, c', p: 'c', lord: true, target: 'wins about 80%', ok: (w) => w >= 0.65 && w <= 0.95 },
+  { name: 'a lord and three, a', p: 'a', lord: true, levels: LORDS_AT, target: 'wins about 40%', ok: (w) => w >= 0.25 && w <= 0.6 },
+  { name: 'a lord and three, b', p: 'b', lord: true, levels: LORDS_AT, target: 'wins about 60%', ok: (w) => w >= 0.45 && w <= 0.8 },
+  { name: 'a lord and three, c', p: 'c', lord: true, levels: LORDS_AT, target: 'wins about 80%', ok: (w) => w >= 0.65 && w <= 0.95 },
   { name: 'even pack of 4, b with kit 30 levels behind', p: 'b', lag: 30, levels: [120, 200], target: 'clearly worse than b; loses at 200', ok: (w) => w < 0.5 },
   { name: 'pack of 4 auto-play would pick, u', p: 'u', eff: true, target: 'struggles, not hopeless: wins some', ok: (w) => w >= 0.34 },
 ];
@@ -192,7 +196,7 @@ async function match() {
   for (const [ri, row] of ROWS.entries()) {
     if (only && !only.includes(ri)) continue;
     console.log(`\n  ${row.name}   (target: ${row.target})`);
-    for (const L of (row.levels || levels)) {
+    for (const L of (row.levels ? row.levels.filter((x) => !process.env.LEVELS || levels.includes(x)) : levels)) {
       const out = new Array(N); let next = 0;
       await Promise.all(pages.map(async (p) => {
         while (next < N) {
@@ -208,6 +212,7 @@ async function match() {
       const wins = out.filter((r) => r.how === 'win'), w = wins.length / N, left = Math.round(100 * out.reduce((a, r) => a + (r.how === 'win' ? r.left : 0), 0) / N);
       const won = wins.length ? Math.round(100 * wins.reduce((a, r) => a + r.left, 0) / wins.length) : 0;
       const pass = row.ok(w, left, L, won);
+      if (process.env.FIGHTS) (await import('node:fs')).writeFileSync(process.env.FIGHTS, JSON.stringify(all));   // (kept as it goes)
       table.push({ row: row.name, L, w, left: row.p === 'a' && !row.lord ? won : left, pass });
       const blows = out.filter((r) => r.blows).reduce((a, r) => a + r.blows, 0) / Math.max(1, out.filter((r) => r.blows).length);
       console.log(`    level ${pad(L, 3)}: ${pad(left, 3)}% left (${pad(won, 3)}% in a win)   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   blows a kill ${blows.toFixed(1).padStart(5)}   down ${pad(out.reduce((a, r) => a + r.down, 0), 2)}   foe turns ${pad(Math.round(out.reduce((a, r) => a + r.fturns, 0) / N), 3)} (party ${pad(Math.round(out.reduce((a, r) => a + r.hturns, 0) / N), 3)})   ${pass ? 'ok' : 'MISS'}${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? ' (some unfinished)' : ''}${row.eff ? `   (the dead at level ${out[0].fl})` : ''}`);

@@ -36,6 +36,7 @@ export const GROUND_TEX = {
   [T.FLOOR]: 'tex/zone/market_flags_c.webp', [T.FLOOR2]: 'tex/zone/rich_flags_c.webp', [T.CAVE]: 'tex/zone/scree_c.webp',
   [T.PLANK]: 'tex/zone/road_plank_c.webp', [T.GLOW]: 'tex/zone/obsidian_c.webp',
 };
+const DRAPE = new Set([T.GRASS1, T.GRASS2, T.GRASS3, T.PINE, T.MOSS, T.DIRT, T.SNOW, T.SAND, T.CLAY, T.OASIS, T.FEN, T.ASH]);   // (ground that hangs over its edge)
 const NONE = (t) => t === T.VOID || t === T.LAVA;     // never drawn here: nothing at all, and the fire (world/structures.js)
 // How many tiles one repeat of a top's texture covers, down the z axis (across x it follows the picture's own shape).
 // bm's catacomb textures are about three tiles across; the rest four.
@@ -310,9 +311,10 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
   {
     // the rock laid down in beds: bands of lighter and darker stone that wander a little, cracks between them
     float gBed = vGY * 2.3 + (texture2D(uNoise, vGP * 0.07 + vec2(vGY * 0.05, 0.0)).r - 0.5) * 2.2;
-    float gBand = 0.5 + 0.5 * sin(gBed * 3.14159);
-    gC *= 0.84 + 0.22 * gBand + 0.1 * (texture2D(uNoise, vec2(vGP.x + vGP.y, vGY) * 0.19).g - 0.5);
-    gC *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.07, abs(fract(gBed * 0.5) - 0.5) - 0.42));
+    float gBand = 0.5 + 0.5 * sin(gBed * 3.14159), gTop = smoothstep(0.78, 0.98, fract(gBed * 0.5));
+    gC *= 0.78 + 0.32 * gBand + 0.12 * (texture2D(uNoise, vec2(vGP.x + vGP.y, vGY) * 0.19).g - 0.5);
+    gC *= mix(vec3(1.0), vec3(1.06, 1.02, 0.94), gBand) * (1.0 + 0.16 * gTop);       // (the beds a little warmer, each lit along its lip)
+    gC *= 1.0 - 0.38 * (1.0 - smoothstep(0.0, 0.07, abs(fract(gBed * 0.5) - 0.5) - 0.42));
   }
   #else
   vec4 uFx2 = uFx;
@@ -342,6 +344,9 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
   }
   #endif
   diffuseColor.rgb *= gC;
+  #if GND_MODE == 4
+  totalEmissiveRadiance += diffuseColor.rgb * vColor.r * 0.14;     // (a face turned from the sun still shows its stone)
+  #endif
 #endif`;
 
 const srgb3 = (hex) => `vec3(${[16, 8, 0].map((b) => (((hex >> b) & 255) / 255).toFixed(4)).join(', ')})`;
@@ -584,8 +589,16 @@ export function buildGround(r, shared) {
     }
     return k;
   };
-  // past the Hollow's edge the ground goes on a little way, darkening, its line broken, into the night
+  // past the Hollow's edge the ground goes on a little way, darkening, its line broken, into the night; past a zone's
+  // edge the land beyond (world/gen.js outland) goes into the haze the same way, the far mountains standing out of it
+  const OB = !hollow && w.bounds && !look.plane && ['land', 'mountain', 'desert', 'keep', 'city'].includes(w.zone.kind) ? w.bounds : null;
   const fadeAt = (px, pz) => {
+    if (OB) {
+      const d = Math.max(OB.x0 - px, px - OB.x1, OB.z0 - pz, pz - OB.z1);
+      if (d <= 1) return 1;
+      const f = 1 - Math.min(Math.max((d - 2.5 + (vnoise(px * 0.13, pz * 0.13, 77) - 0.5) * 5) / 13, 0), 1);
+      return f * f * (3 - 2 * f);
+    }
     if (!M) return 1;
     const d = Math.max(-0.5 - px, px - (N - 0.5), -0.5 - pz, pz - (N - 0.5));
     if (d <= -6) return 1;
@@ -636,8 +649,8 @@ export function buildGround(r, shared) {
   };
 
   const tops = {}, waters = new Heap(), sides = {}, blends = {}, grits = {}, lips = {};
-  if (M) waters.fade = fadeAt;
-  const heap = (set, key, field = true) => { if (!set[key]) { set[key] = new Heap(field); if (M) set[key].fade = fadeAt; } return set[key]; };
+  if (M || OB) waters.fade = fadeAt;
+  const heap = (set, key, field = true) => { if (!set[key]) { set[key] = new Heap(field); if (M || OB) set[key].fade = fadeAt; } return set[key]; };
   const nAcc = JOIN ? new Map() : null;                         // sloped ground: each point's normal, from the pieces round it
   const nKey = (x, y, z) => `${Math.round(x * 2)},${Math.round(z * 2)},${Math.round(y * 64)}`;
   const shadeAt = (o, px, pz) => {
@@ -675,8 +688,9 @@ export function buildGround(r, shared) {
     if (o.lip) heap(lips, o.lip).poly(flat, sh, nrm, [o.x, o.z, o.lvl, 0]);
   };
   // the face between two pieces, from the near one's top down to the far one's (pa, pb: [x, z]; nrm: toward the camera)
-  const foot = (d) => (d > 4.4 ? 0.04 : d > 0.6 ? 0.62 : 0.76);
-  const face = (pa, pb, o, ta, tb, ba, bb, nrm, lit = false) => {
+  // (darker toward the foot: into the dark where the ground drops to nothing, only a shade where it meets ground)
+  const foot = (d, deep) => (deep && d > 4.4 ? 0.04 : d > 1.6 ? 0.5 : d > 0.6 ? 0.62 : 0.76);
+  const face = (pa, pb, o, ta, tb, ba, bb, nrm, lit = false, deep = false) => {
     let da = ta - ba, db = tb - bb;
     if (da <= 0.004 && db <= 0.004) return;
     if (da < 0 || db < 0) {                                     // the near side stands higher along only part of it
@@ -684,14 +698,16 @@ export function buildGround(r, shared) {
       if (da > 0) { pb = [px, pz]; tb = bb = py; } else { pa = [px, pz]; ta = ba = py; }
       da = ta - ba; db = tb - bb;
     }
-    const k = (nrm[0] > 0.9 ? 0.62 : nrm[2] > 0.9 ? 0.8 : 0.71) * (o.side === T.BASALT ? 0.7 : 1);   // basalt's faces a step under its tops
+    const k = (nrm[0] > 0.9 ? 0.7 : nrm[2] > 0.9 ? 0.86 : 0.78) * (o.side === T.BASALT ? 0.72 : 1);   // basalt's faces a step under its tops
     const u = (p) => (nrm[0] > 0.9 ? p[1] : nrm[2] > 0.9 ? p[0] : (p[0] - p[1]) * 0.7071);
     const sa = o.s * k, sb = o.s * k;
-    const ma = Math.max(ba, ta - 0.11), mb = Math.max(bb, tb - 0.11);
+    // the top's own ground turned down over the edge: turf, sand and snow hang ragged, deeper here and there
+    const lip = (p, d) => (DRAPE.has(o.t) && d > 0.5 ? Math.min(d * 0.42, 0.11 + 0.46 * Math.max(0, vnoise(p[0] * 0.8, p[1] * 0.8, 41) - 0.4)) : 0.11);
+    const ma = Math.max(ba, ta - lip(pa, da)), mb = Math.max(bb, tb - lip(pb, db));
     const Q = (y0, y1, y2, y3) => [[pa[0], y0, pa[1], u(pa), y0], [pa[0], y1, pa[1], u(pa), y1], [pb[0], y2, pb[1], u(pb), y2], [pb[0], y3, pb[1], u(pb), y3]];
     // the top's own ground turned down over the edge (turf, sand, snow), then the face proper, darker toward its foot
     heap(sides, o.wet ? (o.base ?? o.side) : o.t, false).wall(Q(ta, ma, mb, tb), [sa * 1.05, sa * 0.85, sb * 0.85, sb * 1.05], nrm);
-    if (ma > ba + 0.002 || mb > bb + 0.002) heap(sides, o.side, false).wall(Q(ma, ba, bb, mb), [sa, sa * (lit ? 0.7 : foot(da)), sb * (lit ? 0.7 : foot(db)), sb], nrm);   // (over the fire, its glow on the foot)
+    if (ma > ba + 0.002 || mb > bb + 0.002) heap(sides, o.side, false).wall(Q(ma, ba, bb, mb), [sa, sa * (lit ? 0.7 : foot(da, deep)), sb * (lit ? 0.7 : foot(db, deep)), sb], nrm);   // (over the fire, its glow on the foot)
   };
   // the far side of a face: a piece, or what is there instead (nothing, a wall, the fire, the edge of the map)
   const NX = [1, 0, 0], NZ = [0, 0, 1], ND = [0.7071, 0, 0.7071];
@@ -703,7 +719,7 @@ export function buildGround(r, shared) {
     else if (fWhy === 'void') { const drop = o.t === T.PLANK ? 0.3 : 5; ba = ta - drop; bb = tb - drop; }
     else if (fWhy === 'lava') { ba = Math.min(ta, fLow); bb = Math.min(tb, fLow); }
     else return;
-    face(pa, pb, o, ta, tb, ba, bb, nrm, fWhy === 'lava');
+    face(pa, pb, o, ta, tb, ba, bb, nrm, fWhy === 'lava', fWhy === 'void');
   };
 
   // ---- every corner of the grid: its four tiles' quarters, and the faces between them ----
@@ -769,7 +785,7 @@ export function buildGround(r, shared) {
   for (const g in lips) land.add(lips[g].mesh(matFor('lip' + g, GRIT[g][0], GRIT[g][1], 2), -28));
 
   // the dark beyond the map's edge
-  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: look.fog ? look.fog[0] : look.sky ?? 0x07060a, fog: false }));
+  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(N * 3, N * 3), new THREE.MeshBasicMaterial({ color: look.fog ? look.fog[0] : look.sky ?? 0x07060a, fog: false, toneMapped: false }));   // (as the background shows)
   skirt.rotation.x = -Math.PI / 2; skirt.position.set(N / 2, hollow ? -1 : -9, N / 2);   // below the pools
   land.add(skirt);
 

@@ -10,10 +10,11 @@ import { N, D4, D8, fbm, grid, floor, disc, rect, kit, fire, chest, fixSteps, fl
 
 // how each kind of cave goes: chambers (how many, their radii), heights to pick from, tunnel width, extra loops
 const PLANS = {
-  falls: { n: [9, 12], rad: [5, 10], hs: [0, 0, 2, 4, -2, -4], wide: 1.6, loops: 3, water: 0.7 },
-  burrow: { n: [15, 19], rad: [3.5, 7], hs: [0, 0, 0, 1, -1, 2], wide: 1.1, loops: 5, water: 0.8 },
-  garden: { n: [7, 9], rad: [8, 12.5], hs: [0, 0, 2, -2], wide: 2.3, loops: 2, water: 0.66 },
-  hollow: { n: [8, 11], rad: [5, 10], hs: [0, 0, 2, -2], wide: 1.6, loops: 3, water: 0.74 },
+  // (and the chamber the way comes into: its size, where the waystone stands in it, its lights)
+  falls: { n: [9, 12], rad: [5, 10], hs: [0, 0, 2, 4, -2, -4], wide: 1.6, loops: 3, water: 0.7, entry: { rad: 7.5, way: [-4, -3], fires: [[3, -4], [5, 1]] } },
+  burrow: { n: [15, 19], rad: [3.5, 7], hs: [0, 0, 0, 1, -1, 2], wide: 1.1, loops: 5, water: 0.8, entry: { rad: 4.5, way: [2, -2], fires: [[-3, 0]], torch: true } },
+  garden: { n: [7, 9], rad: [8, 12.5], hs: [0, 0, 2, -2], wide: 2.3, loops: 2, water: 0.66, entry: { rad: 8.5, way: [0, -5], fires: [], ring: true } },
+  hollow: { n: [8, 11], rad: [5, 10], hs: [0, 0, 2, -2], wide: 1.6, loops: 3, water: 0.74, entry: { rad: 6, way: [3, -2], fires: [[-4, 2], [4, 2]] } },
 };
 const CAVE_PLAN = { icecave: 'falls', warren: 'burrow', fungal: 'garden' };
 const backOf = (z) => z.exits.find((e) => e.back), onOf = (z) => z.exits.find((e) => !e.back);
@@ -27,7 +28,7 @@ export function genCave(zone, seed) {
   // ---- the chambers: the way in at the south, the lord's at the north, the rest wherever they fall ----
   const ch = [];
   const add = (x, z, rad, o = {}) => { const C = { id: ch.length, x, z, rad, h: 0, links: [], role: 'way', ...o }; ch.push(C); return C; };
-  const entry = add(c.int(c.x0 + 22, c.x1 - 22), c.z1 - 12, 6, { role: 'entry' });
+  const EN = L.entry, entry = add(c.int(c.x0 + 22, c.x1 - 22), c.z1 - 6 - Math.ceil(EN.rad), EN.rad, { role: 'entry' });
   const arena = add(c.int(c.x0 + 24, c.x1 - 24), c.z0 + 19, 11, { role: 'arena' });
   const want = c.int(L.n[0], L.n[1]);
   for (let t = 0; t < 4000 && ch.length < want + 2; t++) {
@@ -126,8 +127,9 @@ export function genCave(zone, seed) {
   const near = (C, dx, dz) => { for (let k = 0; k < 9; k++) { const x = C.x + dx + (k % 3) - 1, z = C.z + dz + ((k / 3) | 0) - 1; if (free(x, z) && at[I(x, z)] === C.id) return { x, z }; } return null; };
   const glow = look.crystal ? 'crystal' : look.shroom ? 'shroom' : 'brazier';
   // the waystone, in the chamber the way comes into
-  c.waystone = near(entry, 3, -2) || near(entry, -3, -2) || { x: entry.x + 2, z: entry.z }; c.block[I(c.waystone.x, c.waystone.z)] = 1;
-  for (const s of [-1, 1]) { const p = near(entry, s * 4, 2); if (p) fire(c, p.x, p.z, 'brazier'); }
+  c.waystone = near(entry, ...EN.way) || near(entry, -EN.way[0], EN.way[1]) || near(entry, 3, -2) || { x: entry.x + 2, z: entry.z }; c.block[I(c.waystone.x, c.waystone.z)] = 1;
+  for (const [dx, dz] of EN.fires) { const p = near(entry, dx, dz); if (p) fire(c, p.x, p.z, EN.torch ? 'torch' : 'brazier'); }
+  if (EN.ring) for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2 + 0.4, p = near(entry, Math.round(Math.cos(a) * (EN.rad - 2)), Math.round(Math.sin(a) * (EN.rad - 2))); if (p && Math.abs(p.x - entry.x) > 1) kit(c, k % 3 ? 'shroom' : 'stalagmite', p.x, p.z, { s: 0.8 + (k % 3) * 0.3 }); }
   // the lord's chamber: a ring of teeth and fire, and its lair off to one side
   c.arena = { x: arena.x, z: arena.z, r: 8, kind: 'pit' };
   for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28 + 0.3, x = Math.round(arena.x + Math.cos(a) * 8.4), z = Math.round(arena.z + Math.sin(a) * 8.4); if (free(x, z) && k % 5) (k % 2 ? fire(c, x, z, glow, { big: 1 }) : kit(c, 'stalagmite', x, z, { h: 2.2 })); }

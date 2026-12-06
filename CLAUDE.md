@@ -4,11 +4,24 @@ VELSCOUR TACTICS: isometric open world, turn-based fights where you stand. See R
 
 The V and T rule from bm holds here: V = Velscour (the bad one), T = Tessariel (the good one). No line of
 dialogue names both, nothing of the one stands near anything of the other, and no art carries letters or
-monograms. Lines live in `src/data/cast.js`; the voice is grim, wry and warm, and nobody explains lore.
+monograms. Lines live in `src/data/cast.js` and the story files (`src/data/story_*.js`); the voice is serious and plain,
+BioWare-toned, as the story files have it, and nobody explains lore.
 
-The world is `src/world/map.js`: the Hollow, the pines, then a land down each road (`REGIONS`), each with two kinds
-of the dead and a lord, by index into `ZOMBIES` in `src/data/enemies.js` (append there, never reorder). A new kind
-needs a stand-in case in `makeZombie`, a subject line in `tools/meshy/prompts.json` and a row in `docs/MODELS.md`.
+The Hollow is `src/world/map.js`: the town, the pines, a land down each road (`REGIONS`), each with two kinds of the
+dead and a lord, by index into `ZOMBIES` in `src/data/enemies.js` (append there, never reorder). A new kind needs a
+stand-in case in `makeZombie`, a subject line in `tools/meshy/prompts.json` and a row in `docs/MODELS.md`.
+
+Past it the world is zones, all data in `src/world/zones.js` (ids are fixed: quests, saves and lore key off them and
+their POI ids). Each road end leads down a chain of four (`CHAINS` n, e, s, w: Act II, the four bells at their ends),
+then the under-road (Act III, the Middle Kingdoms), the door (Act IV, the planes), the last door and the Seat (Act V)
+and the Long Dark (`longdark@N`, endless floors). A zone's kind (land, mountain, desert, cave, dungeon, keep,
+fortress, plane, city, delve) picks its generator (`gen_open.js`, `gen_in.js` with `gen_cave`, `gen_dungeon`,
+`gen_fort`, `gen_plane`; `gen_built.js` with `gen_keep`; shared steps `gen.js`), its `biome` a look in
+`src/world/looks.js` (ground, walls, light, air, backdrop, music `set`, ambience `bed`); `build.js` makes it,
+`gen_sets.js` dresses its named places and arena from the prop kit (`kitmap.js` says which piece, `structures.js`
+draws it), `backdrop.js` stands what is past its edges. `src/game/travel.js` goes between zones (exits, waystones,
+the act stinger); `st.zones[id]` keeps seen, boss, way, depth and the map's fog. The Journal's Map leaf and the HUD's
+arrow are `src/ui/map.js`. To jump: `?open` opens every zone, `game.goto('karnhold')` goes there.
 
 Auto-play plays the whole game, so keep it up with anything you add: a new errand outside a fight is an
 entry in `goals()` in `src/game/auto.js` and a key in `ERRANDS` in `src/game/doctrine.js` (the player orders them);
@@ -26,8 +39,8 @@ phone's rules at its foot. Anything said goes through `UI.speak` (a bubble and a
 Party lines for an event go in `BANTER` in `cast.js` and are said with `game.banter.say(event)`.
 
 Sound: an event worth hearing is a call on `sfx` in `src/core/audio.js` (recordings in `assets/audio/sfx`, each
-with a made-up stand-in); music sets and stingers are `src/core/music.js`, the world's beds and fires
-`src/core/ambience.js`. The title (`src/ui/title.js`) runs before the game loads; `?nosplash` skips its cards.
+with a made-up stand-in); music sets and stingers are `src/core/music.js` (a zone's set by act and kind, through its
+look), the world's beds (one per look) and fires `src/core/ambience.js`. The title (`src/ui/title.js`) runs before the game loads; `?nosplash` skips its cards.
 
 After changing data or the map run `node tools/check.mjs`. To try the game, serve the folder
 (`python -m http.server 8417`) and open it. In the Claude browser pane `requestAnimationFrame` does not
