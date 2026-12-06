@@ -4,9 +4,9 @@ An isometric open-world tactics game in the VELSCOUR universe. You walk Herringt
 round it and the four lands past the pines with a party of up to six in a chain behind you; when one of the dead sees you, the walk stops
 and it becomes a turn-based fight on the spot, Final Fantasy Tactics style.
 
-Every class, the townsfolk, the summons and the dead of the pines wear their real models. The dead of the four lands and
-their lords, and whoever minds a recruit's shop once they've joined, are still box stand-ins until theirs are made
-(`docs/MODELS.md` has the prompts, the animation list and the order to make them in). A figure with a model is never
+Every class, the townsfolk, the summons and every kind of foe wear their real models (bm's monsters among them:
+`docs/MODELS.md` section 12a). Whoever minds a recruit's shop once they've joined is still a box stand-in until theirs
+is made (`docs/MODELS.md` has the prompts, the animation list and the order to make them in). A figure with a model is never
 shown as boxes, and only those near the party have their bodies loaded: the rest are freed, so a phone can hold the world.
 
 ## Run it
@@ -170,8 +170,9 @@ last line.
 - **Twenty-six kinds of foe** in about 80 packs. In the pines, five kinds of the dead and the things that keep their
   company (the possessed, grave spiders, barrow goblins, plague knights, carrion harpies, Grave Callers, werewolves,
   plague giants), harder the farther from town; in each land beyond, two kinds of the dead (levels 10 to 17) and a lord
-  at home in the land's ruin with a chest behind it. A bounty for most kinds, a writ for each lord. The twelve kinds of
-  the lands beyond are stand-ins until their Meshy models are made (`docs/MODELS.md` sections 5 and 7).
+  at home in the land's ruin with a chest behind it. A bounty for most kinds, a writ for each lord. Thirty more kinds
+  came over from bm with their own bodies (kobolds, goatmen, dread knights, worms, dragons and the rest: `ZOMBIES` in
+  `src/data/enemies.js`, `docs/MODELS.md` section 12a), for the lands the world is growing into.
 - **The crypt** in the deep pines: a roofless ruin of bm's catacomb stone, its keeper the Bone Golem, and a chest.
 - **Gear you can see**: every weapon is drawn in the hand that holds it (a ninja's knives in both), and the armour
   worn changes the body (steel and up, for the classes bm has bodies for). On bm's bodies, what is worn also paints
@@ -223,7 +224,7 @@ off as they come over (`tools/bm/marks`).
 | `assets/skins/`, `src/data/skins.js` | bm's 152 player skins: each part's cloth, trim and weave, and the 593 weave swatches in one sheet | `tools/bm/skins.py` |
 | `assets/models/folk/` | ten townsfolk bodies and their paint | `tools/bm/folk.py` |
 | `assets/models/clips/` | bm's hero and townsfolk clip banks (`"bank"` in the manifest) | the two above |
-| `assets/models/foes/` | the new kinds of foe, a look or three each, their own clips in the file | `tools/bm/foes.py` |
+| `assets/models/foes/` | bm's monsters, 39 kinds in 88 looks, slimmed, their own clips in the file | `tools/bm/foes.py`, `tools/bm/slim.py` |
 | `assets/props/`, `assets/tex/crypt/` | the chest with its lid, the crypt's iron doors, the catacomb stone | `src/world/render.js` |
 | `assets/ui/` | bars, buttons, tabs, slots, menu icons, goods, gems, spell pictures | `src/ui/art.js` |
 

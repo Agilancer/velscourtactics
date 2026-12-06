@@ -18,6 +18,11 @@ const KINDS = {
   dust: { n: 700, shape: 0, size: [0.04, 0.08], cols: [0xc8925a, 0xe0b880], alpha: 0.7, vel: [1.9, 0.05, -1.0], sway: 0.3, y: [0.05, 2.6], want: [0, 0, 1, 0, 0.15, 0] },
   embers: { n: 260, shape: 1, add: true, size: [0.1, 0.17], cols: [0xff6a1a, 0xffb040], alpha: 0.9, vel: [0.12, 0.55, -0.05], sway: 0.35, y: [0, 4.5], blink: 2, want: [0, 0, 0, 0, 1, 0] },
   ash: { n: 520, shape: 3, size: [0.05, 0.1], cols: [0x6a6662, 0xb0aaa4], alpha: 0.85, vel: [0.18, -0.32, 0.06], sway: 0.55, spin: 1.5, y: [0, 6], want: [0, 0, 0, 0, 1, 0] },
+  // (the zones' own: asked for by a zone's look.air, never by a land of the Hollow's map)
+  spores: { n: 260, shape: 1, add: true, size: [0.07, 0.13], cols: [0x7affc0, 0xc8ff8a], alpha: 0.7, vel: [0.04, 0.09, -0.03], sway: 0.7, y: [0.1, 3.6], blink: 1, want: [0, 0, 0, 0, 0, 0] },
+  voidmotes: { n: 320, shape: 1, add: true, size: [0.06, 0.14], cols: [0xb08aff, 0x7ad8ff], alpha: 0.8, vel: [-0.03, 0.22, 0.02], sway: 0.5, y: [-3, 6], blink: 1, want: [0, 0, 0, 0, 0, 0] },
+  rain: { n: 1100, shape: 5, size: [0.16, 0.26], cols: [0x9ab0c4, 0xc8d6e2], alpha: 0.5, vel: [0.9, -9.5, 0.3], sway: 0.02, y: [0, 9], want: [0, 0, 0, 0, 0, 0] },
+  drips: { n: 60, shape: 5, size: [0.1, 0.16], cols: [0x9ac0d8, 0xd0e8f4], alpha: 0.7, vel: [0, -6.5, 0], sway: 0, y: [0, 6], want: [0, 0, 0, 0, 0, 0] },
   mist: { n: 56, shape: 4, size: [3.5, 6.5], cols: [0x9aa6b4, 0xb4bcc8], alpha: 0.17, vel: [0.16, 0, -0.06], sway: 0.6, spin: 0.04, y: [0.06, 0.4], want: [0.3, 0.6, 0.35, 1, 0.45, 0.12] },
 };
 // the mist's colour in each land, in the same order as `want`
@@ -79,6 +84,8 @@ void main() {
   a = smoothstep(1.0, 0.85, e) * (1.0 - 0.35 * smoothstep(0.03, 0.0, abs(c.y)));
 #elif SHAPE == 3
   a = smoothstep(0.5, 0.28, d);
+#elif SHAPE == 5
+  a = smoothstep(0.07, 0.0, abs(c.x)) * smoothstep(0.5, 0.1, abs(c.y));    // a streak of falling water
 #else
   float n = texture2D(uNoise, vUv * 0.6 + vPh * 7.3 + uTime * 0.004).b;
   a = smoothstep(0.5, 0.05, d) * smoothstep(0.25, 0.75, n);
@@ -137,10 +144,12 @@ export class Ambient {
     const r = this.r, t = r.target, share = this.lands(t.x, t.z);
     const box = r.zoom * 2.5 + 6, k = this.first ? 1 : 1 - Math.exp(-dt * 0.8);
     this.first = false;
+    // a zone says what its air holds (world/looks.js `air`); the Hollow's map goes by the land underfoot
+    const air = r.world.zone && r.world.inst !== 'hollow' ? r.world.look?.air || {} : null;
     for (const name in this.kinds) {
       const s = this.kinds[name];
       // in a fight the air thins, so the board reads
-      const want = s.k.want.reduce((a, v, j) => a + v * share[j], 0) * (r.fight ? 0.4 : 1);
+      const want = (air ? air[name] || 0 : s.k.want.reduce((a, v, j) => a + v * share[j], 0)) * (r.fight ? 0.4 : 1);
       s.now += (want - s.now) * k;
       s.mesh.visible = s.now > 0.01;
       if (!s.mesh.visible) continue;
@@ -154,6 +163,7 @@ export class Ambient {
     let sum = 0;
     share.forEach((v, j) => { if (v) { mc.add(tmp.setHex(MIST[j]).multiplyScalar(v)); sum += v; } });
     if (sum) mc.multiplyScalar(1 / sum);
+    if (air && r.world.look.fog) mc.setHex(r.world.look.fog[0]).lerp(tmp.setHex(0xb0b8c4), 0.35);
     this.kinds.mist.u.uColB.value.copy(mc).offsetHSL(0, 0, 0.06);
   }
 }

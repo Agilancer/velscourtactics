@@ -389,11 +389,30 @@ def bm_read(path):
     return subprocess.run(["git", "-C", BM, "show", "origin/main:" + path], check=True, capture_output=True).stdout
 
 
+def rehip(j, clips):
+    """zombie_girl_2's armature sits half a metre under the floor and her hips that much higher, but her clips move the hips
+    as if they stood their whole height off the ground: she sank through the floor to die. Their travel is brought back to
+    the height they really stand at."""
+    arm = next(n for n in j["nodes"] if n.get("name") == "Armature")
+    hips = next(i for i, n in enumerate(j["nodes"]) if (n.get("name") or "").endswith("Hips"))
+    up, rest = -arm["translation"][1], j["nodes"][hips]["translation"][1]
+    k = (rest - up) / rest
+    for c in clips:
+        for ch in c["chans"]:
+            if ch["node"] == hips and ch["path"] == "translation":
+                ch["v"] = ch["v"] * k
+                ch["v"][:, 1] += up
+    return []
+
+
+HOW = {"zombie_girl_2": {"make": [rehip]}}
+
+
 def bring(path, dest, family=None, how=None):
     """One of bm's bodies, slimmed, to dest."""
     import tempfile
     from slim import slim
-    how = dict(how or {})
+    how = dict(how or HOW.get(os.path.basename(path)[:-4]) or {})
     if family in KEEP:
         how.setdefault("keep", KEEP[family])
     body = os.path.basename(path)[:-4]

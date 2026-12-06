@@ -1,12 +1,15 @@
 // Sanity checks that need no browser: the world builds, every class and item is well formed.
 import { buildWorld, recruitSpots, REGIONS, TOWN, N } from '../src/world/map.js';
-import { CLASSES, CLASS_IDS, SPELLS, SUMMONS, STATUS, SKILL_LEVELS, COMBOS } from '../src/data/classes.js';
-import { WEAPONS, ARMORS, makeItem, itemName, itemStats } from '../src/data/items.js';
-import { ZOMBIES, QUESTS, zombieStats, LORD_KIT, KIND, RIVAL_NAMES } from '../src/data/enemies.js';
+import { CLASSES, CLASS_IDS, SPELLS, SUMMONS, STATUS, SKILL_LEVELS, COMBOS, TREE_SKILLS, BAR_SIZE } from '../src/data/classes.js';
+import { WEAPONS, ARMORS, TIERS, RARITY, GEM_GRADES, GEM_LEVEL, makeItem, itemName, itemStats, itemLevel, tierForLevel, temper, rollLoot } from '../src/data/items.js';
+import { ZOMBIES, QUESTS, zombieStats, LORD_KIT, KIND, RIVAL_NAMES, ELITE } from '../src/data/enemies.js';
+import { MAX_LEVEL, xpNeed, growth, DIFFS } from '../src/data/scale.js';
+import { NODES, EDGES, NODE, ADJ, STARTS, KEYSTONES, treeSum, pathTo, allocate, canRefund, pointsLeft, autoBuild } from '../src/data/tree.js';
+import { CAMP, EXPEDS, campDefaults, campSum, expedSpoils } from '../src/game/camp.js';
 import * as CAST from '../src/data/cast.js';
-import { STANCES, ERRANDS, ERRAND_ORDER, DESTS, PURSES, BOONS, GOALS, ordersOf } from '../src/game/doctrine.js';
+import { STANCES, ERRANDS, ERRAND_ORDER, DESTS, PURSES, BOONS, GOALS, WHENS, DOS, LOOTS, NERVES, ordersOf } from '../src/game/doctrine.js';
 const { FOLK, HEROES, BANTER, STRAYS } = CAST;
-import { newState, heroStats, recruit, heroSkills } from '../src/game/party.js';
+import { newState, heroStats, recruit, heroSkills, knownSkills, kitFor, canEquip, gainXp, migrate, grantPoints, SLOTS } from '../src/game/party.js';
 import { readFileSync } from 'fs';
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.error('FAIL', m); } };
 const w = buildWorld();
@@ -20,7 +23,20 @@ const woods = w.packs.filter((p) => !p.crypt);
 const woodKinds = new Set(woods.flatMap((p) => p.members.map((m) => m.kind)));
 console.log('kinds in the woods', ZOMBIES.map((z, k) => `${z.id} ${woods.reduce((a, p) => a + p.members.filter((m) => m.kind === k).length, 0)}`).join(', '));
 ZOMBIES.forEach((z, k) => ok(z.boss ? !woodKinds.has(k) : woodKinds.has(k), z.boss ? `${z.id} keeps to the crypt` : `${z.id} is in the woods`));
-for (const z of ZOMBIES) for (const s of z.skills) ok(['phys', 'magic', 'debuff'].includes(s.kind) && (s.kind !== 'debuff' || s.st), `${z.id} ${s.id} is something Battle knows how to do`);
+for (const z of ZOMBIES) {
+  for (const s of z.skills) {
+    ok(['phys', 'magic', 'debuff', 'heal', 'buff', 'summon'].includes(s.kind) && (s.kind !== 'debuff' || s.st), `${z.id} ${s.id} is something Battle knows how to do`);
+    for (const st of [s.st, s.st2]) if (st) ok(STATUS[st[0]], `${z.id} ${s.id} status ${st[0]}`);
+    if (s.kind === 'summon') ok(KIND[s.call] != null && !ZOMBIES[KIND[s.call]].lord && !ZOMBIES[KIND[s.call]].boss && s.lvl, `${z.id} ${s.id} calls up one of the dead`);
+    if (s.kind === 'heal') ok(s.pow > 0 || s.healPct > 0, `${z.id} ${s.id} mends something`);
+    if (s.kind === 'buff') ok(s.st, `${z.id} ${s.id} does something for them`);
+    if (s.zone) ok(s.zone.turns > 0 && s.zone.pow > 0, `${z.id} ${s.id} zone`);
+  }
+  // (whatever its level, it has something to hit with)
+  ok(z.skills.some((s) => (s.lvl || 1) <= 1 && (s.kind === 'phys' || s.kind === 'magic')), `${z.id} can strike at level 1`);
+  ok(Array.isArray(z.weak) && Array.isArray(z.resist) && !z.weak.some((e) => z.resist.includes(e)), `${z.id} weak and resist`);
+}
+for (const id in ELITE) ok(ELITE[id].name, 'elite ' + id);
 // the crypt: walkable to, in by the gate, its keeper on the dais, nothing in it seeing out through a wall
 const c = w.crypt;
 console.log('crypt at', c.x, c.z, 'gate', c.gate, 'chest', c.chest.x, c.chest.z);
@@ -43,21 +59,35 @@ for (const edge of [[w.start.x, N - 2], [TOWN.cx, 1], [N - 2, TOWN.cz], [1, TOWN
 ok(CLASS_IDS.length === 17, 'seventeen classes');
 for (const id in CLASSES) {
   const C = CLASSES[id];
-  ok(C.skills.length === 8, id + ' has eight skills');
+  ok(C.skills.length === SKILL_LEVELS.length && SKILL_LEVELS.length >= 16, id + ' has sixteen skills');
+  if (C.points) ok(C.skills.some((s) => s.spend), id + ' has something to spend its points on');
   if (!C.hidden) ok(C.skills.map((s) => s.lvl).join() === SKILL_LEVELS.join(), `${id} opens a skill at each of ${SKILL_LEVELS}`);
   for (const wk of C.weapon) ok(WEAPONS[wk], id + ' weapon ' + wk); ok(ARMORS[C.armor], id + ' armor');
 }
 // every skill is something Battle knows how to do, and everything it names exists
 const seen = new Set();
-for (const s of [...Object.values(CLASSES).flatMap((C) => C.skills), ...Object.values(SPELLS)]) {
+for (const s of [...Object.values(CLASSES).flatMap((C) => C.skills), ...Object.values(SPELLS), ...Object.values(TREE_SKILLS)]) {
   const t = 'skill ' + s.id;
   ok(!seen.has(s.id), t + ' has an id of its own'); seen.add(s.id);
-  ok(['phys', 'magic', 'heal', 'buff', 'debuff', 'summon', 'trap', 'cleanse', 'revive', 'tempo'].includes(s.kind), t + ' kind ' + s.kind);
+  ok(['phys', 'magic', 'heal', 'buff', 'debuff', 'summon', 'trap', 'cleanse', 'revive', 'tempo', 'wall'].includes(s.kind), t + ' kind ' + s.kind);
+  ok(s.desc && s.name && s.cost >= 0, t + ' is named and told');
   ok(['enemy', 'ally', 'self', 'tile', 'fallen'].includes(s.at), t + ' aimed at ' + s.at);
   ok(Array.isArray(s.r) && s.r[0] <= s.r[1] && s.aoe >= 0, t + ' range and blast');
   for (const st of [s.st, s.st2, s.self]) if (st) ok(STATUS[st[0]] && st[1] > 0 && st[2] > 0 && st[2] <= 1, `${t} status ${st}`);
-  if (s.kind === 'debuff') ok(s.st || s.delay, t + ' does something to them');
-  if (s.kind === 'buff') ok(s.st, t + ' does something for them');
+  if (s.kind === 'debuff') ok(s.st || s.delay || s.mark, t + ' does something to them');
+  if (s.kind === 'buff') ok(s.st || s.shield || s.tempo, t + ' does something for them');
+  // the second eight's fields (battle.js does each; tactics.js scores and words each)
+  if (s.kind === 'wall') ok(s.at === 'tile' && s.wall?.n >= 1 && s.wall.turns >= 1, t + ' wall');
+  if (s.zone) ok(s.zone.turns >= 1 && s.zone.pow > 0 && s.zone.r >= 0 && (!s.zone.st || STATUS[s.zone.st[0]]) && ['phys', 'magic', 'heal'].includes(s.kind), t + ' zone');
+  if (s.shield) ok(s.shield > 0, t + ' shield');
+  if (s.mark) ok(s.mark[0] >= 1 && s.mark[1] > 0 && ['phys', 'magic', 'debuff'].includes(s.kind), t + ' mark');
+  if (s.pullAll) ok(s.pullAll >= 1 && ['phys', 'magic'].includes(s.kind) && s.at === 'enemy', t + ' draws them in');
+  if (s.beam) ok(s.shape === 'line', t + ' beam is a line');
+  if (s.leap) ok(s.at === 'tile' && s.aoe >= 1 && ['phys', 'magic'].includes(s.kind) && s.r[0] >= 1, t + ' leap');
+  if (s.charge) ok(s.charge > 1 && ['phys', 'magic'].includes(s.kind) && s.at === 'enemy', t + ' held blow');
+  if (s.echo) ok(s.echo > 0 && s.echo < 1 && ['phys', 'magic'].includes(s.kind), t + ' echo');
+  if (s.cd) ok(s.cd >= 1 && s.cd <= 8, t + ' cooldown');
+  if (s.healPct) ok(s.healPct > 0 && s.healPct <= 0.6, t + ' share of life');
   if (s.kind === 'summon') ok(SUMMONS[s.summon] && s.at === 'tile', t + ' summons ' + s.summon);
   if (s.kind === 'trap') ok(s.trap && s.trap.pow > 0 && s.at === 'tile' && (!s.trap.st || STATUS[s.trap.st[0]]), t + ' trap');
   if (s.kind === 'revive') ok(s.at === 'fallen' && s.pow > 0, t + ' stands up the fallen');
@@ -69,7 +99,7 @@ for (const s of [...Object.values(CLASSES).flatMap((C) => C.skills), ...Object.v
   if (s.dash) ok(s.dash === true || s.dash === 'behind', t + ' dash');
   if (s.hpCost) ok(s.hpCost > 0 && s.hpCost < 0.5, t + ' life cost');
 }
-for (const k in SUMMONS) { const d = SUMMONS[k]; ok(['phys', 'magic', 'heal'].includes(d.kind) && d.r[0] <= d.r[1], 'summon ' + k); }
+for (const k in SUMMONS) { const d = SUMMONS[k]; ok(['phys', 'magic', 'heal', 'buff'].includes(d.kind) && d.r[0] <= d.r[1] && (d.kind !== 'buff' || STATUS[d.st?.[0]]), 'summon ' + k); }
 for (const f of FOLK) {
   if (f.hero) ok(HEROES[f.hero], 'hero ' + f.hero);
   if (f.land) ok(REGIONS.some((R) => R.id === f.land), `${f.id} stands in a land there is (${f.land})`);
@@ -104,7 +134,8 @@ for (const id in LORD_KIT) {
 ok(new Set(RIVAL_NAMES).size === RIVAL_NAMES.length && RIVAL_NAMES.length >= 12, 'rival names');
 for (const id in STANCES) ok(['dmg', 'kill', 'heal', 'safe', 'ward', 'thrift'].every((k) => typeof STANCES[id][k] === 'number') && STANCES[id].desc, 'stance ' + id);
 ok(ERRAND_ORDER.length === Object.keys(ERRANDS).length && ERRAND_ORDER.every((k) => ERRANDS[k]), 'every errand has its place in the order');
-ok(DESTS.length === REGIONS.length + 2 && PURSES.length >= 3, 'somewhere to go and something to spend on');
+ok(DESTS.length === REGIONS.length + 2 && PURSES.length >= 2 && LOOTS.length >= 3 && NERVES.every((n) => n.elite > 0), 'somewhere to go, what the purse is for, what is picked up');
+ok(Object.keys(WHENS).length >= 5 && Object.keys(DOS).length >= 6 && Object.values(DOS).every((d) => d.name && d.desc), 'gambits');
 { const o = ordersOf({ orders: { prio: ['hunt', 'nonsense'], dest: 'nowhere' } }); ok(o.prio.length === ERRAND_ORDER.length && o.prio[0] === 'hunt' && o.dest === 'fair', 'orders mend themselves'); }
 ok(new Set(BOONS.map((b) => b.id)).size === BOONS.length && BOONS.every((b) => b.add || b.gold || b.consum), 'boons');
 for (const k of ['rout', 'ambush', 'courier', 'rescue', 'holdout', 'gate']) ok(GOALS[k], 'fight kind ' + k);
@@ -117,4 +148,52 @@ ok(STRAYS.length >= 3 && STRAYS.every((d) => d.name && d.cry && d.thanks && CLAS
   if (typeof v === 'string') ok(!(/velscour/i.test(v) && /tessariel/i.test(v)), 'a line names both V and T: ' + where);
   else if (v && typeof v === 'object') for (const k in v) both(v[k], where + '.' + k);
 })({ ...CAST, QUESTS, LORD_KIT }, 'data');
+// ---- levels to 200: the curve, the kit, the tree, the camp ----
+ok(MAX_LEVEL === 200, 'the cap is 200');
+for (let L = 1; L < MAX_LEVEL; L++) ok(xpNeed(L + 1) > xpNeed(L) && growth(L + 1) > growth(L), 'the curve climbs at ' + L);
+for (const d of DIFFS) ok(d.hp > 0 && d.atk > 0 && d.xp > 0 && d.desc, 'difficulty ' + d.id);
+for (const L of [1, 50, 100, 150, 200, 230]) for (let k = 0; k < ZOMBIES.length; k++) { const s = zombieStats(k, L); ok(s.hp > 0 && s.atk > 0 && s.xp > 0 && Number.isFinite(s.hp + s.atk + s.def + s.res), `${ZOMBIES[k].id} at ${L}`); }
+ok(zombieStats(0, 200).hp > zombieStats(0, 100).hp * 2 && zombieStats(0, 100).hp > zombieStats(0, 30).hp * 2, 'the dead get harder the further out');
+ok(TIERS.length >= 20 && TIERS[0].lvl === 1 && TIERS[TIERS.length - 1].lvl <= MAX_LEVEL && TIERS.every((t, i) => !i || (t.lvl > TIERS[i - 1].lvl && t.mult > TIERS[i - 1].mult)), 'gear tiers climb to the cap');
+ok(RARITY.length >= 6 && GEM_GRADES.length === GEM_LEVEL.length, 'rarities and gem grades');
+{ const it = makeItem('sword', 3, 2), was = itemStats(it).atk; ok(temper(it) && it.tier === 4 && itemStats(it).atk > was, 'a piece can be tempered up a tier'); }
+for (const L of [1, 60, 200]) { const l = rollLoot(L, Math.random, { sure: true, luck: 2 }); ok(l.items.length === 1 && l.gold > 0 && itemLevel(l.items[0]) <= L, 'loot at ' + L); }
+// everyone starts dressed for their level, with a bar of skills, and can wear what they are given
+for (const id of CLASS_IDS) for (const L of [1, 40, 120, 200]) {
+  const h = kitFor({ id: 't', cls: id, lvl: L, equip: {}, spells: [], tree: [STARTS[id]], pts: 0 }, L, 1);
+  ok(h.equip.weapon && h.equip.armor && h.equip.helm && (h.equip.ring1 || h.equip.amulet), `${id} at ${L} has a starter kit`);
+  for (const sl of SLOTS) if (h.equip[sl]) ok(canEquip(h, h.equip[sl]), `${id} at ${L} can wear their ${sl}`);
+}
+{ const s2 = newState({ name: 'T', cls: 'wizard', g: 'f' }), h = s2.heroes.lead;
+  ok(heroSkills(h).length === 1 && h.bar.length === 1, 'a new hero has one skill on the bar');
+  gainXp(h, 1e12); ok(h.lvl === MAX_LEVEL && knownSkills(h).length === 16 && heroSkills(h).length === BAR_SIZE, 'at the cap: sixteen known, eight on the bar');
+  ok(pointsLeft(h) === MAX_LEVEL - 1, 'a point a level'); grantPoints(h, 3); ok(pointsLeft(h) === MAX_LEVEL + 2, 'and what quests add');
+  const bare = heroStats(h).mag; autoBuild(h, CLASSES); ok(pointsLeft(h) === 0 && heroStats(h).mag > bare * 1.3, 'the tree makes a wizard a better one');
+  // an old save: no tree, no bar, no camp
+  const old = JSON.parse(JSON.stringify(s2)); for (const o of Object.values(old.heroes)) { delete o.tree; delete o.bar; delete o.pts; delete o.gambits; } delete old.camp; delete old.relics; delete old.opts;
+  migrate(old); ok(old.heroes.lead.tree.length === 1 && old.heroes.lead.bar.length === BAR_SIZE && old.relics === 0 && old.opts.diff === 'fair', 'an old save is given what it lacks'); }
+// the tree: one web, every class with a start, nothing cut off, every keystone a rule or a skill
+ok(NODES.length >= 400, `the tree has ${NODES.length} nodes`);
+ok(new Set(NODES.map((n) => n.id)).size === NODES.length, 'tree ids are their own');
+for (const id of [...CLASS_IDS, ...Object.keys(CLASSES)]) ok(STARTS[id] && NODE.get(STARTS[id]).kind === 'start', id + ' has a place to start on the tree');
+{ const seenN = new Set([NODES[0].id]), q = [NODES[0].id]; for (let i = 0; i < q.length; i++) for (const nb of ADJ.get(q[i])) if (!seenN.has(nb)) { seenN.add(nb); q.push(nb); }
+  ok(seenN.size === NODES.length, `the tree is one web (${seenN.size} of ${NODES.length} reached)`); }
+for (const n of NODES) {
+  ok(ADJ.get(n.id).length >= 1, 'no orphan: ' + n.id);
+  ok(n.name && Number.isFinite(n.x + n.y) && ['start', 'small', 'notable', 'keystone'].includes(n.kind), 'node ' + n.id);
+  if (n.ks) ok(KEYSTONES[n.ks], `keystone ${n.id} rule ${n.ks}`);
+  if (n.grant) ok(TREE_SKILLS[n.grant], `node ${n.id} teaches ${n.grant}`);
+  if (n.kind !== 'start') ok(n.ks || n.grant || Object.keys(n.add).length, 'node does something: ' + n.id);
+}
+for (const [a, b] of EDGES) ok(NODE.has(a) && NODE.has(b) && a !== b, `edge ${a} ${b}`);
+for (const k in KEYSTONES) ok(NODES.some((n) => n.ks === k), 'keystone on the tree: ' + k);
+for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is taught somewhere: ' + k);
+{ const h = { cls: 'ninja', lvl: 30, tree: [STARTS.ninja], pts: 0 }, far = pathTo(h, STARTS.wizard);
+  ok(far && far.length > 5 && allocate(h, far.slice(0, 3)) === 3 && !canRefund(h, h.tree[1]) && canRefund(h, h.tree[3]), 'paths, taking and giving back');
+  ok(treeSum(h.tree).add && pointsLeft(h) === 26, 'points are counted'); }
+// the camp
+{ const cs = { heroes: { a: { lvl: 50 } }, reserve: ['a'], kills: {} }; campDefaults(cs); ok(cs.relics === 0 && cs.exped.length === 0, 'camp defaults');
+  cs.camp = { whetstone: 2, cots: 1 }; const sum = campSum(cs); ok(sum.atkPct === 4 && sum.hpPct === 2, 'camp upgrades add up');
+  for (const E of EXPEDS) { const sp = expedSpoils(cs, { hero: 'a', id: E.id }); ok(sp.gold > 0 && (sp.gems.length || sp.items.length || sp.xp), 'expedition ' + E.id); }
+  for (const id in CAMP) ok(CAMP[id].max >= 1 && CAMP[id].desc(1), 'camp ' + id); }
 console.log(bad ? bad + ' FAILED' : 'all good'); process.exit(bad ? 1 : 0);

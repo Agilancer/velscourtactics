@@ -96,7 +96,7 @@ export const FOE_GEAR = {
   bone_knight: [['black_greataxe', 'bonecrown_mace']],
   red_knight: [['bloodfire_sword'], ['kite_palewyrm']],
   dread_knight: [['dusk_sword', 'sawback_sword', 'spiked_longsword'], ['kite_palewyrm']],
-  dread_lancer: [['silver_lance', 'violet_lance'], ['kite_palewyrm']],
+  dread_lancer: [['violet_lance'], ['kite_palewyrm']],
   possessed_knight: [['spiked_longsword', 'skull_mace', 'sawback_sword']],
   necro_lord: [['lichs_lantern', 'death_staff']],
   witch: [['gravecaller', 'bonelantern_staff']],

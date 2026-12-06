@@ -21,6 +21,16 @@ const BEDS = {
   hollow: [['wind_calm', 0.4], ['birds', 0.55], ['wind_forest', 0.12]],
   pines: [['wind_forest', 0.7], ['birds', 0.42], ['wind_calm', 0.12]],
   deep: [['wind_forest', 0.8], ['night', 0.7], ['wind_calm', 0.2]],
+  // the zones' (world/looks.js `bed`)
+  heights: [['wind_calm', 0.85], ['wind_forest', 0.25]],
+  waste: [['wind_calm', 0.7], ['cicadas', 0.2]],
+  fire: [['wind_calm', 0.4], ['fire_big', 0.3]],
+  sea: [['sea', 0.75], ['wind_calm', 0.4], ['rain_calm', 0.3]],
+  cave: [['cave_dark', 0.7], ['cave_drips', 0.35]],
+  drips: [['cave_drips', 0.65], ['grotto_stream', 0.35], ['cave_dark', 0.3]],
+  crypt: [['cave_deep', 0.65], ['torch', 0.2]],
+  forge: [['fire_big', 0.5], ['cave_deep', 0.45]],
+  void: [['cave_deep', 0.5], ['wind_calm', 0.3]],
 };
 // the fires about the Hollow: [loop, level, how far it's heard (tiles)], by building (or 'board')
 const FIRES = { forge: ['fire_big', 0.85, 13], inn: ['fire_medium', 0.8, 10], cottage: ['fire_small', 0.7, 8], board: ['torch', 0.55, 7] };

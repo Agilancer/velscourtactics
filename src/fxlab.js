@@ -182,7 +182,7 @@ const lab = window.lab = {
       // skills through Show, each with a caster and someone to take it: by class (who), by school (el), or a list (ids)
       let ids = o.ids || Object.keys(SKILLS).filter((id) => (o.who ? SKILLS[id].who === o.who : true) && (o.el ? (LOOK[id]?.el || SKILLS[id].el) === o.el : true));
       const all = ids; ids = all.slice(page * (o.per || 8), (page + 1) * (o.per || 8));
-      const at = this.grid(ids.length, o.cols || 4, 8.5, 7);
+      const at = this.grid(ids.length, o.cols || 4, 8.5, 11);
       ids.forEach((id, i) => { this.label(at[i], id); this.castAt(id, at[i], i * (o.stagger ?? 0)); });
       return Math.ceil(all.length / (o.per || 8));
     }

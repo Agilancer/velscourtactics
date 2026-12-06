@@ -180,11 +180,10 @@ crypt's sarcophagus. Still wanted: the townsfolk.
 
 1. The five named: `lisandra`, `homunculus`, `lily`, `jamie`, `stevie`.
 2. `zombie_shambler`, `zombie_gnawer`, `zombie_lurker`, `zombie_bonesack`, `zombie_brute`. **Done (section 12), and redone in the ornate look (the sixth batch).**
-   **Still to make (stand-ins in the game now):** the eight that walk the lands past the pines, `zombie_rimewalker`,
-   `zombie_driftling` (the White Waste), `zombie_husk`, `zombie_slinger` (the Red Badlands), `zombie_drowner`,
-   `zombie_leechmother` (the Drowned Fen), `zombie_cinder`, `zombie_slagback` (the Cinder Reach), and the four lords,
-   `zombie_warden`, `zombie_dryking`, `zombie_abbess`, `zombie_stoker` (about 1.7 tiles tall on a 1-tile footing).
-   Animation needs: the zombie set; `pounce` for the driftling, `sweep` for the warden.
+   The eight that walk the lands past the pines (`zombie_rimewalker`, `zombie_driftling`, `zombie_husk`,
+   `zombie_slinger`, `zombie_drowner`, `zombie_leechmother`, `zombie_cinder`, `zombie_slagback`) and the four lords
+   (`zombie_warden`, `zombie_dryking`, `zombie_abbess`, `zombie_stoker`) are **done** too. bm's monsters need no
+   making: section 12a.
 3. Four classes, both genders (eight bodies): `paladin`, `ranger`, `wizard`, `barbarian`.
 4. The ten weapons and the two shields.
 5. `wolf`, `skeleton`, `totem`, `turret`.
@@ -442,6 +441,68 @@ All five zombies are in: `zombie_shambler`, `zombie_gnawer`, `zombie_lurker`, `z
 Not made: `alert`, `rise`, the gnawer's four-limbed lope (the rig is a biped's; it sprints bent forward instead),
 the lurker's `play_dead` (it lies in the last frame of `dead`), the bonesack's `burst`. They have not been through the critics,
 and have only been looked at posed in the square, not in a fight.
+
+## 12a. bm's monsters, as brought over
+
+`python tools/bm/foes.py` brings bm's monsters over to `assets/models/foes/` and writes their manifest entries (88 keys:
+the nine kinds of the pines that came first, and the thirty below). Nothing here goes through Meshy: each file is bm's
+own body with its own clips, slimmed on the way by `tools/bm/slim.py` (colour maps to 2048 at most and normal maps to
+1024, both as JPEG; the roughness maps the game never reads to a few pixels; vertices that were stored twice welded;
+tracks that only hold the rest pose dropped). The rig and the clips are kept as they were. A second or third look of a
+kind is the same key with `_2`, `_3` after it, and a pack draws from all of them.
+
+What the script had to make or mend, so nobody mends it twice:
+
+- **The dragons** walk on a bone named `root`, so their entries say `"inPlace": "root"` (the loader holds that bone on
+  its tile instead of the hips). They keep 24 of bm's 61 clips; the abyssal mouth keeps 14 of 26.
+- **The abyssal mouth and the gravehart** came without a flinch: `hit` is the first third of a second of the death, out
+  and back. **The crab** came with neither a rest, a flinch nor a death: its `idle` is the start of its bite played
+  slowly out and back, its `death` is made (the legs fold and the shell drops), and its `hit` is cut from that.
+- **`zombie_girl_2`** (`zombie_child_4`) had its hips half a metre higher in the rig than its clips knew, and sank
+  through the floor to die: `rehip` in `foes.py` rescales the hips' travel.
+- **What they carry** is not in the file: `FOE_GEAR` in `src/data/gear.js` gives each armed kind a row of looks for the
+  right hand and one for the left arm.
+- **Left in bm:** `necromancer_f1` (a cross at her throat on an atlas too scattered to paint off), the goat men in
+  gold, the first werewolf and flesh spider that later ones replaced, `zombie_rig.glb` and `assets/monsters/necromancer`.
+
+The subject lines are in `tools/meshy/prompts.json` like any other kind's, for the day one of these is remade.
+
+| Key | bm's bodies | Height | States past the eight | Subject line |
+|---|---|---|---|---|
+| `zombie_kobold` to `_2` | kobold_1, kobold_3 | 1.3 | jump, pounce, slam, sweep, taunt, throw | A waist-high red-scaled kobold, a horned lizard head, a long tail, a patched leather hood and belt pouches, bandaged shins, clawed bare feet |
+| `zombie_kobold_armored` to `_3` | kobold_armored_1, kobold_armored_2, kobold_armored_3 | 1.4 | jump, pounce, slam, sweep, taunt, throw | A waist-high red-scaled kobold in mismatched steel plate too large for it, a horned lizard head, a spined tail, plain pauldrons with no device |
+| `zombie_child` to `_5` | zombie_boy_1, zombie_girl_1, zombie_boy_2, zombie_girl_2, zombie_boy_3 | 1.12 | jump, pounce, slam, sweep, taunt | A dead village child of about eight, grey skin, a torn linen smock and one wrapped foot, matted hair over the face, head hung, hands curled |
+| `zombie_mannequin` to `_3` | mannequin_1, mannequin_2, mannequin_3 | 1.75 | drag, jump, pounce, slam, sweep, taunt | A life-size wooden dressmaker's mannequin walking on jointed limbs, cracked varnish, ball joints at shoulder, elbow and knee, a blank face with no features, a pinned scrap of grey cloth |
+| `zombie_night_demon` to `_3` | night_demon_black, night_demon_blue, night_demon_red | 2.6 | drag, jump, pounce, slam, sweep, taunt | A tall gaunt winged demon, charcoal skin, long swept horns, tattered bat wings folded high, long clawed hands, a hollow ribcage, no eyes |
+| `zombie_goatman` to `_3` | goatman_bw, goatman_black, goatman_white | 2.2 | jump, pounce, slam, sweep, taunt | A tall goat-headed man, a black-and-white pelt, curled horns, hooved backward-bent legs, a hide loincloth and a rope belt of bones, broad bare chest |
+| `zombie_werebat` | werebat | 2.1 | jump, pounce, slam, sweep, taunt | A man-sized bat walking upright, dark brown fur, huge ears, wing membranes stretched from wrist to ankle, a short muzzle full of needle teeth, clawed feet |
+| `zombie_harpy_queen` | harpy_queen | 2.4 | jump, pounce, slam, sweep, taunt | A tall harpy matriarch, the grey torso of a woman on taloned bird legs, broad feathered wings for arms, a crest of long plumes, a collar of tarnished gold rings, no device |
+| `zombie_dragonling` to `_2` | dragonling_black, dragonling_undead | 1.6 | bite, breath, jump, pounce, slam, sweep, taunt | A man-sized young dragon walking upright, black scales, small wings, a ridged tail, a horned narrow head, long hind claws |
+| `zombie_bone_knight` | skeleton_knight_giant | 3.4 | guard, jump, pounce, slam, sweep, taunt | A giant skeleton in dented crimson plate, a bare skull with no helm, broad layered pauldrons, a split tasset skirt, plain armour with no device |
+| `zombie_red_knight` | plague_knight_red | 2.25 | guard, jump, pounce, slam, sweep, taunt | A tall knight in blood-red plate over a grey surcoat, a beaked plague-doctor helm with a wide brim, plain armour with no device, nothing painted on the cloth |
+| `zombie_dread_knight` to `_6` | velscour_knight_1, velscour_knight_2, velscour_knight_3, velscour_knight_4, velscour_knight_5, velscour_knight_6 | 2.05 | guard, jump, pounce, slam, sweep, taunt | A tall knight in black fluted plate, a horned close helm with no face showing, a torn dark red cloak and tabard with nothing painted on them, spiked pauldrons |
+| `zombie_dread_lancer` to `_3` | velscour_lancer, velscour_lancer_2, velscour_lancer_3 | 2.05 | guard, jump, pounce, slam, sweep, taunt | A tall knight in black fluted plate built to ride, a winged close helm, a long torn dark red cloak, a lance rest on the breastplate, nothing painted on the cloth |
+| `zombie_possessed_knight` to `_3` | possessed_knight_1, possessed_knight_2, possessed_knight_3 | 2.05 | guard, jump, pounce, slam, sweep, taunt | A young knight in dark steel plate with the helm lost, a bowl of dark hair, a slack pale face with white eyes, a torn grey cloak, plain armour with no device |
+| `zombie_necro_lord` to `_2` | necromancer_lord, necromancer_lord_2 | 2.3 | jump, pounce, slam, sweep, taunt, throw | A tall lord of the dead in black layered robes over tarnished mail, a crown of horn spikes on a deep hood, a gaunt grey face, bone clasps, long ringed fingers, no device |
+| `zombie_witch` to `_2` | necromancer_f2, necromancer_3 | 1.8 | jump, pounce, slam, sweep, taunt, throw | A gaunt pale woman in a long black gown and a deep hood, a bone-white face with dark eyes, a necklace of finger bones, long sleeves torn at the hem, no device |
+| `zombie_armored_giant` | plague_giant_armored | 3.4 | jump, pounce, slam, sweep, taunt | A giant fat corpse in rusted plate that no longer closes over its belly, the belly split and stitched, a pot helm with a slit, a ragged hide skirt, iron boots |
+| `zombie_worm` to `_2` | worm_1, worm_2 | 3.4 | bite, breath, burrow, emerge, pounce, revive, slam, sweep, taunt | A great pale burrowing worm reared up to twice a man's height, a ringed segmented body, a round mouth ringed with hooked mandibles, no eyes, earth clinging to its hide |
+| `zombie_flesh_demon` | flesh_spider_demon | 2.3 | bite, jump, pounce, slam, sweep, taunt | A horse-sized spider of raw pink flesh, a swollen stitched abdomen, a cluster of blind eyes, eight long jointed legs ending in bone hooks, dripping fangs |
+| `zombie_ghoul` to `_6` | ghoul_1, ghoul_2, ghoul_3, ghoul_4, ghoul_5, ghoul_6 | 1.75 | bite, crawl, drag, fall, pounce, revive, slam, sweep, taunt | A risen villager long in the ground, grey flesh open to the ribs, the rags of work clothes, bare feet, a hunched back, arms reaching |
+| `zombie_ogre` | ogre | 2.9 | bite, crawl, drag, fall, pounce, revive, slam, sweep, taunt | A huge dead ogre, pale grey skin, a bald scarred head, a pot belly, a single leather pauldron and a kilt of hides, bare feet, hands like shovels |
+| `zombie_evil_wizard` to `_3` | evil_wizard, magus_necromancer, zombie_necromancer | 1.85 | crawl, fall, guard, pounce, slam, sweep, taunt, tend, throw | A gaunt old wizard in a tattered black hooded robe, a long grey beard, a belt of pouches and small skulls, long thin hands, a plain dark stole with no marks on it |
+| `zombie_abyssal_mouth` | abyssal_mouth | 3.6 | bite, drag, hover, jump, pounce, slam, sweep, taunt | A very tall thin robed figure whose face is a vertical mouth from brow to chin, a ring of dark iron floating over the head, long ragged sleeves, grey hands with too many joints |
+| `zombie_bone_hydra` | bone_hydra | 3.2 | bite, breath, breath2, breath3, charge, jump, pounce, slam, stalk, sweep, taunt | A three-headed hydra made of yellowed bone, horned skulls on long vertebral necks, a ribcage body on four clawed legs, a spiked tail, strips of red sinew between the bones |
+| `zombie_gravehart` | gravehart | 2.6 | bite, charge, jump, lope, pounce, slam, stalk, sweep, taunt | A great dead stag-wolf, grey shaggy pelt over an open ribcage, a wolf's jaw, tall gilded antlers, human skulls hung from its flanks on red cords, clawed paws |
+| `zombie_crab` | crab | 1.1 | bite, jump, pounce, slam, stalk, sweep, taunt | A waist-high carrion crab, a rust-red knobbled shell, a round mouth of ringed teeth across the front, six bone-coloured scythe legs |
+| `zombie_dragon_black` | dragon_black | 3.2 | bite, breath, breath2, buffet, fall, guard, hover, jump, land, pounce, revive, slam, spin, stunned, sweep, taunt | A great black dragon on four legs, wide wings, a long neck, a crown of swept horns, a spined back and tail, dull red under the wings |
+| `zombie_dragon_green` | dragon_green | 3.2 | bite, breath, breath2, buffet, fall, guard, hover, jump, land, pounce, revive, slam, spin, stunned, sweep, taunt | A great green dragon on four legs, wide wings, a long neck, a crown of swept horns, a spined back and tail, moss-dark scales |
+| `zombie_dragon_red` | dragon_red | 3.2 | bite, breath, breath2, buffet, fall, guard, hover, jump, land, pounce, revive, slam, spin, stunned, sweep, taunt | A great red dragon on four legs, wide wings, a long neck, a crown of swept horns, a spined back and tail, ember-bright under the scales |
+| `zombie_dragon_undead` | dragon_undead | 3.2 | bite, breath, breath2, buffet, fall, guard, hover, jump, land, pounce, revive, slam, spin, stunned, sweep, taunt | A great dragon long dead on four legs, grey hide rotted to the bone along the ribs and wings, holes in the wing membrane, a horned skull with empty sockets |
+
+The big ones (the bone knight, the armoured giant, the worm, the ogre, the bosses) stand on one tile like everyone else
+and are drawn at their height; in `enemies.js` they carry `huge` (or `boss`, `lord`), which is the flag for a body that
+is not shoved about.
 
 ## 12. Making a model from nothing: the Meshy route
 
