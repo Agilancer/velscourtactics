@@ -53,15 +53,17 @@ export const SHIELDS = { paladin: 'kite', dragon_knight: 'kite', death_knight: n
 const poolKind = (kind, cls) => (kind === 'spear' && cls === 'lancer' ? 'lance' : kind);
 
 // Picks an item's look when it's made. r: a random function.
+// Which of the five rows of looks a tier wears: the first five their own, the sixteen past them the upper three in turn.
+export const lookRow = (tier) => { const t = tier || 0; return t < 5 ? t : 2 + (t - 5) % 3; };
 export function rollLook(kind, tier, r = Math.random) {
-  const row = GEAR[kind]?.[Math.min(4, tier || 0)];
+  const row = GEAR[kind]?.[lookRow(tier)];
   return row ? row[Math.floor(r() * row.length)] : null;
 }
 
 // The look an item shows (in the hand of `cls`, if given): its own if it rolled one that fits, else its pool's first.
 export function gearId(it, cls) {
   if (!it) return null;
-  const k = poolKind(it.kind, cls), row = GEAR[k]?.[Math.min(4, it.tier || 0)];
+  const k = poolKind(it.kind, cls), row = GEAR[k]?.[lookRow(it.tier)];
   if (!row) return null;
   return it.look && GEAR[k].some((r) => r.includes(it.look)) ? it.look : row[0];
 }
@@ -77,7 +79,7 @@ export function lookFor(it, cls) {
 export function shieldFor(cls, tier = 0, seed = 0) {
   const kind = SHIELDS[cls];
   if (!kind) return null;
-  const row = GEAR[kind][Math.min(4, tier)];
+  const row = GEAR[kind][lookRow(tier)];
   return LOOKS[row[Math.abs(seed) % row.length]];
 }
 

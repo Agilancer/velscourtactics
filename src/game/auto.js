@@ -119,7 +119,6 @@ export class Auto {
       if (!this.goal) { g.ui.setAuto('Nothing left to do'); this.failT = 3; return null; }
       g.ui.setAuto(this.goal.why, this.goal.detail);
       if (this.said !== this.goal.why + this.goal.detail) { this.said = this.goal.why + this.goal.detail; g.ui.chat.line('auto', '', `${this.goal.why}${this.goal.detail ? ': ' + this.goal.detail : ''}.`); }
-      g.autoEquip();
     }
     if (!this.path.length) {
       const goal = this.goal; this.goal = null;

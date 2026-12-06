@@ -11,11 +11,21 @@
 // push / pull (tiles), chain (jumps on to that many more), execute (double on anyone under that share of life),
 // delay (puts their turn back), tempo (brings an ally's forward), trap ({ kind, pow, el, aoe, st }), hpCost
 // (a share of the user's own life), allyHeal, rage, summon.
+// From level 18 on (MORE, below) a skill may also: leave ground that works on whoever starts a turn there
+// (`zone: { el, turns, r, pow, st, heal }`), raise a wall (kind 'wall', `wall: { n, turns }`), lay a shield that soaks
+// harm (`shield`: its strength against the caster's own), leave a mark that bursts some turns on (`mark: [turns, pow]`),
+// draw everyone near the aimed tile in before it lands (`pullAll`: how far out), run the whole field in a line
+// (`beam`, with shape 'line'), jump to a tile and land hard (`leap`), be held a turn and land the next for more
+// (`charge`: how many times as hard), strike a second time at a share of the first (`echo`), mend a share of the
+// target's own life (`healPct`), take turns to come back (`cd`), build a class's points (`build`) or spend them all
+// for a quarter more each (`spend`).
 // anim (optional) names the skill's own animation; a model without it plays 'cast' or 'attack'.
 
 const S = (id, name, lvl, cost, r, aoe, at, kind, pow, x, desc) => ({ id, name, lvl, cost, r, aoe, at, kind, pow, ...x, desc });
 
-export const SKILL_LEVELS = [1, 2, 3, 4, 6, 8, 10, 13];
+export const SKILL_LEVELS = [1, 2, 3, 4, 6, 8, 10, 13, 18, 24, 32, 42, 55, 70, 90, 115];
+/** How many skills a hero takes into a fight (party.js: the bar). They come to know twice that. */
+export const BAR_SIZE = 8;
 
 export const CLASSES = {
   paladin: {
@@ -170,7 +180,7 @@ export const CLASSES = {
   },
   bard: {
     name: 'Bard', color: '#ff6a8a', primary: 'dex', attrs: [16, 26, 20, 18], life: [55, 6], mana: [40, 3],
-    weapon: ['lute'], armor: 'leather', move: 4, jump: 2, role: 'Songs that mend and embolden', basicAnim: 'strum', basic: 'mag',
+    weapon: ['lute'], armor: 'leather', move: 4, jump: 2, role: 'Songs that mend and embolden', basicAnim: 'strum', basic: 'mag', points: 'cadence',
     desc: 'A roguish minstrel whose songs empower allies, whose chords shatter bone, and whose knives never miss.',
     skills: [
       S('plucked_note', 'Plucked Note', 1, 4, [1, 4], 0, 'enemy', 'magic', 1.25, { anim: 'strum' }, 'One note, sharpened.'),
@@ -261,7 +271,7 @@ export const CLASSES = {
   // The tactics game's own: bm has three of them walking about and VELSCOUR none.
   ninja: {
     name: 'Ninja', color: '#9a8ac8', primary: 'dex', attrs: [18, 30, 16, 14], life: [52, 6], mana: [32, 2.5],
-    weapon: ['dagger'], armor: 'leather', move: 5, jump: 3, role: 'Blade in the back, then gone', basicAnim: 'slash',
+    weapon: ['dagger'], armor: 'leather', move: 5, jump: 3, role: 'Blade in the back, then gone', basicAnim: 'slash', points: 'combo',
     desc: 'A quiet killer in dark cloth. Stars from the hand, smoke underfoot, a step through the shadows and a knife already moving.',
     skills: [
       S('throwing_stars', 'Throwing Stars', 1, 4, [1, 4], 0, 'enemy', 'phys', 0.5, { hits: 3, anim: 'stars' }, 'Three of them, thrown flat, one for each thing the ninja dislikes about you.'),
@@ -292,6 +302,191 @@ export const CLASSES = {
   },
 };
 
+// ---- the second eight: levels 18 to 115. A hero comes to know sixteen and takes eight into a fight (the bar). ----
+const MORE = {
+  paladin: [
+    S('holy_shield', 'Holy Shield', 18, 14, [0, 3], 0, 'ally', 'buff', 0, { st: ['guard', 2, 1], shield: 1.6, anim: 'bless' }, 'A plate of light over one friend. It soaks harm first, and they take less while it holds.'),
+    S('crusaders_charge', 'Crusader’s Charge', 24, 14, [2, 4], 0, 'enemy', 'phys', 1.7, { el: 'holy', dash: true, st: ['stun', 1, 0.4], anim: 'charge' }, 'Runs one of them down behind the shield. They may not get up at once.'),
+    S('sanctuary', 'Sanctuary', 32, 20, [0, 3], 1, 'ally', 'heal', 1.1, { zone: { el: 'holy', turns: 3, r: 1, pow: 0.6, heal: true }, anim: 'bless' }, 'Mends those standing there and hallows the ground for three turns. Friends who start a turn on it are mended again.'),
+    S('conviction', 'Conviction', 42, 16, [1, 4], 1, 'enemy', 'debuff', 0, { st: ['curse', 3, 1], st2: ['weaken', 2, 0.7], anim: 'smite' }, 'A sentence read aloud. Their guard fails and their arms weaken.'),
+    S('fist_of_heavens', 'Fist of the Heavens', 55, 24, [1, 5], 0, 'enemy', 'magic', 1.5, { el: 'holy', chain: 4, st: ['shock', 2, 0.6], anim: 'bolt' }, 'Lightning out of a clear sky. It strikes one and jumps to four more.'),
+    S('guardian_angel', 'Guardian Angel', 70, 30, [0, 4], 0, 'ally', 'buff', 0, { st: ['undying', 2, 1], shield: 1.2, cd: 6, anim: 'bless' }, 'For two turns the friend it is cast on cannot be brought below one life.'),
+    S('solar_hammer', 'Solar Hammer', 90, 34, [1, 5], 1, 'enemy', 'magic', 1.4, { el: 'holy', charge: 2.3, st: ['blind', 2, 0.7], anim: 'smite' }, 'Raises the hammer and holds it. Next turn it falls for more than twice the harm and blinds whoever is left standing.'),
+    S('avatar_of_dawn', 'Avatar of Dawn', 115, 40, [0, 0], 2, 'self', 'buff', 0, { st: ['might', 4, 1], st2: ['regen', 4, 1], shield: 1, cd: 8, anim: 'wave' }, 'Everyone near is emboldened, mending and shielded for four turns.'),
+  ],
+  ranger: [
+    S('poison_ivy_shot', 'Ivy Shot', 18, 9, [2, 6], 0, 'enemy', 'phys', 1.2, { el: 'poison', st: ['poison', 3, 1], st2: ['root', 1, 0.5], anim: 'shoot' }, 'An arrow wound with poison ivy. It poisons, and the vine may hold them where they stand.'),
+    S('entangling_roots', 'Entangling Roots', 24, 12, [2, 5], 1, 'enemy', 'debuff', 0, { st: ['root', 2, 0.9], st2: ['bleed', 3, 0.6], anim: 'call' }, 'Roots come up through the ground and hold everyone in the circle. The thorns cut.'),
+    S('sniper_shot', 'Sniper Shot', 32, 14, [3, 8], 0, 'enemy', 'phys', 1.5, { charge: 2.2, anim: 'shoot' }, 'Takes aim for a whole turn. The arrow is loosed on the next, for more than twice the harm.'),
+    S('explosive_trap', 'Explosive Trap', 42, 14, [1, 3], 0, 'tile', 'trap', 0, { trap: { kind: 'phys', pow: 2, el: 'fire', aoe: 1, st: ['burn', 2, 1] }, anim: 'plant' }, 'A charge under the leaves. It takes whoever treads on it and whoever is standing beside them.'),
+    S('strafe', 'Strafe', 55, 16, [2, 6], 0, 'enemy', 'phys', 0.75, { hits: 2, chain: 2, anim: 'volley' }, 'Two arrows at one of them, and each goes on to two more.'),
+    S('great_wolf', 'Great Wolf', 70, 24, [1, 2], 0, 'tile', 'summon', 0, { summon: 'dire_wolf', anim: 'call' }, 'The pack leader answers. It is bigger than the first wolf and its bite bleeds.'),
+    S('arrow_storm', 'Arrow Storm', 90, 30, [2, 7], 2, 'enemy', 'phys', 1.5, { zone: { el: 'phys', turns: 2, r: 2, pow: 0.6 }, cd: 3, anim: 'volley' }, 'A volley over a wide patch of ground, and arrows keep falling there for two turns.'),
+    S('starlight_arrow', 'Starlight Arrow', 115, 36, [1, 8], 0, 'enemy', 'phys', 2.2, { el: 'arcane', shape: 'line', beam: true, cd: 4, anim: 'shoot' }, 'One arrow that does not stop. It passes through everything in its line to the edge of the field.'),
+  ],
+  wizard: [
+    S('fire_wall', 'Fire Wall', 18, 14, [1, 4], 1, 'enemy', 'magic', 0.8, { el: 'fire', zone: { el: 'fire', turns: 3, r: 1, pow: 0.7, st: ['burn', 2, 1] }, anim: 'wave' }, 'Sets the ground alight for three turns. Whoever starts a turn in it burns.'),
+    S('ice_wall', 'Ice Wall', 24, 12, [1, 4], 0, 'tile', 'wall', 0, { el: 'cold', wall: { n: 3, turns: 3 }, anim: 'wave' }, 'Three tiles of solid ice across their way. Nothing walks through it for three turns.'),
+    S('frozen_orb', 'Frozen Orb', 32, 18, [1, 5], 1, 'enemy', 'magic', 1.3, { el: 'cold', st: ['freeze', 1, 0.45], anim: 'bolt' }, 'A ball of hard cold that bursts among them. Some of them freeze solid for a turn.'),
+    S('static_field', 'Static Field', 42, 18, [0, 0], 2, 'self', 'magic', 1, { el: 'storm', st: ['shock', 3, 1], anim: 'wave' }, 'Charges the air round the caster. Everything near is shocked: slower, and easier to hurt with spells.'),
+    S('disintegrate', 'Disintegrate', 55, 26, [1, 7], 0, 'enemy', 'magic', 1.7, { el: 'arcane', shape: 'line', beam: true, anim: 'bolt' }, 'A beam through everything in its line, to the edge of the field. Walls do not stop it.'),
+    S('combustion', 'Combustion', 70, 30, [1, 5], 1, 'enemy', 'magic', 1.6, { el: 'fire', echo: 0.5, st: ['burn', 2, 0.8], anim: 'meteor' }, 'A burst of flame, and a second burst half as strong a moment after.'),
+    S('deep_freeze', 'Deep Freeze', 90, 30, [1, 5], 1, 'enemy', 'debuff', 0, { el: 'cold', st: ['freeze', 2, 0.8], cd: 5, anim: 'wave' }, 'Freezes everyone in the circle solid for two turns. A plain blow on a frozen body shatters the ice.'),
+    S('armageddon', 'Armageddon', 115, 48, [2, 6], 3, 'enemy', 'magic', 1.6, { el: 'fire', charge: 2, zone: { el: 'fire', turns: 2, r: 2, pow: 0.5, st: ['burn', 2, 1] }, cd: 6, anim: 'meteor' }, 'Called down this turn, it lands the next: fire over a great circle, twice as hard, and the ground burns after.'),
+  ],
+  necromancer: [
+    S('skeletal_mage', 'Skeletal Mage', 18, 16, [1, 2], 0, 'tile', 'summon', 0, { summon: 'skel_mage', anim: 'raise' }, 'Raises a skeleton that throws shadow from four tiles off.'),
+    S('bone_prison', 'Bone Prison', 24, 12, [1, 5], 0, 'enemy', 'debuff', 0, { st: ['root', 2, 1], st2: ['silence', 2, 0.8], anim: 'raise' }, 'A cage of ribs round one of them. It cannot move, and may not be able to cast.'),
+    S('plague_cloud', 'Plague Cloud', 32, 18, [1, 5], 1, 'enemy', 'magic', 0.7, { el: 'poison', zone: { el: 'poison', turns: 3, r: 1, pow: 0.6, st: ['poison', 3, 1] }, anim: 'curse' }, 'A cloud that hangs over the ground for three turns. Whoever starts a turn in it is hurt and poisoned.'),
+    S('terror', 'Terror', 42, 18, [1, 4], 1, 'enemy', 'debuff', 0, { st: ['fear', 2, 0.8], anim: 'curse' }, 'Shows them what is coming. Those it takes run from the party instead of fighting, for two turns.'),
+    S('life_tap', 'Life Tap', 55, 14, [1, 5], 0, 'enemy', 'magic', 1.6, { el: 'blood', drain: 0.8, hpCost: 0.08, anim: 'bolt' }, 'Pays in blood to open the vein. Most of the harm it does comes back as life.'),
+    S('bone_storm', 'Bone Storm', 70, 28, [0, 0], 2, 'self', 'magic', 1.5, { el: 'shadow', st: ['bleed', 3, 1], self: ['thorns', 3, 1], anim: 'wave' }, 'Bone shards circle the caster and cut everything near. For three turns, whoever strikes the caster up close is cut in return.'),
+    S('grave_warband', 'Skeletal Reaver', 90, 34, [1, 2], 0, 'tile', 'summon', 0, { summon: 'reaver', anim: 'raise' }, 'Raises a tall skeleton with a two-handed blade. It hits hard and draws the dead to it.'),
+    S('army_of_the_dead', 'Army of the Dead', 115, 46, [1, 6], 2, 'enemy', 'magic', 2, { el: 'shadow', mark: [2, 1.6], cd: 6, anim: 'raise' }, 'Hands come up through the ground over a wide circle. Everyone they catch is hurt now, and marked to be hurt again in two turns.'),
+  ],
+  barbarian: [
+    S('cleave', 'Cleave', 18, 25, [1, 2], 0, 'enemy', 'phys', 1.3, { shape: 'cone', anim: 'swing' }, 'A wide cut through everything in front.'),
+    S('war_cry', 'War Cry', 24, 20, [0, 0], 2, 'self', 'debuff', 0, { st: ['weaken', 2, 1], st2: ['fear', 1, 0.6], anim: 'taunt' }, 'Everything near is weakened, and some of them run.'),
+    S('furious_charge', 'Furious Charge', 32, 25, [2, 5], 0, 'enemy', 'phys', 1.6, { dash: true, push: 1, anim: 'charge' }, 'Runs five tiles and hits one of them hard enough to send it back a step.'),
+    S('bloodlust', 'Bloodlust', 42, 30, [0, 0], 0, 'self', 'buff', 0, { st: ['berserk', 4, 1], anim: 'taunt' }, 'For four turns: a third more harm dealt, a fifth more taken.'),
+    S('leap_attack', 'Leap Attack', 55, 40, [2, 5], 1, 'tile', 'phys', 1.7, { leap: true, st: ['stun', 1, 0.3], anim: 'leap' }, 'Jumps to an open tile and comes down on everything beside it.'),
+    S('rallying_cry', 'Rallying Cry', 70, 40, [0, 0], 2, 'self', 'heal', 0, { healPct: 0.22, cd: 4, anim: 'taunt' }, 'Everyone near gets back a fifth of their life.'),
+    S('massacre', 'Massacre', 90, 60, [1, 1], 0, 'enemy', 'phys', 0.7, { hits: 5, execute: 0.3, anim: 'whirl' }, 'Five cuts on one body. Each is doubled once it is under a third of its life.'),
+    S('worldsplitter', 'Worldsplitter', 115, 80, [1, 6], 0, 'enemy', 'phys', 2.4, { shape: 'line', beam: true, st: ['stun', 1, 0.5], cd: 4, anim: 'slam' }, 'Splits the ground in a line to the edge of the field. Everything on the line is struck, and half are stunned.'),
+  ],
+  dragoon: [
+    S('sweeping_lance', 'Sweeping Lance', 18, 10, [1, 2], 0, 'enemy', 'phys', 1.3, { shape: 'cone', anim: 'thrust' }, 'The lance swung flat through everything in front.'),
+    S('spearstep', 'Spearstep', 24, 12, [2, 4], 0, 'enemy', 'phys', 1.4, { dash: 'behind', anim: 'thrust' }, 'Vaults over one of them and strikes from behind.'),
+    S('lance_barrier', 'Lance Barrier', 32, 12, [0, 0], 0, 'self', 'buff', 0, { st: ['counter', 3, 1], st2: ['thorns', 3, 1], anim: 'guard_up' }, 'The lance turned in a guard. For three turns close blows are answered, and cost the striker.'),
+    S('spear_rain', 'Spear Rain', 42, 20, [2, 5], 2, 'enemy', 'phys', 1.3, { anim: 'leap' }, 'Spears thrown high, coming down over a wide circle.'),
+    S('storm_dive', 'Storm Dive', 55, 24, [2, 6], 1, 'tile', 'phys', 1.8, { el: 'storm', leap: true, st: ['shock', 2, 0.8], anim: 'leap' }, 'Jumps to an open tile and lands with lightning. Everything beside it is struck and shocked.'),
+    S('draconic_roar', 'Draconic Roar', 70, 24, [0, 0], 2, 'self', 'debuff', 0, { st: ['curse', 3, 1], st2: ['fear', 1, 0.7], anim: 'breath' }, 'Their guard drops, and most of them run for a turn.'),
+    S('dragonfall', 'Dragonfall', 90, 34, [2, 7], 2, 'tile', 'phys', 2, { el: 'fire', leap: true, zone: { el: 'fire', turns: 2, r: 1, pow: 0.5, st: ['burn', 2, 1] }, cd: 4, anim: 'leap' }, 'Falls from a great height onto an open tile. Everything within two tiles is struck, and the ground burns after.'),
+    S('gungnir', 'Gungnir', 115, 38, [1, 8], 0, 'enemy', 'phys', 2.6, { shape: 'line', beam: true, cd: 4, anim: 'thrust' }, 'The lance, thrown. It goes through everything in its line to the edge of the field.'),
+  ],
+  totem_master: [
+    S('stoneclaw_totem', 'Stoneclaw Totem', 18, 14, [1, 3], 0, 'tile', 'summon', 0, { summon: 'totem_stone', anim: 'plant' }, 'A stone post that draws the dead to itself and takes a great deal of breaking.'),
+    S('lava_burst', 'Lava Burst', 24, 14, [1, 5], 0, 'enemy', 'magic', 1.7, { el: 'fire', st: ['burn', 2, 0.7], anim: 'bolt' }, 'Molten rock thrown at one of them.'),
+    S('spirit_shield', 'Spirit Shield', 32, 18, [0, 3], 1, 'ally', 'buff', 0, { st: ['regen', 3, 1], shield: 1.4, anim: 'bless' }, 'The ancestors stand round a friend and whoever is beside them: a shield, and mending for three turns.'),
+    S('earthen_wall', 'Earthen Wall', 42, 16, [1, 4], 0, 'tile', 'wall', 0, { wall: { n: 3, turns: 4 }, anim: 'slam' }, 'Three tiles of raised earth. Nothing walks through for four turns.'),
+    S('storm_lattice', 'Storm Lattice', 55, 24, [1, 5], 0, 'enemy', 'magic', 1.3, { el: 'storm', chain: 4, st: ['shock', 2, 0.7], anim: 'bolt' }, 'Lightning that strikes one and jumps to four more, shocking them.'),
+    S('windfury_totem', 'Windfury Totem', 70, 26, [1, 3], 0, 'tile', 'summon', 0, { summon: 'totem_wind', anim: 'plant' }, 'A carved post that hastens whichever friend is nearest, turn after turn.'),
+    S('rebirth', 'Rebirth', 90, 34, [1, 4], 0, 'fallen', 'revive', 0.6, { cd: 5, anim: 'bless' }, 'Calls a fallen friend back from four tiles off, with most of their life.'),
+    S('ancestral_wrath', 'Ancestral Wrath', 115, 44, [1, 6], 2, 'enemy', 'magic', 2, { el: 'light', mark: [2, 1.5], cd: 5, anim: 'slam' }, 'The ancestors strike a wide circle now, and mark everyone in it to be struck again in two turns.'),
+  ],
+  death_knight: [
+    S('chains_of_ice', 'Chains of Ice', 18, 10, [1, 4], 0, 'enemy', 'magic', 0.8, { el: 'cold', st: ['root', 2, 0.9], st2: ['slow', 3, 1], anim: 'cast' }, 'Frozen chains round the legs. It cannot move for two turns and is slow after.'),
+    S('plague_strike', 'Plague Strike', 24, 12, [1, 1], 0, 'enemy', 'phys', 1.4, { el: 'poison', st: ['poison', 3, 1], st2: ['weaken', 2, 0.6], anim: 'swing' }, 'A cut that poisons and may weaken.'),
+    S('anti_magic_shell', 'Anti-Magic Shell', 32, 16, [0, 0], 0, 'self', 'buff', 0, { st: ['guard', 2, 1], shield: 2, anim: 'guard_up' }, 'A heavy shield over the knight alone. It soaks twice what most shields do.'),
+    S('defile', 'Defile', 42, 20, [0, 0], 2, 'self', 'magic', 0.9, { el: 'shadow', zone: { el: 'shadow', turns: 3, r: 2, pow: 0.6, st: ['curse', 2, 1] }, anim: 'wave' }, 'Fouls the ground round the knight for three turns. Whoever of theirs starts a turn on it is hurt and cursed.'),
+    S('death_strike', 'Death Strike', 55, 22, [1, 1], 0, 'enemy', 'phys', 1.9, { el: 'blood', drain: 0.6, anim: 'smite' }, 'A heavy blow. More than half the harm it does comes back as life.'),
+    S('gorefiends_grasp', 'Gorefiend’s Grasp', 70, 28, [1, 5], 1, 'enemy', 'magic', 0.9, { el: 'shadow', pullAll: 3, st: ['slow', 2, 1], anim: 'cast' }, 'Everything within three tiles of the aimed spot is dragged in to it, then struck and slowed.'),
+    S('soul_reaper', 'Soul Reaper', 90, 30, [1, 1], 0, 'enemy', 'phys', 2.2, { el: 'shadow', execute: 0.35, mark: [2, 1.2], anim: 'smite' }, 'Doubled on anything under a third of its life. Whatever lives through it is marked, and the mark bursts in two turns.'),
+    S('apocalypse', 'Apocalypse', 115, 44, [0, 0], 3, 'self', 'magic', 2, { el: 'cold', st: ['freeze', 1, 0.5], cd: 6, anim: 'wave' }, 'Winter out to three tiles in every direction. Half of what it touches freezes solid.'),
+  ],
+  arcane_sorcerer: [
+    S('arcane_orb', 'Arcane Orb', 18, 14, [1, 5], 1, 'enemy', 'magic', 1.3, { el: 'arcane', anim: 'bolt' }, 'A slow bright sphere that bursts where it is sent.'),
+    S('celestial_mirror', 'Celestial Mirror', 24, 14, [0, 0], 0, 'self', 'buff', 0, { st: ['thorns', 3, 1], shield: 1.8, anim: 'bless' }, 'A shield of starlight. While it lasts, whoever strikes her up close takes a share of the blow.'),
+    S('pulsar', 'Pulsar', 32, 20, [1, 7], 0, 'enemy', 'magic', 1.6, { el: 'arcane', shape: 'line', beam: true, anim: 'bolt' }, 'A beam through everything in its line, to the edge of the field.'),
+    S('eclipse', 'Eclipse', 42, 20, [1, 5], 2, 'enemy', 'debuff', 0, { st: ['blind', 2, 0.9], st2: ['curse', 2, 0.6], anim: 'wave' }, 'The light goes out over a wide circle. Those in it miss half their blows, and their guard may fail.'),
+    S('comet', 'Comet', 55, 26, [2, 7], 1, 'enemy', 'magic', 1.5, { el: 'arcane', charge: 2.2, anim: 'meteor' }, 'Called this turn, it lands the next for more than twice the harm.'),
+    S('singularity', 'Singularity', 70, 30, [2, 5], 1, 'enemy', 'magic', 1.3, { el: 'arcane', pullAll: 3, st: ['root', 1, 1], anim: 'wave' }, 'Everything within three tiles is drawn in to the aimed spot, struck, and held there a turn.'),
+    S('neutron_star', 'Neutron Star', 90, 34, [1, 5], 2, 'enemy', 'magic', 1, { el: 'arcane', zone: { el: 'arcane', turns: 3, r: 2, pow: 0.8, st: ['slow', 2, 1] }, anim: 'meteor' }, 'A small star set over the field for three turns. Whoever starts a turn under it is burned and slowed.'),
+    S('big_bang', 'Big Bang', 115, 50, [0, 0], 3, 'self', 'magic', 2.4, { el: 'arcane', push: 2, cd: 6, anim: 'meteor' }, 'Everything within three tiles is struck and thrown two tiles back.'),
+  ],
+  carrion_witch: [
+    S('locust_swarm', 'Locust Swarm', 18, 14, [1, 5], 1, 'enemy', 'magic', 0.8, { el: 'poison', zone: { el: 'poison', turns: 3, r: 1, pow: 0.6, st: ['poison', 3, 1] }, anim: 'wave' }, 'Locusts settle on a patch of ground for three turns. Whoever starts a turn among them is bitten and poisoned.'),
+    S('withering_hex', 'Withering Hex', 24, 12, [1, 5], 0, 'enemy', 'debuff', 0, { st: ['silence', 3, 0.9], st2: ['weaken', 3, 1], anim: 'hex' }, 'One of them is weakened, and for three turns can do nothing but plain blows.'),
+    S('feather_blades', 'Feather Blades', 32, 16, [1, 3], 0, 'enemy', 'magic', 1.3, { el: 'shadow', shape: 'cone', st: ['bleed', 3, 0.9], anim: 'wave' }, 'A fan of black feathers, each with an edge.'),
+    S('mass_hysteria', 'Mass Hysteria', 42, 24, [1, 5], 1, 'enemy', 'debuff', 0, { st: ['charm', 2, 0.6], cd: 5, anim: 'hex' }, 'Those it takes turn on their own side for two turns.'),
+    S('blood_hex', 'Blood Hex', 55, 22, [1, 5], 0, 'enemy', 'debuff', 0, { st: ['curse', 3, 1], mark: [2, 2.6], anim: 'hex' }, 'A curse now, and a mark that bursts in two turns for heavy harm.'),
+    S('witchs_cauldron', 'Witch’s Cauldron', 70, 28, [1, 4], 2, 'enemy', 'magic', 0.9, { el: 'poison', zone: { el: 'poison', turns: 4, r: 2, pow: 0.7, st: ['weaken', 2, 1] }, anim: 'curse' }, 'The cauldron is tipped over a wide circle. For four turns the ground hurts and weakens whoever starts a turn on it.'),
+    S('night_wings', 'Night Wings', 90, 28, [2, 6], 1, 'tile', 'magic', 1.5, { el: 'shadow', blink: true, st: ['fear', 1, 0.6], anim: 'wave' }, 'Crosses the field as a flock and lands among them. Those beside her are struck, and some run.'),
+    S('moonfall', 'Moonfall', 115, 46, [2, 6], 2, 'enemy', 'magic', 2.2, { el: 'shadow', echo: 0.4, st: ['curse', 3, 1], cd: 5, anim: 'meteor' }, 'The moon comes down on a wide circle, and a lesser fall follows it.'),
+  ],
+  bard: [
+    S('dirge_of_sorrow', 'Dirge of Sorrow', 18, 12, [0, 0], 2, 'self', 'debuff', 0, { st: ['weaken', 3, 1], st2: ['slow', 2, 0.8], anim: 'ballad' }, 'A slow sad tune. Everything near is weakened and most of it is slowed.'),
+    S('power_chord', 'Power Chord', 24, 12, [1, 4], 0, 'enemy', 'magic', 1.3, { el: 'sound', spend: true, st: ['stun', 1, 0.3], anim: 'strum' }, 'Spends all Cadence: a quarter harder for each point. Songs build Cadence; this is what it is for.'),
+    S('flashbang', 'Flashbang', 32, 14, [1, 4], 1, 'enemy', 'debuff', 0, { st: ['blind', 2, 0.9], st2: ['silence', 1, 0.6], anim: 'strum' }, 'Powder and a loud note. Those in it are blinded, and some cannot cast for a turn.'),
+    S('resonance_beam', 'Resonance Beam', 42, 20, [1, 6], 0, 'enemy', 'magic', 1.5, { el: 'sound', shape: 'line', beam: true, build: 1, anim: 'strum' }, 'One held note through everything in its line, to the edge of the field. Builds Cadence.'),
+    S('symphony_of_storms', 'Symphony of Storms', 55, 24, [1, 5], 0, 'enemy', 'magic', 1.3, { el: 'storm', chain: 4, st: ['shock', 2, 0.7], build: 1, anim: 'ballad' }, 'Thunder to the beat. It strikes one and jumps to four more. Builds Cadence.'),
+    S('rhapsody', 'Rhapsody', 70, 28, [0, 0], 2, 'self', 'heal', 1.4, { shield: 0.8, anim: 'ballad' }, 'Mends everyone near and leaves each of them a shield.'),
+    S('crescendo', 'Crescendo', 90, 30, [0, 0], 2, 'self', 'magic', 1.3, { el: 'sound', spend: true, push: 1, anim: 'strum' }, 'Spends all Cadence. Everything near is struck, a quarter harder for each point, and thrown back a step.'),
+    S('grand_finale', 'The Grand Finale', 115, 44, [1, 5], 2, 'enemy', 'magic', 1.8, { el: 'sound', spend: true, st: ['stun', 1, 0.5], cd: 5, anim: 'ballad' }, 'Spends all Cadence on a wide circle: a quarter harder for each point, and half of them are stunned.'),
+  ],
+  slime_lord: [
+    S('slime_pool', 'Slime Pool', 18, 12, [1, 4], 1, 'enemy', 'magic', 0.8, { el: 'acid', zone: { el: 'acid', turns: 3, r: 1, pow: 0.6, st: ['slow', 2, 1] }, anim: 'bolt' }, 'A pool of acid that stays for three turns. Whoever starts a turn in it is burned and slowed.'),
+    S('mitosis', 'Mitosis', 24, 14, [0, 0], 0, 'self', 'heal', 0.8, { healPct: 0.18, anim: 'split' }, 'Grows back what was cut away: close to a fifth of his own life, and a little more.'),
+    S('gelatinous_wall', 'Gelatinous Wall', 32, 14, [1, 4], 0, 'tile', 'wall', 0, { el: 'acid', wall: { n: 3, turns: 4 }, anim: 'split' }, 'Three tiles of standing jelly. Nothing walks through for four turns.'),
+    S('tendril_lash', 'Tendril Lash', 42, 14, [1, 3], 0, 'enemy', 'phys', 1.3, { el: 'acid', pull: 2, st: ['root', 1, 0.6], anim: 'slam' }, 'A long arm of ooze. It strikes one of them, drags it two tiles closer and may hold it there.'),
+    S('acid_geyser', 'Acid Geyser', 55, 24, [1, 5], 1, 'enemy', 'magic', 1.6, { el: 'acid', st: ['curse', 3, 1], anim: 'wave' }, 'Acid from under the ground. It strips the guard from whatever it touches.'),
+    S('ooze_titan', 'Ooze Titan', 70, 28, [1, 2], 0, 'tile', 'summon', 0, { summon: 'ooze', anim: 'split' }, 'A slime the size of a cart. It has more life than its maker and the dead go for it first.'),
+    S('colossal_form', 'Colossal Form', 90, 30, [0, 0], 0, 'self', 'buff', 0, { st: ['wyrm', 4, 1], st2: ['taunt', 3, 1], shield: 1.5, cd: 6, anim: 'scales' }, 'Grows to twice the size for four turns: hits harder, takes less, carries a shield, and draws every eye.'),
+    S('primordial_flood', 'Primordial Flood', 115, 44, [0, 0], 3, 'self', 'magic', 1.8, { el: 'acid', zone: { el: 'acid', turns: 3, r: 3, pow: 0.6, st: ['slow', 2, 1] }, cd: 6, anim: 'wave' }, 'Acid out to three tiles in every direction, and it stays for three turns.'),
+  ],
+  boomerang_knight: [
+    S('chakram', 'Chakram', 18, 10, [1, 5], 0, 'enemy', 'phys', 1.3, { shape: 'line', anim: 'throw' }, 'A steel ring thrown flat. It cuts everything in a line five tiles long.'),
+    S('wind_slash', 'Wind Slash', 24, 10, [1, 4], 0, 'enemy', 'phys', 1.3, { el: 'wind', push: 1, st: ['bleed', 2, 0.8], anim: 'throw' }, 'A cut carried on the wind. It knocks one of them back a step and leaves it bleeding.'),
+    S('gale_rush', 'Gale Rush', 32, 14, [2, 5], 0, 'enemy', 'phys', 1.5, { el: 'wind', dash: true, anim: 'twin' }, 'Crosses five tiles on the wind and strikes on arrival.'),
+    S('blade_barrier', 'Blade Barrier', 42, 14, [0, 0], 0, 'self', 'buff', 0, { st: ['thorns', 3, 1], st2: ['guard', 3, 1], anim: 'guard_up' }, 'Both blades kept circling for three turns. He takes less, and whoever strikes him up close is cut.'),
+    S('razor_tornado', 'Razor Tornado', 55, 22, [1, 4], 1, 'enemy', 'phys', 1.1, { el: 'wind', zone: { el: 'wind', turns: 3, r: 1, pow: 0.6, st: ['bleed', 2, 1] }, anim: 'typhoon' }, 'A whirlwind with blades in it. It stays for three turns and cuts whoever starts a turn inside.'),
+    S('seeking_rang', 'Seeking Rang', 70, 24, [1, 5], 0, 'enemy', 'phys', 1.2, { chain: 5, anim: 'throw' }, 'Strikes one and goes on to five more before it comes home.'),
+    S('eye_of_the_hurricane', 'Eye of the Hurricane', 90, 30, [1, 4], 1, 'enemy', 'phys', 1.4, { el: 'wind', pullAll: 3, anim: 'typhoon' }, 'Everything within three tiles is drawn in to the aimed spot, then cut.'),
+    S('cataclysmic_typhoon', 'Cataclysmic Typhoon', 115, 40, [1, 5], 2, 'enemy', 'phys', 1, { el: 'wind', hits: 2, push: 1, cd: 5, anim: 'typhoon' }, 'A storm over a wide circle. It strikes twice and throws everyone in it back a step.'),
+  ],
+  lancer: [
+    S('shield_throw', 'Shield Throw', 18, 10, [1, 4], 0, 'enemy', 'phys', 1.2, { chain: 2, st: ['stun', 1, 0.25], anim: 'bash' }, 'The shield, thrown. It strikes one and glances off two more.'),
+    S('shout_of_valor', 'Shout of Valor', 24, 12, [0, 0], 2, 'self', 'buff', 0, { st: ['might', 3, 1], st2: ['guard', 2, 1], anim: 'rally' }, 'Everyone near hits harder for three turns and takes less for two.'),
+    S('spear_wall', 'Spear Wall', 32, 14, [1, 3], 0, 'tile', 'wall', 0, { wall: { n: 3, turns: 3 }, anim: 'rally' }, 'Three tiles of planted spears. Nothing walks through for three turns.'),
+    S('storm_lance', 'Storm Lance', 42, 18, [1, 5], 0, 'enemy', 'magic', 1.5, { el: 'storm', shape: 'line', st: ['shock', 2, 0.8], anim: 'thrust' }, 'The lance made of lightning for a moment. It runs five tiles and shocks what it passes through.'),
+    S('valiant_leap', 'Valiant Leap', 55, 22, [2, 5], 1, 'tile', 'phys', 1.6, { leap: true, self: ['taunt', 2, 1], anim: 'leap' }, 'Jumps to an open tile, strikes everything beside it, and draws their eyes.'),
+    S('knight_captain', 'Knight Captain', 70, 28, [1, 2], 0, 'tile', 'summon', 0, { summon: 'captain', anim: 'rally' }, 'A captain of the order answers the banner. Stronger than a squire, with a lance that reaches two tiles.'),
+    S('living_fortress', 'Living Fortress', 90, 32, [0, 0], 2, 'self', 'buff', 0, { st: ['guard', 3, 1], shield: 2, cd: 5, anim: 'guard_up' }, 'A heavy shield on everyone near, and all of them take less for three turns.'),
+    S('final_lance', 'Final Lance', 115, 40, [1, 8], 0, 'enemy', 'phys', 2.5, { el: 'holy', shape: 'line', beam: true, cd: 4, anim: 'thrust' }, 'A lance of light through everything in its line, to the edge of the field.'),
+  ],
+  dragon_knight: [
+    S('fireball_spit', 'Fireball', 18, 12, [1, 5], 0, 'enemy', 'magic', 1.5, { el: 'fire', st: ['burn', 2, 0.7], anim: 'breath' }, 'A ball of fire, spat five tiles.'),
+    S('spiked_carapace', 'Spiked Carapace', 24, 12, [0, 0], 0, 'self', 'buff', 0, { st: ['thorns', 4, 1], st2: ['ward', 3, 1, 1.4], anim: 'scales' }, 'Spines through the scales for four turns, and a ward under them. Whoever strikes up close is cut.'),
+    S('molten_fissure', 'Molten Fissure', 32, 18, [1, 5], 0, 'enemy', 'magic', 1.2, { el: 'fire', shape: 'line', zone: { el: 'fire', turns: 3, r: 0, pow: 0.6, st: ['burn', 2, 1] }, anim: 'slam' }, 'Opens the ground in a line five tiles long. The crack burns for three turns.'),
+    S('dragon_fear', 'Dragon Fear', 42, 18, [0, 0], 2, 'self', 'debuff', 0, { st: ['fear', 2, 0.8], anim: 'breath' }, 'Most of what stands near runs from the party for two turns.'),
+    S('magma_geyser', 'Magma Geyser', 55, 24, [1, 5], 1, 'enemy', 'magic', 1.7, { el: 'fire', push: 1, st: ['burn', 2, 0.8], anim: 'slam' }, 'Fire from under their feet. Those round the middle of it are thrown back a step.'),
+    S('elder_drake', 'Elder Drake', 70, 30, [1, 2], 0, 'tile', 'summon', 0, { summon: 'drake', anim: 'call' }, 'A grown drake answers. Its fire reaches four tiles and spreads to those standing close.'),
+    S('wyrmfire_barrier', 'Wyrmfire Barrier', 90, 30, [0, 0], 1, 'self', 'buff', 0, { st: ['thorns', 3, 1], shield: 1.6, anim: 'scales' }, 'A shield of fire on the knight and anyone beside. Whoever strikes them up close is burned for it.'),
+    S('dragon_kings_judgment', 'Judgment of the Dragon King', 115, 46, [2, 6], 3, 'enemy', 'magic', 2, { el: 'fire', charge: 2, cd: 6, anim: 'breath' }, 'Called this turn, it lands the next: fire over a great circle, twice as hard.'),
+  ],
+  gunner: [
+    S('smoke_grenade', 'Smoke Grenade', 18, 10, [2, 5], 1, 'enemy', 'debuff', 0, { st: ['blind', 2, 0.9], st2: ['slow', 2, 0.6], anim: 'lob' }, 'Those in the smoke miss half their blows for two turns.'),
+    S('snipe', 'Snipe', 24, 12, [3, 8], 0, 'enemy', 'phys', 1.4, { charge: 2.3, anim: 'shoot' }, 'Takes aim for a whole turn. The shot is fired on the next, for more than twice the harm.'),
+    S('napalm', 'Napalm', 32, 18, [2, 5], 1, 'enemy', 'phys', 0.9, { el: 'fire', zone: { el: 'fire', turns: 3, r: 1, pow: 0.7, st: ['burn', 2, 1] }, anim: 'lob' }, 'A canister that sets the ground alight for three turns.'),
+    S('tesla_coil', 'Tesla Coil', 42, 20, [1, 2], 0, 'tile', 'summon', 0, { summon: 'tesla', anim: 'deploy' }, 'A brass coil. Its lightning jumps to two more and shocks what it strikes.'),
+    S('cryo_shell', 'Cryo Shell', 55, 22, [2, 6], 1, 'enemy', 'phys', 1.3, { el: 'cold', st: ['freeze', 1, 0.5], anim: 'shoot' }, 'A shell of bottled cold. Half of those it bursts among freeze solid for a turn.'),
+    S('rocket_barrage', 'Rocket Barrage', 70, 28, [2, 6], 1, 'enemy', 'phys', 0.8, { el: 'fire', hits: 3, anim: 'fan' }, 'Three rockets onto the same small circle.'),
+    S('shield_generator', 'Shield Generator', 90, 30, [0, 3], 2, 'ally', 'buff', 0, { st: ['guard', 2, 1], shield: 1.6, anim: 'deploy' }, 'A shield on every friend within two tiles of the one it is set by.'),
+    S('annihilator_beam', 'Annihilator Beam', 115, 42, [1, 9], 0, 'enemy', 'phys', 2.6, { el: 'storm', shape: 'line', beam: true, cd: 4, anim: 'point' }, 'A beam through everything in its line, to the edge of the field.'),
+  ],
+  ninja: [
+    S('kunai_burst', 'Kunai Burst', 18, 10, [1, 3], 0, 'enemy', 'phys', 1.2, { shape: 'cone', anim: 'stars' }, 'A fan of knives through everything in front. Builds a combo point, as every blow of the ninja’s does.'),
+    S('shadow_bind', 'Shadow Bind', 24, 12, [1, 4], 0, 'enemy', 'debuff', 0, { st: ['root', 2, 1], st2: ['silence', 2, 0.8], anim: 'smoke' }, 'Pins one of them by its shadow. It cannot move, and may not be able to cast.'),
+    S('eviscerate', 'Eviscerate', 32, 14, [1, 1], 0, 'enemy', 'phys', 1.5, { spend: true, st: ['bleed', 3, 1], anim: 'cuts' }, 'Spends all combo points: a quarter harder for each. Leaves a wound that bleeds for three turns.'),
+    S('eclipse_veil', 'Eclipse Veil', 42, 16, [0, 0], 0, 'self', 'buff', 0, { st: ['stealth', 2, 1], st2: ['haste', 2, 1], anim: 'smoke' }, 'Out of sight for two turns: nothing can single the ninja out, and the next blow from hiding is half as hard again.'),
+    S('blast_tags', 'Blast Tags', 55, 18, [1, 3], 0, 'tile', 'trap', 0, { trap: { kind: 'phys', pow: 1.9, el: 'fire', aoe: 1, st: ['burn', 2, 1] }, anim: 'stars' }, 'Paper charges on the ground. They take whoever steps there and whoever stands beside them.'),
+    S('thunder_step', 'Thunder Step', 70, 24, [2, 5], 1, 'tile', 'phys', 1.5, { el: 'storm', blink: true, st: ['shock', 2, 0.9], anim: 'step' }, 'Gone, and back on an open tile with a crack of thunder. Everything beside it is struck and shocked.'),
+    S('storm_of_steel', 'Storm of Steel', 90, 30, [1, 5], 2, 'enemy', 'phys', 1.5, { st: ['bleed', 3, 0.8], anim: 'stars' }, 'Knives over a wide circle.'),
+    S('true_dragon_technique', 'True Dragon Technique', 115, 40, [1, 4], 0, 'enemy', 'phys', 0.9, { dash: 'behind', hits: 4, spend: true, execute: 0.3, cd: 4, anim: 'cuts' }, 'Spends all combo points on four cuts from behind, each a quarter harder for every point and doubled on the nearly dead.'),
+  ],
+  doorkeeper: [
+    S('the_threshold', 'The Threshold', 18, 12, [1, 4], 0, 'tile', 'wall', 0, { el: 'holy', wall: { n: 3, turns: 4 }, anim: 'snap' }, 'A line drawn on the ground that nothing crosses for four turns.'),
+    S('hush', 'Hush', 24, 12, [1, 5], 1, 'enemy', 'debuff', 0, { st: ['silence', 2, 0.9], anim: 'snap' }, 'A finger to the lips. Those in the circle can manage nothing but plain blows for two turns.'),
+    S('lamplight', 'Lamplight', 32, 18, [0, 4], 1, 'ally', 'heal', 1.4, { shield: 1, anim: 'lantern' }, 'Mends a friend and whoever stands beside them, and leaves each a shield.'),
+    S('turn_back', 'Turn Back', 42, 20, [0, 0], 2, 'self', 'magic', 1.2, { el: 'holy', push: 2, st: ['fear', 1, 0.5], anim: 'wave' }, 'Everything near is struck and sent two tiles back the way it came. Some keep going.'),
+    S('the_key', 'The Key', 55, 22, [1, 5], 0, 'enemy', 'debuff', 0, { st: ['stasis', 2, 0.9], cd: 4, anim: 'snap' }, 'Locks one of them out of the fight for two turns. It cannot act and cannot be harmed.'),
+    S('old_fire', 'Old Fire', 70, 28, [1, 6], 1, 'enemy', 'magic', 1.6, { el: 'fire', echo: 0.6, st: ['burn', 2, 0.8], anim: 'cast_bolt' }, 'The war’s fire, once and then again a little weaker.'),
+    S('the_vigil', 'The Vigil', 90, 30, [0, 4], 0, 'ally', 'buff', 0, { st: ['undying', 2, 1], st2: ['regen', 3, 1], cd: 6, anim: 'lantern' }, 'For two turns the friend she watches over cannot be brought below one life, and mends.'),
+    S('the_door_wide', 'The Door, Wide', 115, 46, [1, 9], 0, 'enemy', 'magic', 1.5, { el: 'holy', shape: 'line', beam: true, charge: 1.8, cd: 5, anim: 'wave' }, 'She puts her hand to the door this turn and opens it the next. What comes out runs the length of the field.'),
+  ],
+};
+for (const k in MORE) CLASSES[k].skills.push(...MORE[k]);
+
 export const CLASS_IDS = Object.keys(CLASSES).filter((k) => !CLASSES[k].hidden);
 
 // Scrolls anyone can learn from Orrin Vey. A character holds three at most.
@@ -306,12 +501,33 @@ export const SPELLS = {
   turn_the_dead: S('turn_the_dead', 'Turn the Dead', 5, 14, [1, 4], 1, 'enemy', 'magic', 1.3, { el: 'holy', price: 260 }, 'The dead take half again as much, and they know it.'),
   stillness: S('stillness', 'Stillness', 6, 12, [1, 5], 1, 'enemy', 'debuff', 0, { st: ['root', 2, 1], price: 300 }, 'Nothing in the circle takes a step.'),
 };
+Object.assign(SPELLS, {
+  barrier: S('barrier', 'Barrier', 15, 14, [0, 3], 0, 'ally', 'buff', 0, { st: ['guard', 2, 1], shield: 1.4, price: 900 }, 'A shield on one friend that soaks harm before they do.'),
+  quicken: S('quicken', 'Quicken', 22, 14, [0, 3], 0, 'ally', 'buff', 0, { st: ['haste', 3, 1], price: 1600 }, 'One friend’s turns come round sooner for three turns.'),
+  greater_mend: S('greater_mend', 'Greater Mend', 30, 20, [0, 4], 0, 'ally', 'heal', 2.1, { price: 3200 }, 'Closes a deep wound from four tiles off.'),
+  chain_spark: S('chain_spark', 'Chain Spark', 38, 20, [1, 5], 0, 'enemy', 'magic', 1.2, { el: 'storm', chain: 3, st: ['shock', 2, 0.5], price: 5200 }, 'Strikes one and jumps to three more.'),
+  banish: S('banish', 'Banish', 50, 26, [1, 5], 0, 'enemy', 'debuff', 0, { st: ['stasis', 2, 0.8], cd: 5, price: 9000 }, 'Shuts one of them out of the fight for two turns. It cannot act and cannot be harmed.'),
+});
 
+// Skills that come from the tree (data/tree.js: a keystone or a notable grants one). Anyone who reaches the node knows it.
+export const TREE_SKILLS = {
+  second_wind: S('second_wind', 'Second Wind', 1, 12, [0, 0], 0, 'self', 'cleanse', 0, { healPct: 0.35, cd: 6 }, 'Shakes off whatever ails them and gets back a third of their life.'),
+  smoke_veil: S('smoke_veil', 'Smoke Veil', 1, 12, [0, 0], 0, 'self', 'buff', 0, { st: ['stealth', 2, 1], cd: 4 }, 'Out of sight for two turns. Nothing can single them out, and the next blow from hiding is half as hard again.'),
+  rally: S('rally', 'Rally', 1, 16, [0, 0], 2, 'self', 'buff', 0, { st: ['might', 2, 1], st2: ['haste', 2, 1], cd: 5 }, 'Everyone near hits harder and moves sooner for two turns.'),
+  stone_wall: S('stone_wall', 'Stone Wall', 1, 12, [1, 4], 0, 'tile', 'wall', 0, { wall: { n: 3, turns: 3 }, cd: 3 }, 'Three tiles of stone across their way for three turns.'),
+  chain_hook: S('chain_hook', 'Chain Hook', 1, 10, [2, 5], 0, 'enemy', 'phys', 0.9, { pull: 4, st: ['slow', 2, 1] }, 'A hook on a chain. It drags one of them up to four tiles closer and slows it.'),
+  time_lock: S('time_lock', 'Time Lock', 1, 22, [1, 5], 0, 'enemy', 'debuff', 0, { st: ['stasis', 2, 0.85], cd: 5 }, 'Stops one of them for two turns. It cannot act and cannot be harmed.'),
+  arcane_barrier: S('arcane_barrier', 'Arcane Barrier', 1, 16, [0, 0], 1, 'self', 'buff', 0, { st: ['guard', 2, 1], shield: 1.5, cd: 4 }, 'A shield on the caster and anyone beside them.'),
+  battle_trance: S('battle_trance', 'Battle Trance', 1, 14, [0, 0], 0, 'self', 'buff', 0, { st: ['berserk', 3, 1], st2: ['haste', 3, 1], cd: 5 }, 'Three turns of fury: a third more harm dealt, a fifth more taken, and turns come sooner.'),
+};
+
+// Flags: bad (a cleanse lifts it), dot / hot (a share of life each turn), doom (falls when it runs out), skip (the turn
+// is lost), cc (hard control: lords and elites shrug half of it off), soak (takes harm before life does).
 export const STATUS = {
   poison: { name: 'Poisoned', bad: true, dot: 0.08, color: '#9ac84a' },
   burn: { name: 'Burning', bad: true, dot: 0.1, color: '#ff8a30' },
   bleed: { name: 'Bleeding', bad: true, dot: 0.07, color: '#c04848' },
-  stun: { name: 'Stunned', bad: true, color: '#ffe2a0' },
+  stun: { name: 'Stunned', bad: true, skip: true, cc: true, color: '#ffe2a0' },
   slow: { name: 'Slowed', bad: true, color: '#7ad0ff' },
   root: { name: 'Held', bad: true, color: '#a070ff' },
   weaken: { name: 'Weakened', bad: true, color: '#a8977c' },
@@ -324,12 +540,29 @@ export const STATUS = {
   // until its strength is spent, a riposte answers a blow from close by, a taunt draws the dead's eye
   doom: { name: 'Doomed', bad: true, doom: true, color: '#d8b8ff' },
   bomb: { name: 'Primed', bad: true, doom: true, blast: 1, color: '#ff8a30' },
-  ward: { name: 'Warded', color: '#9ad8ff' },
+  ward: { name: 'Warded', soak: true, color: '#9ad8ff' },
   counter: { name: 'Riposte', color: '#ffb040' },
   taunt: { name: 'Taunting', color: '#ff4a3a' },
   wyrm: { name: 'Wyrm Form', color: '#ff7a3a' },
   // left by any blow of cold: the next plain blow shatters it (COMBOS)
   rime: { name: 'Rimed', bad: true, color: '#bfe8ff' },
+  // ---- from level 18 on ----
+  // shocked: a fifth more harm from spells, and slower. frozen: loses the turn; a plain blow shatters it.
+  shock: { name: 'Shocked', bad: true, color: '#b8d8ff' },
+  freeze: { name: 'Frozen', bad: true, skip: true, cc: true, color: '#8fd8ff' },
+  // afraid: runs instead of acting. silenced: plain blows only. blinded: half its blows miss.
+  fear: { name: 'Afraid', bad: true, cc: true, color: '#c8a8e8' },
+  silence: { name: 'Silenced', bad: true, color: '#9aa0b8' },
+  blind: { name: 'Blinded', bad: true, color: '#6a6a7a' },
+  // marked: a fifth more harm from everything, and the mark bursts when it runs out
+  mark: { name: 'Marked', bad: true, doom: true, color: '#ff5a7a' },
+  shield: { name: 'Shielded', soak: true, color: '#ffe9a8' },
+  thorns: { name: 'Thorned', color: '#c8a060' },
+  berserk: { name: 'Berserk', color: '#ff3a2a' },
+  stealth: { name: 'Hidden', color: '#8a8aa8' },
+  charm: { name: 'Charmed', bad: true, cc: true, color: '#ff8ad8' },
+  stasis: { name: 'Locked', bad: true, skip: true, cc: true, color: '#e6c27a' },
+  undying: { name: 'Watched Over', color: '#fff3c8' },
 };
 
 // Combos: a mark one blow leaves, and the kind of blow that sets it off. Whoever strikes someone carrying `need` with a
@@ -337,14 +570,19 @@ export const STATUS = {
 // one struck, `spread` on those of theirs standing next to them). It cuts both ways: the dead may do it to you.
 // Battle.damage reads these; tactics.js scores both halves (setting one up for a friend, and setting one off).
 export const COMBOS = [
+  { id: 'icebreak', name: 'Icebreak', need: 'freeze', when: (sk) => sk.kind === 'phys', mult: 1.6, eats: true, color: '#8fd8ff' },
   { id: 'shatter', name: 'Shatter', need: 'rime', when: (sk) => sk.kind === 'phys', mult: 1.45, eats: true, color: '#bfe8ff' },
   { id: 'flashfire', name: 'Flashfire', need: 'poison', when: (sk) => sk.el === 'fire', mult: 1.4, eats: true, spread: ['burn', 2, 1], color: '#ffb040' },
   { id: 'rebuke', name: 'Rebuke', need: 'curse', when: (sk) => sk.el === 'holy', mult: 1.4, eats: true, color: '#fff0b0' },
   { id: 'conduct', name: 'Conduct', need: 'slow', when: (sk) => sk.el === 'storm', mult: 1.3, st: ['stun', 1, 0.5], color: '#b8d8ff' },
+  { id: 'overload', name: 'Overload', need: 'shock', when: (sk) => sk.el === 'fire' || sk.el === 'arcane', mult: 1.35, eats: true, spread: ['shock', 2, 1], color: '#d8c8ff' },
+  { id: 'dread', name: 'Dread', need: 'fear', when: (sk) => sk.el === 'shadow', mult: 1.35, eats: true, color: '#c8a8e8' },
+  { id: 'ambush', name: 'Ambush', need: 'blind', when: (sk) => sk.kind === 'phys' && !!sk.dash, mult: 1.4, color: '#8a8aa8' },
 ];
 export const comboFor = (sk, has) => (sk.kind === 'phys' || sk.kind === 'magic' ? COMBOS.find((c) => c.when(sk) && has(c.need)) : null);
 
-// What a class's summons are. Stats are a share of the caster's.
+// What a class's summons are. Stats are a share of the caster's. Optional: el, chain, st (what its blow leaves),
+// taunt (it stands up taunting), scale (how big its body is drawn). kind 'buff' gives `st` to the nearest friend.
 export const SUMMONS = {
   wolf: { name: 'Wolf', model: 'wolf', hp: 0.6, atk: 0.8, move: 5, jump: 2, r: [1, 1], kind: 'phys' },
   skeleton: { name: 'Skeleton', model: 'skeleton', hp: 0.6, atk: 0.75, move: 3, jump: 1, r: [1, 1], kind: 'magic', el: 'shadow' },
@@ -357,10 +595,21 @@ export const SUMMONS = {
   totem_heal: { name: 'Healing Totem', model: 'totem', hp: 0.5, atk: 0.7, move: 0, jump: 0, r: [0, 3], kind: 'heal' },
   // its lightning jumps to two more close by
   totem_storm: { name: 'Thunderhead Totem', model: 'totem', hp: 0.5, atk: 0.85, move: 0, jump: 0, r: [1, 4], kind: 'magic', el: 'storm', chain: 2 },
+  // ---- the second eight's ----
+  dire_wolf: { name: 'Great Wolf', model: 'wolf', scale: 1.3, hp: 1, atk: 1.1, move: 5, jump: 2, r: [1, 1], kind: 'phys', st: ['bleed', 2, 0.6] },
+  skel_mage: { name: 'Skeletal Mage', model: 'skeleton', hp: 0.5, atk: 0.9, move: 3, jump: 1, r: [1, 4], kind: 'magic', el: 'shadow' },
+  reaver: { name: 'Skeletal Reaver', model: 'skeleton', scale: 1.3, hp: 1.1, atk: 1.2, move: 3, jump: 1, r: [1, 1], kind: 'phys', taunt: true },
+  totem_stone: { name: 'Stoneclaw Totem', model: 'totem', scale: 1.2, hp: 1.3, atk: 0.4, move: 0, jump: 0, r: [1, 1], kind: 'phys', taunt: true },
+  totem_wind: { name: 'Windfury Totem', model: 'totem', hp: 0.5, atk: 0.5, move: 0, jump: 0, r: [0, 3], kind: 'buff', st: ['haste', 2, 1] },
+  ooze: { name: 'Ooze Titan', model: 'slime', scale: 1.7, hp: 1.4, atk: 0.8, move: 3, jump: 2, r: [1, 1], kind: 'magic', el: 'acid', taunt: true },
+  captain: { name: 'Knight Captain', model: 'squire', scale: 1.15, hp: 1.1, atk: 1, move: 3, jump: 1, r: [1, 2], kind: 'phys' },
+  drake: { name: 'Elder Drake', model: 'whelp', scale: 1.5, hp: 0.9, atk: 1.1, move: 4, jump: 3, r: [1, 4], kind: 'magic', el: 'fire', chain: 1, st: ['burn', 2, 0.5] },
+  tesla: { name: 'Tesla Coil', model: 'turret', hp: 0.6, atk: 0.85, move: 0, jump: 0, r: [1, 4], kind: 'magic', el: 'storm', chain: 2, st: ['shock', 2, 0.6] },
 };
 
 export function findSkill(id) {
   if (SPELLS[id]) return SPELLS[id];
+  if (TREE_SKILLS[id]) return TREE_SKILLS[id];
   for (const c of Object.values(CLASSES)) for (const s of c.skills) if (s.id === id) return s;
   return null;
 }

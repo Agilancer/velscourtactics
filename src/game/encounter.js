@@ -6,7 +6,8 @@
 //   - hazards: tiles that do something to whoever stands on them when their turn comes
 // The AI reads all of it through Battle.badTiles and the marks on units (courier, ward): tactics.js.
 import { manhattan, pick, esc } from '../core/util.js';
-import { ZOMBIES, KIND, LORD_KIT } from '../data/enemies.js';
+import { ZOMBIES, KIND, LORD_KIT, ELITE, eliteChance } from '../data/enemies.js';
+import { growth, diffOf } from '../data/scale.js';
 import { STATUS } from '../data/classes.js';
 import { STRAYS, RUNNER } from '../data/cast.js';
 import { makeItem, tierForLevel, itemName } from '../data/items.js';
@@ -17,7 +18,7 @@ import { setSide } from '../gfx/outline.js';
 import { foeKey } from './explore.js';
 import { lead, addToBag } from './party.js';
 import { note } from './chronicle.js';
-import { GOALS } from './doctrine.js';
+import { GOALS, NERVES, ordersOf } from './doctrine.js';
 import { sfx } from '../core/audio.js';
 
 const K = (x, z) => x + ',' + z;
@@ -30,6 +31,38 @@ export function pickKind(st, foes) {
   if (r < 0.32) return 'rescue';
   if (r < 0.41 && lead(st).lvl >= 3 && foes.length <= 4) return 'holdout';
   return 'rout';
+}
+
+// ---- elites: some of a pack, further out and on the harder settings, are more than their kind (data/enemies.js
+// ELITE). Which ones is fixed by who they are, so the same pack has the same elite in it tomorrow. Worth twice the
+// experience, better finds, and relics for the camp. ----
+function hash(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; }
+export function makeElite(b, u) {
+  const f = u.foe, z = u.zdef;
+  if (!f || f.extra || z.lord || z.boss || u.rival) return;
+  const d = diffOf(b.st), bold = NERVES.find((n) => n.id === ordersOf(b.st).nerve)?.elite || 1, hard = { gentle: 0.6, fair: 1, hard: 1.4, grim: 1.8 }[d.id] || 1;
+  const r = hash(f.id + ':' + z.id);
+  if (r >= eliteChance(u.lvl) * bold * hard) return;
+  const ids = Object.keys(ELITE), first = ids[Math.floor(hash(f.id + 'a') * ids.length)];
+  const second = u.lvl >= 60 && hash(f.id + 'b') < 0.4 ? ids[Math.floor(hash(f.id + 'c') * ids.length)] : null;
+  u.elite = [];
+  for (const id of new Set([first, second].filter(Boolean))) {
+    const E = ELITE[id]; u.elite.push(E.name);
+    if (E.hp) { u.s.hp = Math.round(u.s.hp * E.hp); }
+    if (E.atk) { u.s.atk = Math.round(u.s.atk * E.atk); u.s.mag = Math.round(u.s.mag * E.atk); }
+    if (E.spd) u.s.spd += E.spd;
+    if (E.leech) u.s.leech = E.leech;
+    if (E.rs) Object.assign(u.s.rs, E.rs);
+    if (E.hexproof) u.hexproof = true;
+    if (E.burst) u.eliteBurst = E.burst;
+    if (E.st) u.st.push({ id: E.st, turns: 99 });
+    if (E.shield) u.st.push({ id: 'shield', turns: 99, amt: Math.round(u.s.hp * E.shield) });
+    if (E.scale && !u.model.userData.eliteScaled) { u.model.userData.eliteScaled = E.scale; u.model.scale.multiplyScalar(E.scale); }
+  }
+  // (an elite is a fifth more of everything besides, so the plain ones among them are still worth the name)
+  u.s.hp = Math.round(u.s.hp * 1.5); u.s.atk = Math.round(u.s.atk * 1.12); u.s.mag = Math.round(u.s.mag * 1.12);
+  u.hp = u.maxhp = u.s.hp; u.s.xp *= 2;
+  u.name = `${u.elite.join(' ')} ${z.name}`; u.color = '#ffd27a';
 }
 
 // One more of the dead walking into a fight already begun (a wave, a lord's court).
@@ -74,10 +107,10 @@ export function setup(b) {
     if (!spot) { o.kind = 'rout'; o.title = ''; return; }
     const model = setSide(withOverride('folk_' + d.id, () => makePerson(d.look)), 'party');
     model.add(shadowDisc()); b.r.units.add(model);
-    const hp = 46 + 14 * lvl;
+    const G = growth(lvl), hp = Math.round(60 * G);
     const u = { id: 'ward', side: 'party', ward: true, flee: true, stray: d, name: d.name, lvl, x: spot.x, z: spot.z, hp, mp: 0, maxhp: hp, maxmp: 0,
-      s: { hp, mp: 0, atk: 0, mag: 0, def: 2 + lvl, res: 2 + lvl, spd: 6, move: 3, jump: 1, crit: 0, leech: 0 },
-      skills: [], basic: null, ct: 50, st: [], tally: { dealt: 0, taken: 0, healed: 0, kills: 0, low: 1 }, model, alive: true, ai: true, color: '#9fd6ff', face: [0, 1] };
+      s: { hp, mp: 0, atk: 0, mag: 0, def: Math.round(3 * G), res: Math.round(3 * G), spd: 6, move: 3, jump: 1, crit: 0, leech: 0, rs: {}, ks: {} },
+      skills: [], basic: null, cd: {}, ct: 50, st: [], tally: { dealt: 0, taken: 0, healed: 0, kills: 0, low: 1 }, model, alive: true, ai: true, color: '#9fd6ff', face: [0, 1] };
     b.place(u); b.units.push(u);
     o.who = u;
   }
@@ -103,6 +136,9 @@ export function drawGoal(b) {
 export function badTiles(b, u) {
   const out = new Map();
   if (!u.lord) for (const h of b.hazards) out.set(K(h.x, h.z), 8);
+  // ground the other side has fouled (and a blow of theirs held over a tile)
+  for (const z of b.zones) if (!z.heal && z.side !== b.sd(u)) for (const t of z.tiles) out.set(K(t.x, t.z), Math.max(out.get(K(t.x, t.z)) || 0, 6));
+  for (const o of b.units) if (o.alive && o.held && !o.held.unit && o.side !== b.sd(u)) for (const t of b.shapeTiles(o, o.held.sk, o.held.x, o.held.z)) out.set(K(t.x, t.z), 30);
   for (const o of b.units) if (o.alive && o.wind && o.side !== u.side) for (const t of o.wind.tiles) out.set(K(t.x, t.z), 40);
   return out;
 }
@@ -128,6 +164,7 @@ export async function turnStart(b, u) {
     b.say(`The ground has ${b.nm(u)}: ${esc(STATUS[h.st].name.toLowerCase())}.`, 'st');
     b.addStatus(u, [h.st, 2, 1]);
     b.hurt(u, Math.max(1, Math.round(u.maxhp * 0.04)), null, 'dot', 0, 'the ground');
+    if (!u.alive) { b.checkOver(); return b.over; }
   }
   if (o.rounds && u.hero && u === b.units.find((q) => q.hero && q.alive)) {
     o.round++;
@@ -271,23 +308,25 @@ async function strike(b, u) {
 export function spoils(b) {
   const o = b.goal, st = b.st, lines = [], lvl = lead(st).lvl;
   if (o.kind === 'courier' && o.who && !o.who.gone) {
-    const gold = 60 + 30 * lvl, it = makeItem(pick(['ring', 'amulet', 'ring']), tierForLevel(lvl), 2);
+    const gold = Math.round(70 * growth(lvl)), it = makeItem(pick(['ring', 'amulet', 'ring']), tierForLevel(lvl), 2);
     st.gold += gold; const kept = addToBag(st, it);
     lines.push(`${RUNNER.caught} <b>${gold}</b> gold${kept ? ` and a <b>${esc(itemName(it))}</b>` : ''}.`);
     note(st, 'find', `Stopped a runner with the pack’s takings: ${gold} gold${kept ? ' and a ' + itemName(it) : ''}.`);
   } else if (o.kind === 'courier') note(st, 'fight', 'A runner got clear with whatever it was carrying.');
   if (o.kind === 'rescue' && o.who) {
     if (o.who.alive) {
-      const gold = 80 + 35 * lvl; st.gold += gold;
+      const gold = Math.round(90 * growth(lvl)); st.gold += gold;
       lines.push(`<i>“${esc(o.who.stray.thanks)}”</i> — ${esc(o.who.name)}. <b>${gold}</b> gold.`);
       note(st, 'join', `Got ${o.who.name} home to the Hollow alive. ${gold} gold, pressed on you.`);
       st.dread = Math.max(0, st.dread - 3);
     } else { lines.push(`${esc(o.who.name)} did not come home.`); note(st, 'fall', `${o.who.name} of the Hollow died in the pines, in the middle of your fight.`); st.dread = Math.min(100, st.dread + 4); }
   }
-  if (o.rounds && b.held) { const gold = 50 + 25 * lvl; st.gold += gold; lines.push(`You held. <b>${gold}</b> gold from the Watch, for the ground.`); }
+  if (o.rounds && b.held) { const gold = Math.round(60 * growth(lvl)); st.gold += gold; lines.push(`You held. <b>${gold}</b> gold from the Watch, for the ground.`); }
   return lines;
 }
 export function cleanup(b) {
   clearMarks(b);
   for (const u of b.units) if (u.foe?.extra) { sleep(u.model); b.r.units.remove(u.model); }
+  // (an elite's size is the fight's, not the body's)
+  for (const u of b.units) if (u.model.userData.eliteScaled) { u.model.scale.multiplyScalar(1 / u.model.userData.eliteScaled); u.model.userData.eliteScaled = 0; }
 }

@@ -222,7 +222,7 @@ vec4 ring(vec2 uv, float age, float seed, float T) {
   float w = 0.035 + 0.09 * age;
   float dr = (r - 0.93) / w;
   float band = exp(-dr * dr) * (0.35 + n * 1.1);
-  float haze = smoothstep(0.95, 0.15, r) * 0.14 * (1.0 - age) * n;
+  float haze = smoothstep(0.95, 0.15, r) * 0.07 * (1.0 - age);
   return vec4(ramp(band) * (band * band * HOT * 1.5 + band * 1.2) + ramp(0.45) * haze, 0.0);
 }
 
@@ -291,7 +291,7 @@ vec4 flame(vec2 uv, float wide, float tall, float seed, float T) {
   float d = across + (n * 0.5 + m * 0.5 - 0.5) * body * 0.7;
   float v = smoothstep(0.0, 0.62, d);
   float h = v * (0.55 + m * 0.55) * (0.62 + body * 0.5);
-  float foot = smoothstep(-0.01, 0.07, s);
+  float foot = smoothstep(0.0, 0.09, s - 0.2 * x * x);      // its root rounded, as if on a patch of ground
   float safe = smoothstep(FLAME_ROOM, 1.12, abs(uv.x)) * smoothstep(FLAME_ROOM, 1.12, s);
   return vec4(ramp(h) * (0.2 + h * h * HOT * 1.1) * smoothstep(0.0, 0.1, d) * foot * safe, 0.0);
 }
@@ -319,7 +319,8 @@ vec4 flare(vec2 uv, float seed) {
 
 vec4 trail(vec2 uv, float L, float seed, float T) {
   float f = 1.0 - uv.y;
-  float w = abs(uv.x) / max(pow(f, 0.8), 0.001);
+  float cap = sqrt(clamp(uv.y / clamp(vP.w / max(L, 0.001), 0.02, 0.5), 0.0, 1.0));      // a round head, not a cut one
+  float w = abs(uv.x) / max(pow(f, 0.8) * cap, 0.001);
   if (w >= 1.0) return vec4(0.0);
   float n = cn(fbm(vec2(uv.y * L * 0.05 + T * 0.55 + seed, uv.x * 0.09)));
   float body = smoothstep(1.0, 0.1, w + (n - 0.5) * 0.7 * (1.0 - f * 0.6)) * smoothstep(1.0, 0.62, w);
@@ -358,7 +359,7 @@ vec4 shock(vec2 uv, float age, float seed, float T) {
   float dr = (r - 0.9) / w;
   float band = exp(-dr * dr) * (0.3 + n * 0.8) * smoothstep(1.0, 0.95, r) * (1.0 - age * 0.5);
   float inner = smoothstep(0.9, 0.3, r) * 0.1 * (1.0 - age);
-  return vec4(ramp(band) * (band * band * HOT * 1.5 + band * 0.9) + ramp(0.5) * inner * n, 0.0);
+  return vec4(ramp(band) * (band * band * HOT * 1.5 + band * 0.9) + ramp(0.5) * inner * 0.5, 0.0);
 }
 
 // A ward: a ball of six-sided panes, lit along their joins, a band of light climbing it. hit flares the whole of it.
@@ -484,7 +485,7 @@ vec4 glyph(vec2 uv0, float which, float turn, float age, float seed, float T) {
     hot = 0.8; hl = 0.1;
   }
   float shimmer = 0.85 + 0.15 * sin(T * 9.0 + seed * 40.0);
-  float glow = exp(-r * 2.6) * hl;
+  float glow = exp(-r * 2.6) * hl * smoothstep(0.95, 0.35, r);
   return vec4(ramp(hot) * m * HOT * 0.55 * shimmer + ramp(0.5) * (glow + m * 0.7), 0.0);
 }
 
@@ -613,7 +614,7 @@ vec4 wall(vec2 q, float len, float tall, float seed, float T) {
   float top = max((0.42 + 0.58 * cr * cr) * th2 * ex, 0.02);
   float lick = ffbm(vec2(tx * 2.2, nc.y * 0.7) + flow * 1.2);                   // tongues tearing off the crest
   float d = clamp(1.0 - y / top + (lick - 0.5) * 0.9 * smoothstep(0.05, 0.5, y), 0.0, 1.0);
-  float h = fflame(pow(d, 0.55) * 0.8, y, vec2(nc.x + w * y, nc.y), flow) * 0.84 * smoothstep(0.0, 0.05, y + 0.02);
+  float h = fflame(pow(d, 0.55) * 0.8, y, vec2(nc.x + w * y, nc.y), flow) * 0.84 * smoothstep(0.0, 0.1, y - 0.07 * fnz(vec2(nc.x * 3.0, seed)));
   float body = smoothstep(0.04, 0.12, h) * smoothstep(1.0, 0.9, y);
   return vec4(fheat(h * 1.05) * body * 1.1, body * 0.2);
 }
@@ -730,19 +731,19 @@ vec4 ray(vec2 uv, float L, float seed, float T) {
   float n = cn(fbm(vec2(uv.x * 0.1 + seed, s * L * 0.02 - T * 0.05)));
   float n2 = n1(vec2(uv.x * 0.7 + seed * 3.0, T * 0.03));
   float body = exp(-d * d * 3.0) * (0.35 + n * 0.5 + smoothstep(0.5, 0.9, n2) * 0.5) * smoothstep(1.0, 0.55, d);
-  float ends = smoothstep(0.0, 0.3, s) * smoothstep(1.0, 0.9, s);
+  float ends = smoothstep(0.0, 0.3, s) * smoothstep(1.0, 0.8, s);
   return vec4(ramp(0.5 + body * 0.4) * body * ends * 1.3, 0.0);
 }
-// The smear a swing leaves: a crescent swept through `span` radians as its age runs, bright on its leading edge,
+// The smear a swing leaves: a crescent swept through span radians as its age runs, bright on its leading edge,
 // thinning to nothing behind. heavy thickens it.
 vec4 smear(vec2 uv0, float turn, float age, float span, float heavy, float seed) {
   vec2 uv = rot(uv0, -turn);
   float r = length(uv);
   if (r >= 1.0) return vec4(0.0);
   float a = atan(uv.y, uv.x);
-  float half = span * 0.5;
-  float lead = mix(-half, half, smoothstep(0.0, 0.55, age));
-  float tail = mix(-half, half, smoothstep(0.2, 1.0, age));
+  float hs = span * 0.5;
+  float lead = mix(-hs, hs, smoothstep(0.0, 0.55, age));
+  float tail = mix(-hs, hs, smoothstep(0.2, 1.0, age));
   float t = clamp((a - tail) / max(lead - tail, 0.001), 0.0, 1.0);
   float inA = step(tail, a) * step(a, lead);
   float th = (0.05 + 0.1 * heavy) * (0.15 + 0.85 * t * t);

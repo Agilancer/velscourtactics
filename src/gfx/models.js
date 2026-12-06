@@ -270,16 +270,18 @@ function smoothed(geo) {
   return g;
 }
 // Keeps a clip on its tile: the root bone's sideways and forward travel is flattened, its height kept.
-function inPlace(clip, home) {
+// (`bone`: the bone that carries the travel where it isn't Hips: bm's dragons walk on the one named root.)
+function inPlace(clip, home, bone) {
+  const re = typeof bone === 'string' ? new RegExp('^' + bone + '\\.position$') : /Hips\.position$/;
   for (const tr of clip.tracks) {
-    if (!/Hips\.position$/.test(tr.name)) continue;
+    if (!re.test(tr.name)) continue;
     const v = tr.values, h = home || [v[0], v[1], v[2]];
     for (let i = 0; i < v.length; i += 3) { v[i] = h[0]; v[i + 2] = h[2]; }
     return h;
   }
   return home;
 }
-// Manifest entry: { file, height, turn, anims: {state: clipName}, speed: {state: n}, inPlace, matte, lift,
+// Manifest entry: { file, height, turn, anims: {state: clipName}, speed: {state: n}, inPlace (true, or a bone's name), matte, lift,
 //   trim: {state: [from, to]}        seconds of the clip to keep for that state
 //   bones: {boneNameEnding: scale}   proportions, nearer the compact tactics look (legs shorter, head bigger)
 //   outline: thickness               a dark hull round the figure so it reads against the ground
@@ -336,7 +338,7 @@ function clipsFor(key, def, g, mx) {
     }
     let home = null;
     // a take that keeps some of its lunge carries it out and back (it ends where it began), so it isn't flattened
-    const prep = (c) => { if (def.inPlace && !c.userData?.travel) { const k = c.clone(); home = inPlace(k, home); return k; } return c; };
+    const prep = (c) => { if (def.inPlace && !c.userData?.travel) { const k = c.clone(); home = inPlace(k, home, def.inPlace); return k; } return c; };
     const order = Object.entries(def.anims || {}).sort((a, b) => (a[0] === 'idle' ? -1 : b[0] === 'idle' ? 1 : 0));
     for (const [state, name] of order) {
       let c = anims.find((c) => c.name === name);

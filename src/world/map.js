@@ -14,6 +14,9 @@ export const T = {
   ASH: 18, BASALT: 19, RUST: 20, RUIN: 21,
   // the old crypt in the pines: its flagstones, the raised floor in its middle, the turned earth round it
   CRYPT: 22, DAIS: 23, GRAVE: 24,
+  // the zones past the roads (world/zones.js): nothing at all (never drawn, never walked), molten rock, two built
+  // floors, a cave's floor, a bridge's deck, and ground that glows. A zone's look says what each is painted with.
+  VOID: 25, LAVA: 26, FLOOR: 27, FLOOR2: 28, CAVE: 29, PLANK: 30, GLOW: 31,
 };
 export const TOWN = { x0: 40 + O, x1: 88 + O, z0: 52 + O, z1: 77 + O, cx: 64 + O, cz: 64 + O };
 const CORE = 62;   // how far the pines run from the square before the other lands begin
@@ -579,7 +582,7 @@ export function buildWorld(seed = 4013) {
 
   return {
     N, seed, type, h, block, road, reach, region, trees, buildings, well, board, decor, knolls, chests, packs, props, places, start, lisandraSpot, crypt,
-    I, inMap, inTown,
+    I, inMap, inTown, depthOf, roads: { n: roadN, s: roadS, e: roadE, w: roadW },
     regionAt(x, z) { return REGIONS[inMap(x, z) ? region[I(x, z)] : 0]; },
     walkable(x, z) { return inMap(x, z) && !block[I(x, z)]; },
     height(x, z) { return inMap(x, z) ? h[I(x, z)] : 0; },
