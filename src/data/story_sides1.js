@@ -118,10 +118,10 @@ export const SIDES1 = [
         ['Tove', 'Those are our names. Those are the families who went up to tend the Bell in the first years and did not come down.'],
         ['Tove', 'We have been paying a kid a month to our own cousins. And calling them beasts.'],
       ], note: 'The goatmen of the Skyreach are what became of the Highfold families who lived too long beside the Bell.' },
-  ], pay(1400), 'The boy is home. Highfold knows who lives above it.'),
+  ], pay(1400), 'The boy is home. Highfold knows who lives above it.', { when: '!done:n8' }),
 
   side('sk_graves', 'skyreach.roost', 'Two Graves on the Roof', [
-    ['Avice', 'The two who carried the Bell up are buried at the Roost. Founders’ Day is in a week, and we have not been able to lay the wreath in nine years. The dragonlings nest on the stones for the warmth.'],
+    ['Gudrun', 'The two who carried the Bell up are buried at the Roost. Founders’ Day is in a week, and we have not been able to lay the wreath in nine years. The dragonlings nest on the stones for the warmth.'],
   ], [
     { t: 'kill', kind: 'dragonling', n: 4, say: 'Clear the dragonlings off the founders’ graves.' },
     { t: 'find', poi: 'skyreach.roost', say: 'Lay Highfold’s wreath at the Roost.',
@@ -129,7 +129,7 @@ export const SIDES1 = [
         ['', 'There are two cairns under the droppings and the shed scale. Between them is a third, very small, that no story in Highfold mentions.'],
         ['', 'You lay the wreath across all three.'],
       ], note: 'There are three graves at the Roost. Highfold only ever spoke of two.' },
-  ], pay(1400), 'The wreath is laid.'),
+  ], pay(1400), 'The wreath is laid.', { when: '!done:n8' }),
 
   // ---- The Glass Sea ----
   side('gs_credit', 'glasssea.oasis', 'Water on Credit', [
@@ -335,11 +335,11 @@ export const SIDES1 = [
 
   // ---- The Ember Road ----
   side('er_brasses', 'emberroad.camp', 'Brasses', [
-    ['Hester', 'Every hauler has a brass on the collar of the harness with a number. Die in the traces, and the Company strikes your number, and that is your funeral. Five of mine went down on the long grade this year and got up again. I want the brasses. We read the numbers out at the fire. It is not much. It is ours.'],
+    ['Gwen', 'Every hauler has a brass on the collar of the harness with a number. Die in the traces, and the Company strikes your number, and that is your funeral. Five of mine went down on the long grade this year and got up again. I want the brasses. We read the numbers out at the fire. It is ours, what there is of it.'],
   ], [
     { t: 'kill', kind: ['cinder', 'slagback'], n: 5, say: 'Take the collar brasses from five dead haulers on the long grade.',
       scene: [
-        ['', 'Hester Pike reads the five numbers at the fire. After each one the gang says a name, all together. The Company never wrote the names down, so the gang has kept them by heart.'],
+        ['', 'Gwen Pike reads the five numbers at the fire. After each one the gang says a name, all together. The Company never wrote the names down, so the gang has kept them by heart.'],
       ], note: 'Five haulers’ numbers were read at the fire on the Ember Road, and answered with their names.' },
   ], pay(600), 'Five brasses hang in the Haulers’ Camp.'),
 
@@ -412,7 +412,7 @@ export const SIDES1 = [
 
   side('cd_clutch', 'caldera.heart', 'Kill Them Small', [
     ['', 'In the ash of the Fire’s Heart, where the red dragon lay, there are four eggs. Three have hatched. The dragonlings are the length of your arm and are already quarrelling over a goat.'],
-    ['Ilse', 'In ten years each of those is what you have just killed. There is no kind way to say it.', 'hero:ilse|done:w8'],
+    [L, 'In ten years each of those is what you have just killed. There is no kind way to say it.'],
   ], [
     { t: 'kill', kind: 'dragonling', n: 4, say: 'Kill the red dragon’s clutch while they are small.',
       scene: [

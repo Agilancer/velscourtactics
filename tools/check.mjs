@@ -251,4 +251,93 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
   ok(ZONES.every((z) => canEnter(z.id, { ...st0, flags: { openAll: true } })) && zoneOf('longdark@7').depth === 7, 'the debug flag opens everything');
   ok(ERRANDS.travel && ERRANDS.waystone, 'auto-play knows the roads');
   console.log('zones', ZONES.length, 'packs out in the world', packs, 'kinds still stand-ins:', [...pend].join(', ') || 'none'); }
+// ---- the story (data/story*.js, game/quests.js): every quest's references resolve, and the rules for its words ----
+{ const S = await import('../src/data/story.js');
+  const { ZONE, ZONES, PENDING } = await import('../src/world/zones.js');
+  const { QUESTS: STORY, QUEST, LORE, STORY_NPCS, STORY_ITEMS, OPENING_CHOICE, BOSS_LINES } = S;
+  const TYPES = ['go', 'find', 'talk', 'kill', 'boss', 'bring', 'have', 'wait', 'choice'];
+  const kindOk = (k) => k === 'any' || KIND[k] != null || PENDING[k] != null;
+  // (the Hollow's ruins and square are found by the engine from its map: game/quests.js locate)
+  const poiOk = (p) => !!ZONE[p.split('.')[0]]?.pois.some((o) => o.id === p) || ['fort', 'court', 'abbey', 'halt', 'square', 'cellar'].some((n) => p === 'hollow.' + n);
+  ok(STORY.length === Object.keys(QUEST).length, 'story quest ids are unique');
+  // what a condition may name: a choice and its options, a flag something sets, an item something gives
+  const choices = {}, flags = new Set(), given = new Set(), takes = new Set();
+  const addChoice = (c, where) => { ok(c.id && !choices[c.id], `${where}: a choice id of its own (${c.id})`); choices[c.id] = new Set(c.options.map((o) => o.id)); flags.add(c.id); for (const o of c.options) { for (const k in o.set || {}) flags.add(k); if (o.give) given.add(o.give); } };
+  addChoice(OPENING_CHOICE, 'the opening');
+  for (const q of STORY) for (const st of q.steps) {
+    for (const k in st.set || {}) flags.add(k);
+    for (const k of [st.give].flat().filter(Boolean)) given.add(k);
+    for (const k of [st.take].flat().filter(Boolean)) takes.add(k);
+    if (st.choice) addChoice(st.choice, q.id);
+  }
+  for (const q of STORY) for (const k in q.reward?.set || {}) flags.add(k);
+  const condOk = (c, where) => {
+    if (!c) return;
+    for (const t0 of c.split(/[|&]/)) {
+      const t = t0.trim().replace(/^!/, '');
+      if (t.startsWith('hero:') || t.startsWith('has:')) ok(HEROES[t.split(':')[1]], `${where}: ${t} is one of the heroes`);
+      else if (t.startsWith('done:')) ok(QUEST[t.slice(5)], `${where}: ${t} is a quest`);
+      else if (t.startsWith('item:')) ok(given.has(t.slice(5)), `${where}: ${t} is given somewhere`);
+      else if (t.includes('=')) { const [k, v] = t.split('='); ok(choices[k]?.has(v), `${where}: ${t} is a choice and one of its options`); }
+      else ok(flags.has(t), `${where}: the flag ${t} is set somewhere`);
+    }
+  };
+  const scene = (sc, where) => { for (const l of sc || []) { ok(Array.isArray(l) && typeof l[0] === 'string' && typeof l[1] === 'string' && l[1].length && l.length <= 3, `${where}: a line is [who, text, when?]`); condOk(l[2], where); } };
+  for (const o of OPENING_CHOICE.options) scene(o.scene, 'opening.' + o.id);
+  const sides = {};
+  for (const q of STORY) {
+    const at = q.id;
+    ok(['main', 'side', 'companion'].includes(q.line) && q.name && q.steps.length && q.done, `${at}: a line, a name, steps and a last word`);
+    for (const a of [q.after].flat().filter(Boolean)) ok(QUEST[a], `${at}: comes after ${a}, which is a quest`);
+    if (q.line === 'main' && q.id !== 'm01') ok(q.after, `${at}: the main road leads to it`);
+    if (q.hero) ok(HEROES[q.hero], `${at}: ${q.hero} is one of the heroes`);
+    if (q.zone) ok(ZONE[q.zone], `${at}: the zone ${q.zone}`);
+    if (q.at) ok(poiOk(q.at), `${at}: met at ${q.at}, which is a place`);
+    if (q.line === 'side') sides[q.zone || q.at?.split('.')[0]] = (sides[q.zone || q.at?.split('.')[0]] || 0) + 1;
+    condOk(q.when, at);
+    scene(q.offer, at + '.offer'); scene(q.intro, at + '.intro'); scene(q.outro, at + '.outro');
+    for (const z of [q.reward?.open].flat().filter(Boolean)) ok(ZONE[z], `${at}: opens ${z}, which is a zone`);
+    if (q.reward?.recruit) ok(HEROES[q.reward.recruit], `${at}: recruits one of the heroes`);
+    q.steps.forEach((st, i) => {
+      const w = `${at}#${i}`;
+      ok(TYPES.includes(st.t) && st.say, `${w}: a kind of step, in words`);
+      if (st.zone) ok(ZONE[st.zone], `${w}: the zone ${st.zone}`);
+      if (st.poi) ok(poiOk(st.poi) && (!st.zone || st.poi.startsWith(st.zone + '.')), `${w}: the place ${st.poi}, in its zone`);
+      if (['go', 'find'].includes(st.t)) ok(st.zone || st.poi, `${w}: somewhere to be`);
+      if (st.t === 'talk') ok(st.npc && (STORY_NPCS[st.npc] || FOLK[st.npc] || HEROES[st.npc] || st.zone || st.poi), `${w}: somebody to talk to, somewhere`);
+      if (st.t === 'kill') ok([st.kind].flat().every(kindOk) && st.n > 0, `${w}: kills of a kind there is`);
+      if (st.t === 'boss') { ok(st.zone && ZONE[st.zone] && (st.zone === 'hollow' ? KIND[st.kind] != null : !st.kind || kindOk(st.kind)), `${w}: a boss of a zone`); ok(st.zone === 'hollow' || ZONE[st.zone].boss, `${w}: ${st.zone} has a boss`); }
+      if (st.t === 'bring') ok(given.has(st.item), `${w}: brings ${st.item}, which is given somewhere`);
+      if (st.t === 'have') ok(st.hero ? HEROES[st.hero] : st.party > 0, `${w}: a hero or a party to have`);
+      if (st.t === 'wait') ok(st.days > 0, `${w}: days to wait`);
+      if (st.banter) ok(BANTER[st.banter], `${w}: the banter event ${st.banter}`);
+      for (const z of [st.open].flat().filter(Boolean)) ok(ZONE[z], `${w}: opens ${z}, which is a zone`);
+      condOk(st.when, w);
+      for (const k of ['scene', 'before', 'after', 'then']) scene(st[k], `${w}.${k}`);
+      if (st.choice) { ok(st.choice.options.length >= 2 && st.choice.options.every((o) => o.id && o.name && o.desc), `${w}: a choice of two or more, each with its words`); for (const o of st.choice.options) { scene(o.scene, `${w}.${o.id}`); condOk(o.when, `${w}.${o.id}`); } ok(!st.choice.options[0].when, `${w}: the first option (auto-play's) is always there`); }
+      // a place of the king's shows nothing of the ringers
+      if (ZONE[st.zone]?.tag === 'v') for (const k of ['scene', 'before', 'after', 'then']) for (const l of st[k] || []) ok(!/\bbells?\b|\bringers?\b|\bbelfr/i.test(l[1]), `${w}: a line in ${st.zone} speaks of the ringers: ${l[1].slice(0, 60)}`);
+    });
+  }
+  for (const k of given) ok(STORY_ITEMS[k], `the story item ${k} has a name`);
+  for (const k of takes) ok(given.has(k), `the story item ${k} is given before it is taken`);
+  for (const z of ZONES) ok((sides[z.id] || 0) >= 2, `${z.id}: two side quests or more (${sides[z.id] || 0})`);
+  ok(new Set(LORE.map((l) => l.id)).size === LORE.length && LORE.every((l) => poiOk(l.at) && l.text), 'lore: each at a place, with its words');
+  for (const l of LORE) { condOk(l.when, l.id); if (ZONE[l.at.split('.')[0]].tag === 'v') ok(!/\bbells?\b|\bringers?\b/i.test(l.text), `${l.id}: lore in a place of the king's speaks of the ringers`); }
+  for (const id in STORY_NPCS) { const n = STORY_NPCS[id]; ok(ZONE[n.zone] && (!n.poi || poiOk(n.poi)), `story npc ${id} stands somewhere`); }
+  for (const id in BOSS_LINES) ok(ZONE[id] && BOSS_LINES[id].cry.length === 3, `boss lines for ${id}`);
+  // the words: the V and T rule, and none of the habits the story was told to keep out of it
+  const all = [];
+  (function walk(v, where) { if (typeof v === 'string') all.push([v, where]); else if (v && typeof v === 'object') for (const k in v) walk(v[k], where + '.' + k); })(S, 'story');
+  for (const [v, where] of all) {
+    ok(!(/velscour/i.test(v) && /tessariel/i.test(v)), 'a story line names both V and T: ' + where);
+    ok(!/—|\btapestry\b|\btestament to\b|\bechoes of\b|\bwhispers of\b|\bnot just\b|\bbut rather\b/i.test(v), `${where}: a habit the story keeps out: ${v.slice(0, 70)}`);
+  }
+  // the Watch's paper: plain words, and the far lands' papers held back for the party that has been there
+  const { boardOpen } = await import('../src/game/quests.js');
+  for (const q of QUESTS) ok(!/—|\b[A-Z]{4,}\b/.test(q.text + q.done), `${q.id}: the board's paper is in plain words`);
+  for (const q of QUESTS.filter((q) => q.lvl != null)) ok(ZONES.some((z) => z.foes.includes(q.kill) || z.boss?.kind === q.kill), `${q.id}: its kind walks somewhere out in the world`);
+  const lv = (n, zones = {}) => ({ heroes: { a: { lvl: n } }, party: ['a'], zones, quests: {} });
+  ok(boardOpen(lv(1), QUESTS.find((q) => q.id === 'b_shambler')) && !boardOpen(lv(1), QUESTS.find((q) => q.id === 'b_kobold')) && !boardOpen(lv(40), QUESTS.find((q) => q.id === 'b_kobold')) && boardOpen(lv(18, { frostgate: { seen: 1 } }), QUESTS.find((q) => q.id === 'b_kobold')), 'the board keeps the far lands’ papers back');
+  console.log('story', STORY.length, 'quests:', ['main', 'companion', 'side'].map((l) => `${STORY.filter((q) => q.line === l).length} ${l}`).join(', '), '·', LORE.length, 'lore ·', Object.keys(choices).length, 'choices'); }
 console.log(bad ? bad + ' FAILED' : 'all good'); process.exit(bad ? 1 : 0);

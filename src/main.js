@@ -2,6 +2,7 @@
 import { TOWN } from './world/map.js';
 import { buildZone } from './world/build.js';
 import { Travel } from './game/travel.js';
+import { Quests, boardOpen } from './game/quests.js';
 import { Renderer } from './world/render.js';
 import { FX } from './gfx/fx.js';
 import { Touches } from './core/pinch.js';
@@ -43,6 +44,7 @@ class Game {
     this.st = null; this.explore = null; this.battle = null;
     this.auto = new Auto(this);
     this.travel = new Travel(this);
+    this.quests = new Quests(this);   // (the story: game/quests.js, its words data/story.js)
     this.banter = new Banter(this);
     this.hudT = 0;
     // the fight's speed button: 2x is the pace the fights were built at, 1x half that (remembered, like Sound)
@@ -105,7 +107,7 @@ class Game {
     this.tweens = this.tweens.filter((tw) => tw.t < 1);
     if (this.mode === 'title') { const t = performance.now() / 9000; this.r.follow(this.world.well.x + Math.cos(t) * 9, 0, this.world.well.z + Math.sin(t) * 7, dt); }
     else if (this.battle) this.battle.update(fdt, dt);
-    else if (this.explore) { this.auto.update(dt); this.explore.update(dt); if (this.mode === 'explore') this.cryptWatch(); }
+    else if (this.explore) { this.auto.update(dt); this.explore.update(dt); if (this.mode === 'explore') this.cryptWatch(); this.quests.update(dt); }
     if (this.st) { this.banter.update(dt); if (this.explore) this.st.clock = (this.st.clock || 0) + real; }   // (the clock expeditions are out on)
     this.r.tick(dt);
     this.r.fx.pace = pace;
@@ -136,6 +138,7 @@ class Game {
   begin(st) {
     this.st = st; setBoons(st);
     this.travel.begin(st);                                // (the party where it was left: Explore, in its zone)
+    this.quests.begin();
     this.mode = 'explore';
     this.r.setChests(st.opened);
     this.ui.showHud(true); this.ui.refresh();
@@ -157,10 +160,9 @@ class Game {
     music.endIntro(5);
     st.flags.opened = true;
     recruit(st, 'lisandra');
-    startQuest(st, 'first');
-    this.partyChanged();
-    this.ui.banner('What Walks in the Pines', 'Put down two of the dead, south of the road');
+    this.partyChanged(false);
     save(st);
+    await this.quests.opening();                          // (who you buried, and the first errand)
   }
 
   // ---- auto-play ----
@@ -290,26 +292,14 @@ class Game {
   boardAuto() {
     const st = this.st;
     let took = 0;
-    for (const q of QUESTS) if (q.from === 'board') { if (!st.quests[q.id]) { startQuest(st, q.id); delete fresh(st).quests[q.id]; took++; } if (questReady(st, q)) this.claimQuest(q); }
+    for (const q of QUESTS) if (q.from === 'board' && (st.quests[q.id] || boardOpen(st, q))) { if (!st.quests[q.id]) { startQuest(st, q.id); delete fresh(st).quests[q.id]; took++; } if (questReady(st, q)) this.claimQuest(q); }
     if (took) note(st, 'quest', `Read the bounty board and took ${took === 1 ? 'the one paper' : 'all ' + took + ' papers'} the Watch had up.`);
     this.ui.toast('You read the bounty board.');
   }
-  // Lisandra's own errands close themselves, wherever you are standing.
+  // The story: anything due is played now (game/quests.js), wherever the party is standing.
   async checkStory() {
-    const st = this.st;
     if (this.mode !== 'explore' || this.storyBusy) return;
-    for (const q of QUESTS) {
-      if (q.from !== 'lisandra' || !questReady(st, q)) continue;
-      this.storyBusy = true;
-      this.claimQuest(q);
-      await this.ui.dialog([['Lisandra', q.done]]);
-      const nxt = QUESTS.find((n) => n.from === 'lisandra' && !st.quests[n.id]);
-      if (nxt) { startQuest(st, nxt.id); await this.ui.dialog([['Lisandra', nxt.text], ['Lisandra', 'And read the bounty board in the square. The Watch pays by the head, and they are not fussy whose.']]); this.ui.banner(nxt.name, 'A new errand'); }
-      else await this.ui.dialog([['Lisandra', 'Four roads out of the Hollow, and every one of them goes somewhere worse. White north, red east, wet south, burnt west. Keep the pines thin first. The board will tell you when the Watch wants you farther out.']]);
-      this.storyBusy = false;
-      save(st);
-      return this.checkStory();
-    }
+    await this.quests.pump();
   }
 
   // ---- the old crypt: its name as you come into the clearing, and its own say the first time ----
@@ -333,7 +323,7 @@ class Game {
     sfx.ui();
     if (t.kind === 'board') return this.ui.questPanel();
     if (t.kind === 'waystone') return this.travel.waystone();
-    if (t.kind === 'well') { sfx.well(); return this.ui.dialog([['', pick(WELL_LINES)]]); }
+    if (t.kind === 'well') { sfx.well(); if (await this.quests.onFind('hollow.well')) return; return this.ui.dialog([['', pick(WELL_LINES)]]); }
     if (t.kind === 'chest') {
       const c = t.chest;
       if (st.opened[c.id]) return;
@@ -353,6 +343,7 @@ class Game {
       return;
     }
     const n = t.npc;
+    if (await this.quests.onTalk(n)) return;             // (the story speaks through them first, if it has something)
     const line = n.lines[n.li++ % n.lines.length];
     if (!n.shop && !n.hero) return this.ui.dialog([[n.name, line]]);
     if (!n.shop) return this.recruitNpc(n);
@@ -366,6 +357,8 @@ class Game {
 
   // ---- fighting ----
   startBattle(foes, alerted, opts = {}) {
+    // whoever holds the place may have something to say first (game/quests.js); the fight starts when it is said
+    if (!opts.told) { const said = this.quests.beforeFight(foes); if (said) { said.then(() => this.startBattle(foes, alerted, { ...opts, told: true })); return; } }
     if (!this.ui.overlay) this.ui.close();
     this.ui.setPrompt(null); this.ui.battleMode(true);
     this.mode = 'battle';
@@ -418,6 +411,7 @@ class Game {
   endBattle(how, pos, slain, report = {}) {
     const st = this.st;
     if (how === 'apart') this.auto.noteApart(report.standing || []);
+    this.quests.onBattleEnd(how, report);                 // (kills counted where they were made, before any carrying home)
     this.battle = null; this.mode = 'explore';
     this.ui.battleMode(false);
     if (how === 'lose') {

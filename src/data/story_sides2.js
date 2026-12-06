@@ -118,7 +118,7 @@ export const SIDES2 = [
   ], pay(5000), 'The beaters have been called in.'),
 
   side('gw_snare', 'greywood.stones', 'Forest Law', [
-    ['', 'A man-trap has closed on the leg of a living boy, under the Hart Stones. He has a brace of dead rabbits, which are the only fresh meat you have seen in this country. He is not crying. He is watching the goatmen that are watching him.'],
+    ['', 'A man-trap has closed on the leg of a living boy, under the Hart Stones. He has a brace of dead rabbits, which are the only fresh meat you have seen in this country. His eyes are dry. He is watching the goatmen that are watching him.'],
   ], [
     { t: 'kill', kind: 'goatman', n: 4, say: 'Drive off the goatmen and free the boy.',
       scene: [

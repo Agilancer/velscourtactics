@@ -117,7 +117,7 @@ export const ACT1 = [
           ['The Warden', 'Then you are not the relief, and this post is not relieved, and you are inside my wall. Sergeant. Turn out the guard.'],
         ],
         after: [
-          ['', 'He goes down on one knee and stays there with both hands on the glaive. He is not trying to rise. He is trying to keep the butt of it on the flagstone where it has stood.'],
+          ['', 'He goes down on one knee and stays there with both hands on the glaive. He makes no move to rise. All he is doing is keeping the butt of it on the flagstone where it has stood.'],
           ['The Warden', 'Sixty men. I wrote for relief each month. I sealed the letters myself.'],
           ['The Warden', 'Is this post relieved?'],
         ],

@@ -175,7 +175,8 @@ export class Explore {
       level = Math.max(level, rival.lvl);
     }
     r.units.add(model);
-    const foe = { id, kind, z: rival ? { ...z, ambush: false, name: rival.name } : z, level, x, z0: zz, zt: zz, hx: x, hz: zz, model, t: 1 + Math.random() * 4, alive: true, rival: !!rival };
+    // (zoneElite: one a zone set by its boss to be an elite, world/gen.js: encounter.js may make it one for sure)
+    const foe = { id, kind, z: rival ? { ...z, ambush: false, name: rival.name } : z, level, x, z0: zz, zt: zz, hx: x, hz: zz, model, t: 1 + Math.random() * 4, alive: true, rival: !!rival, zoneElite: !!m?.elite };
     foe.zz = zz;
     this.foes.push(foe); this.foeAt.set(key(x, zz), foe);
     return foe;

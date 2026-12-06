@@ -37,7 +37,7 @@ export const KEYSTONES = {
   pyre: 'Burning this hero causes does twice the harm.',
   vampire: 'Ten more Leech. Mending from anyone else is halved.',
   executioner: 'Half as much harm again to anything under a third of its life.',
-  firstStrike: 'Starts every fight ready to act.',
+  firstStrike: 'Starts every fight most of the way to a turn.',
   undying: 'Once a fight, a blow that would kill leaves one life instead.',
   echo: 'A skill that costs mana or rage has one chance in four to land a second time at half strength.',
   deadeye: 'Blows from four tiles off or more do 15% more harm.',

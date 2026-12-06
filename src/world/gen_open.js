@@ -14,7 +14,7 @@ export function genOpen(zone, seed) {
   const c = grid(zone, seed), { r, look } = c, reg = look.reg, kind = zone.kind;
   const I = c.I, mountain = kind === 'mountain', desert = kind === 'desert';
   const [s0, s1] = zone.sides, vert = s0 === 's' || s0 === 'n';
-  const rock = look.face ?? ROCK_OF[reg];
+  const rock = look.face ?? ROCK_OF[reg]; c.outRock = rock;
   // a point on a side: t along it (0..1), `inset` tiles in from the edge
   const sideAt = (s, t, inset) => (s === 's' ? { x: Math.round(c.x0 + t * (c.W - 1)), z: c.z1 - inset } : s === 'n' ? { x: Math.round(c.x0 + t * (c.W - 1)), z: c.z0 + inset }
     : s === 'e' ? { x: c.x1 - inset, z: Math.round(c.z0 + t * (c.D - 1)) } : { x: c.x0 + inset, z: Math.round(c.z0 + t * (c.D - 1)) });

@@ -38,8 +38,10 @@ import { CLASSES } from '../data/classes.js';
 import { makeItem, tierForLevel, itemName } from '../data/items.js';
 import * as PARTY from './party.js';
 import { note, fresh } from './chronicle.js';
-import { setGate, ZONE } from '../world/zones.js';
+import { ZONE, ZONES, canEnter } from '../world/zones.js';
 import { pick } from '../core/util.js';
+import { music } from '../core/music.js';
+import { sfx } from '../core/audio.js';
 
 const { partyHeroes, lead, gainXp, recruit, save } = PARTY;
 const LINE_ORDER = { main: 0, companion: 1, side: 2 };
@@ -75,9 +77,11 @@ export function cond(st, c) {
   return c.split('|').some((any) => any.split('&').every(term));
 }
 
-/** A scene's lines as they would be said now: conditions applied, the player's name put in. */
+const COUNT = ['None', 'One', 'Two', 'Three', 'Four'];
+/** A scene's lines as they would be said now: conditions applied, the player's name put in, {bells} the count home. */
 export function sceneLines(st, scene) {
-  return (scene || []).filter((l) => cond(st, l[2])).map(([who, text]) => [who, text.replaceAll('{name}', st.name || 'traveller')]);
+  const f = storyOf(st).flags, bells = COUNT[['bell_north', 'bell_east', 'bell_south', 'bell_west'].filter((k) => f[k]).length];
+  return (scene || []).filter((l) => cond(st, l[2])).map(([who, text]) => [who, text.replaceAll('{name}', st.name || 'traveller').replaceAll('{bells}', bells)]);
 }
 
 // ---- what a step asks, in the journal's words ----
@@ -116,31 +120,42 @@ export function questTargets(st) {
   for (const q of STORY) if (q.line === 'side' && !sto.q[q.id] && ready(st, q)) out.push({ quest: q.id, name: q.name, line: 'side', type: 'offer', zone: q.zone || (q.at || '').split('.')[0] || null, poi: q.at || null, npc: q.giver || null, say: 'Someone here has something to ask.' });
   return out;
 }
-/** May this zone be entered, as far as the story is concerned? null: the story has no view (the world's own rule holds). */
-export function storyGate(id, st) {
-  const z = ZONE[id];
-  if (!z || !st) return null;
-  const f = st.flags || {};
-  if (z.act === 2 && z.step === 1) return !!f.roads;       // the four roads' ends open together, once the Hollow knows why
-  return null;
+// (The story opens zones by flags its rewards set: st.flags['open_<id>'], and 'bells' and 'act3' for the gated ones.
+// It shuts nothing: a party strong enough to walk a road before the story sends it there may, and the world's own
+// rule in zones.js canEnter holds. So it gives zones.js no gate of its own.)
+
+/** May a paper on the board be taken yet? The Hollow's own always; one for the land beyond, once the party has been
+ * where that kind walks and is within a few levels of it. */
+export function boardOpen(st, q) {
+  if (!q || q.lvl == null) return true;
+  if ((lead(st)?.lvl || 1) < q.lvl - 4) return false;
+  const homes = ZONES.filter((z) => z.foes?.includes(q.kill) || z.boss?.kind === q.kill);
+  return !homes.length || homes.some((z) => st.zones?.[z.id]?.seen);
 }
-setGate((id, st) => storyGate(id, st));
+
+/** The HUD's tracker: the story's quests in hand, the main road first, as [{ name, say, prog, line }]. */
+export function trackerLines(st, n = 3) {
+  return activeQuests(st).filter((a) => a.step).slice(0, n).map((a) => ({ name: a.q.name, say: a.say, prog: a.prog, line: a.q.line }));
+}
 
 const ready = (st, q) => list(q.after).every((id) => questDone(st, id)) && cond(st, q.when) && (!q.hero || !!st.heroes[q.hero]);
+// a companion's quest begins with them walking in the line, so the one it is about is there to say it
+const due = (st, q) => ready(st, q) && (q.line !== 'companion' || st.party.includes(q.hero));
+const ACTS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
 // every boss step there is, by where and who: a lord's words are said when the fight happens, whatever quest is in hand
 const BOSS_STEPS = [];
 for (const q of STORY) q.steps.forEach((step, i) => { if (step.t === 'boss') BOSS_STEPS.push({ q, i, step, key: (step.zone || 'hollow') + (step.kind ? ':' + step.kind : '') }); });
 
 export class Quests {
-  constructor(g) { this.g = g; this.busy = false; this.t = 0; this.idle = 0; this.hits = new Set(); }
+  constructor(g) { this.g = g; this.busy = false; this.t = 0; this.idle = 0; this.hits = new Set(); this.zone = null; this.bannerAt = -1e9; }
   get st() { return this.g.st; }
   get sto() { return storyOf(this.st); }
 
   /** A save taken up: its story mended, and the main road begun if it never was (a save from before there was one). */
   begin() {
     const st = this.st, sto = this.sto;
-    this.hits.clear(); this.idle = 0;
+    this.hits.clear(); this.idle = 0; this.zone = zoneNow(st);
     if (st.flags.opened && !Object.keys(sto.q).length) {
       // (an old save: Lisandra's two first errands were kept in st.quests)
       const old = st.quests || {};
@@ -151,11 +166,19 @@ export class Quests {
   mark(id) { const q = QUEST[id]; if (q) this.sto.q[id] = { state: 'done', step: q.steps.length, log: [], n0: this.sto.picks.length }; }
 
   // ---- the first night: who the player buried, then the first errand ----
-  async opening() {
-    const st = this.st;
-    await this.choose(OPENING_CHOICE);
-    await this.start(QUEST.m01, true);
-    save(st);
+  opening() {
+    return this.guard(async () => {
+      await this.choose(OPENING_CHOICE);
+      await this.start(QUEST.m01, true);
+      save(this.st);
+    });
+  }
+  /** A title across the screen; a second one inside a few seconds of the last goes to the log instead. */
+  banner(title, sub) {
+    const now = performance.now();
+    if (now - this.bannerAt < 2500) { this.g.ui.toast(`${title}. ${sub}`); return; }
+    this.bannerAt = now;
+    this.g.ui.banner(title, sub);
   }
 
   // ---- scenes ----
@@ -204,7 +227,7 @@ export class Quests {
     sto.q[q.id] = { state: 'active', step: 0, n: 0, day0: st.day, log: [], n0: sto.picks.length + Object.keys(sto.q).length };
     (fresh(st).story ||= {})[q.id] = 1;
     await this.play(q.offer || q.intro);
-    if (!quiet || q.line === 'main') this.g.ui.banner(q.name, q.line === 'main' ? `The road · Act ${['', 'I', 'II', 'III', 'IV', 'V', 'VI'][q.act || 1]}` : q.line === 'companion' ? `${HEROES[q.hero]?.name.split(' ')[0] || 'A companion'} asks something of you` : 'Something asked of you');
+    if (!quiet || q.line === 'main') this.banner(q.name, q.line === 'main' ? `The road · Act ${ACTS[q.act || 1]}` : q.line === 'companion' ? `${HEROES[q.hero]?.name.split(' ')[0] || 'A companion'} asks something of you` : 'Something asked of you');
     note(st, 'story', `Began: ${q.name}.`);
     this.enter(q);
     save(st);
@@ -236,18 +259,20 @@ export class Quests {
     if (zone !== zoneNow(this.st)) return false;
     return poi ? this.near(poi) || this.lost(poi) : this.idle > 10;
   }
-  /** The effects of a step, once: its scene, its fork, what it sets and gives, its line in the account. */
+  /** The effects of a step, once: what it sets and gives (before its scene, which may count them), its scene, its
+   * fork, what it takes (after, since the scene may still speak of it), its line in the account. */
   async runStep(q, i) {
     const st = this.st, sto = this.sto, step = q.steps[i], key = q.id + '#' + i;
     if (sto.seen[key]) return;
     sto.seen[key] = st.day;
+    for (const k in step.set || {}) sto.flags[k] = step.set[k];
+    for (const k of list(step.give)) sto.items[k] = (sto.items[k] || 0) + 1;
+    for (const z of list(step.open)) st.flags['open_' + z] = true;
+    if (step.dread) st.dread = Math.min(100, (st.dread || 0) + step.dread);   // (time spent while the dead are not idle)
     await this.play(step.scene || step.after);
     if (step.choice) await this.choose({ ...step.choice, quest: q.id });
     await this.play(step.then);
-    for (const k in step.set || {}) sto.flags[k] = step.set[k];
-    for (const k of list(step.give)) sto.items[k] = (sto.items[k] || 0) + 1;
     for (const k of list(step.take)) sto.items[k] = Math.max(0, (sto.items[k] || 0) - 1);
-    for (const z of list(step.open)) st.flags['open_' + z] = true;
     if (step.note) this.keep(q.id, step.note);
     if (step.banter) this.react(step.banter);
   }
@@ -278,9 +303,10 @@ export class Quests {
     for (const k of list(r.flags)) st.flags[k] = true;      // the game's own flags (the world's gates: 'roads', 'bells', 'act3')
     if (r.boon) st.boonDue = (st.boonDue || 0) + 1;
     if (q.done) this.keep(q.id, q.done);
-    g.ui.banner(q.line === 'main' ? q.name : 'Done: ' + q.name, got.join(' · ') || 'It is done');
+    this.bannerAt = -1e9;
+    this.banner(q.line === 'main' ? q.name : 'Done: ' + q.name, got.join(' · ') || 'It is done');
     note(st, 'quest', `Done: ${q.name}.${got.length ? ' ' + got.join(', ') + '.' : ''}`);
-    if (!g.music?.stinger?.('triumph')) g.sfxLevel?.();
+    if (!music.stinger('triumph')) sfx.level();
     g.ui.refresh(); save(st);
     if (r.boon) g.offerBoon?.();
   }
@@ -336,7 +362,7 @@ export class Quests {
     if (hit) await this.pump();
     return hit;
   }
-  onZone() { this.idle = 0; this.hits.clear(); }
+  onZone(id) { this.idle = 0; this.hits.clear(); this.at = null; this.zone = id || zoneNow(this.st); }
   /** A lord's words before the fight: a promise while they are said, or null if there are none (or they have been). */
   beforeFight(foes) {
     const st = this.st, zone = zoneNow(st);
@@ -368,6 +394,7 @@ export class Quests {
   update(dt) {
     const g = this.g;
     if (!this.st || g.mode !== 'explore' || !g.explore || g.explore.busy) return;
+    if (zoneNow(this.st) !== this.zone) this.onZone(zoneNow(this.st));
     this.idle += dt;
     if ((this.t -= dt) > 0) return;
     this.t = 0.35;
@@ -381,7 +408,8 @@ export class Quests {
   /** Do whatever is due, one thing after another, until nothing is. */
   pump() {
     const g = this.g;
-    if (!this.st || this.busy || g.mode !== 'explore' || g.battle || g.ui.isOpen?.()) return Promise.resolve(false);
+    // (the book open over the game under auto-play does not hold the story up; a window the player opened does)
+    if (!this.st || this.busy || g.mode !== 'explore' || g.battle || (g.ui.isOpen?.() && !g.ui.overlay)) return Promise.resolve(false);
     return this.guard(async () => {
       let did = false;
       for (let guardN = 0; guardN < 40; guardN++) {
@@ -402,6 +430,9 @@ export class Quests {
     // quests in hand
     for (const { q, s } of activeQuests(st)) {
       if (s.step >= q.steps.length) { await this.finish(q); return true; }
+      const step = q.steps[s.step];
+      // a step for a road not taken is passed over
+      if (step.when && !cond(st, step.when)) { sto.seen[q.id + '#' + s.step] = st.day; s.step++; if (s.step >= q.steps.length) await this.finish(q); else this.enter(q); return true; }
       if (!this.stepDone(q, s)) continue;
       await this.runStep(q, s.step);
       s.step++;
@@ -409,7 +440,12 @@ export class Quests {
       return true;
     }
     // quests that begin by themselves: the main road, and a companion with something on their mind
-    for (const q of STORY) if (!sto.q[q.id] && q.line !== 'side' && q.id !== 'm01' && ready(st, q)) { await this.start(q); return true; }
+    // (m01 begins with the first night; a save from before the story had it begins it here)
+    for (const q of STORY) {
+      if (sto.q[q.id] || q.line === 'side' || (q.id === 'm01' && !st.flags.opened) || !due(st, q)) continue;
+      if (q.id === 'm01' && sto.flags[OPENING_CHOICE.id] == null) await this.choose(OPENING_CHOICE);
+      await this.start(q); return true;
+    }
     // a side quest met where it lives, when nobody is standing there to offer it
     for (const q of STORY) {
       if (q.line !== 'side' || sto.q[q.id] || !ready(st, q)) continue;
@@ -429,19 +465,27 @@ export class Quests {
     return false;
   }
 
-  // ---- for auto-play: where the story wants the party in this zone, as one of Auto.goals()'s goals ----
+  // ---- for auto-play: where the story wants the party, as one of Auto.goals()'s goals ----
+  // Here: whoever is to be spoken to, the place to stand, the dead it wants put down (no more than the orders' nerve
+  // over the party). Elsewhere: the road to the zone the main road or a companion wants, if it is open and no more
+  // than a level over the party. And a wait: a night's sleep, by the inn or a waystone.
   autoGoal() {
     const g = this.g, st = this.st, ex = g.explore, zone = zoneNow(st);
-    if (!ex) return null;
+    if (!ex || !st) return null;
     const lvl = lead(st).lvl, nerve = st.orders?.nerve ?? 2;
-    for (const t of questTargets(st)) {
+    const targets = questTargets(st);
+    const whyOf = (t) => (t.line === 'main' ? 'Following the road' : t.line === 'companion' ? 'On a companion’s errand' : 'Seeing to something asked');
+    for (const t of targets) {
       const q = QUEST[t.quest];
       if (t.zone && t.zone !== zone) continue;
-      const why = t.line === 'main' ? 'Following the road' : t.line === 'companion' ? 'On a companion’s errand' : 'Seeing to something asked';
+      const why = whyOf(t);
       const n = t.npc && this.npc(t.npc);
       if (n && ['talk', 'bring', 'offer'].includes(t.type)) return { why, detail: q.name, targets: [n], act: (x) => g.interact({ kind: 'npc', npc: x }) };
       const p = t.poi && this.locate(t.poi);
-      if (p && ['go', 'find', 'talk', 'bring', 'offer'].includes(t.type)) return { why, detail: q.name, targets: [{ x: Math.round(p.x), z: Math.round(p.z) }], near: Math.max(1, Math.min(6, Math.floor(p.r))), act: () => { this.onPoi(t.poi); } };
+      if (p && ['go', 'find', 'talk', 'bring', 'offer'].includes(t.type)) {
+        if (this.near(t.poi)) continue;                          // (there already: the step will see to itself)
+        return { why, detail: q.name, targets: [{ x: Math.round(p.x), z: Math.round(p.z) }], near: Math.max(1, Math.min(6, Math.floor(p.r))), act: () => { this.onPoi(t.poi); } };
+      }
       if (t.type === 'kill') {
         const kinds = list(t.kind);
         const foes = ex.foes.filter((f) => (t.kind === 'any' || kinds.includes(f.z.id)) && f.level <= lvl + nerve + 1);
@@ -449,9 +493,27 @@ export class Quests {
       }
       if (t.type === 'boss') {
         const step = q.steps[this.sto.q[q.id].step];
-        const foes = ex.foes.filter((f) => (f.z.lord || f.z.boss) && (!step.kind || f.z.id === step.kind) && f.level <= lvl + nerve);
+        const foes = ex.foes.filter((f) => (f.z.lord || f.z.boss || f.boss) && (!step.kind || f.z.id === step.kind) && f.level <= lvl + nerve);
         if (foes.length) return { why, detail: q.name, targets: foes.map((f) => ({ x: f.x, z: f.zz })), act: null, near: 3, wild: true };
       }
+      if (t.type === 'wait') {
+        const away = g.travel?.away, ws = g.world.waystone, inn = ex.npcs.find((o) => o.id === 'aggie');
+        const at = away ? ws && g.travel.beside?.(g.world, ws) && ws : inn;
+        if (at) return { why, detail: `${q.name}: a night’s sleep`, targets: [at], act: () => g.rest() };
+      }
+    }
+    // somewhere else: the main road first, then a companion's
+    const tr = g.travel;
+    if (!tr?.hops) return null;
+    for (const t of targets) {
+      if (t.line === 'side' || !t.zone || t.zone === zone || !ZONE[t.zone]) continue;
+      const Z = ZONE[t.zone];
+      if (!canEnter(Z.id, st) || Z.level[0] > lvl + 1) continue;
+      const w = g.world, ws = w.waystone && tr.beside?.(w, w.waystone) ? w.waystone : null, path = tr.hops(zone, Z.id);
+      let goal = null;
+      if (ws && st.zones?.[Z.id]?.way && (!path || path.length > 1)) goal = { targets: [ws], act: () => { tr.foundWay(); tr.toWay(Z.id); } };
+      else if (path) { const e = w.exits?.find((o) => o.to === path[0] && !o.deeper); if (e) goal = { targets: e.tiles, near: 0, act: null }; }
+      if (goal) return { why: `${whyOf(t)}: the road to ${Z.name}`, detail: QUEST[t.quest].name, ...goal };
     }
     return null;
   }

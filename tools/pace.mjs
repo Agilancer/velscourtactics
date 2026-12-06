@@ -53,13 +53,14 @@ async function browser() {
   await p.waitForFunction(() => window.game && game.world && game.r, null, { timeout: 90000, polling: 200 });
   await p.evaluate(async () => {
     const P = (window.P = await import('/src/game/party.js')), T = await import('/src/data/tree.js'), C = await import('/src/data/classes.js'), E = await import('/src/data/enemies.js');
-    const B = (await import('/src/game/battle.js')).Battle, enc = await import('/src/game/encounter.js');
+    const B = (await import('/src/game/battle.js')).Battle, enc = await import('/src/game/encounter.js'), Zs = (await import('/src/world/zones.js')).ZONES;
     const t = await import('/src/ui/title.js'); try { t.title?.hide?.(); } catch { /* not up */ }
     // the fight's clock is counted, not waited for
     window.clock = 0;
     game.r.render = () => {};                              // (nothing is looked at)
-    B.prototype.wait = function (ms) { window.clock += ms / (this.st.auto ? 1.7 : 1); return Promise.resolve(); };
-    B.prototype.clipWait = function (ms) { window.clock += ms; return Promise.resolve(); };
+    // (as battle.js waits them: auto-play's quicker beat, and the fight's pace, which is half at the default 1x)
+    B.prototype.wait = function (ms) { window.clock += ms / ((this.st.auto ? 1.7 : 1) * game.pace); return Promise.resolve(); };
+    B.prototype.clipWait = function (ms) { window.clock += ms / game.pace; return Promise.resolve(); };
     B.prototype.later = function (fn) { return setTimeout(fn, 0); };
     const st0 = window.setTimeout.bind(window); window.setTimeout = (fn, ms, ...a) => st0(fn, Math.min(ms || 0, 4), ...a);
     window.step = (n = 1, dt = 1 / 20) => { for (let i = 0; i < n; i++) game.update(dt); };
@@ -80,21 +81,32 @@ async function browser() {
     /** One fight: a level-L party against a pack (`n` of the dead of level `fl`, of `kinds`). */
     window.fight = async (L, opts = {}) => {
       const st = window.party(L, opts);
-      game.tween = (dur, fn) => { window.clock += dur * 1000; fn(1); return Promise.resolve(); };
+      game.tween = (dur, fn) => { window.clock += dur * 1000 / game.pace; fn(1); return Promise.resolve(); };
       game.begin(st); step(4);
       const ex = game.explore, Ld = ex.leader, fl = opts.fl ?? L, n = opts.n || 4;
-      const pool = opts.kinds || E.ZOMBIES.map((z, i) => i).filter((i) => !E.ZOMBIES[i].lord && !E.ZOMBIES[i].boss && ex.foes.some((f) => f.kind === i));
+      // the kinds the world sets at that level (world/zones.js: the zones whose levels take it in; under 20, the Hollow's
+      // own that stand within three levels of it)
+      const at = Zs.filter((z) => z.foes?.length && z.level[0] <= fl && fl <= z.level[1]);
+      const near = at.length ? at : fl >= 20 ? [Zs.filter((z) => z.foes?.length).sort((a, c) => Math.abs((a.level[0] + a.level[1]) / 2 - fl) - Math.abs((c.level[0] + c.level[1]) / 2 - fl))[0]] : [];
+      const pool = opts.kinds || (near.length ? [...new Set(near.flatMap((z) => z.foes))].map((id) => E.KIND[id]).filter((i) => i != null)
+        : E.ZOMBIES.map((z, i) => i).filter((i) => !E.ZOMBIES[i].lord && !E.ZOMBIES[i].boss && ex.foes.some((f) => f.kind === i && Math.abs(f.level - fl) <= 3)));
       // the nearest pack of the world's own, made over: its bodies, the kinds and level asked for
       const foes = [...ex.foes].sort((a, c) => Math.hypot(a.x - Ld.x, a.zz - Ld.z) - Math.hypot(c.x - Ld.x, c.zz - Ld.z)).slice(0, n);
       const spots = []; for (let r = 3; r < 9 && spots.length < n; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dz) === r && spots.length < n && game.world.walkable(Ld.x + dx, Ld.z + dz) && !ex.npcAt.has((Ld.z + dz) * game.world.N + Ld.x + dx)) spots.push([Ld.x + dx, Ld.z + dz]);
-      foes.forEach((f, i) => { const k = opts.lord != null && i === 0 ? opts.lord : pool[Math.floor(Math.random() * pool.length)]; f.kind = k; f.z = E.ZOMBIES[k]; f.level = fl; f.x = spots[i][0]; f.zz = spots[i][1]; f.rival = false; });
+      // which kinds: from `seed` when given, so that two settings are tried against the same packs
+      let sd = opts.seed ?? Math.floor(Math.random() * 1e9);
+      const rnd = () => { sd = (sd + 0x6d2b79f5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      foes.forEach((f, i) => { const k = opts.lord != null && i === 0 ? opts.lord : pool[Math.floor(rnd() * pool.length)]; f.kind = k; f.z = E.ZOMBIES[k]; f.level = fl; f.x = spots[i][0]; f.zz = spots[i][1]; f.rival = false; });
       const c0 = window.clock;
-      game.startBattle(foes, foes[0], { kind: 'rout' });
+      game.startBattle(foes, foes[0], { kind: 'rout', told: true });   // (told: no words from a lord first)
       const b = game.battle;
       if (opts.elite) for (const u of b.units) if (u.side === 'foe' && !u.elite) { u.foe.id = 'e' + Math.random(); }
       for (let i = 0; i < 60000 && !b.over; i++) { step(1); await new Promise((r) => st0(r, 0)); }
       const hs = b.units.filter((u) => u.hero);
-      const r = { how: b.report?.how || 'timeout', turns: b.turns, left: hs.reduce((a, u) => a + (u.alive ? u.hp : 0) / u.maxhp, 0) / hs.length, down: hs.filter((u) => !u.alive).length, secs: (window.clock - c0) / 1000, threat: b.threat.word, foes: b.units.filter((u) => u.side === 'foe').map((u) => u.name).join(', ') };
+      const fs = b.units.filter((u) => u.side === 'foe' && !u.owner), sum = (us, f) => us.reduce((a, u) => a + f(u), 0);
+      const r = { how: b.report?.how || 'timeout', turns: b.turns, left: hs.reduce((a, u) => a + (u.alive ? u.hp : 0) / u.maxhp, 0) / hs.length, down: hs.filter((u) => !u.alive).length, secs: (window.clock - c0) / 1000, threat: b.threat.word, foes: fs.map((u) => u.name).join(', '),
+        // turns each side took, and what the dead dealt against the party's whole life
+        fturns: sum(fs, (u) => u.turnN || 0), hturns: sum(hs, (u) => u.turnN || 0), dealt: sum(fs, (u) => u.tally.dealt) / sum(hs, (u) => u.maxhp) };
       b.done?.(); for (let i = 0; i < 30 && game.battle; i++) { step(1); await new Promise((r2) => st0(r2, 0)); }
       return r;
     };
@@ -103,18 +115,19 @@ async function browser() {
 }
 async function match() {
   const { b, p } = await browser();
-  const rows = [['an even pack of 4', {}], ['a pack of 5, two levels up', { n: 5, up: 2 }], ['untended (no tree, plain kit)', { tend: 0, rar: 0 }], ['a lord and three', { lordFight: true }]];
+  const rows = [['an even pack of 4', {}], ['a pack of 5, two levels up', { n: 5, up: 2 }], ['untended (no tree, plain kit)', { tend: 0, rar: 0 }], ['a lord and three', { lordFight: true }], ['half tended (half the tree, plain kit)', { tend: 0.5, rar: 0 }], ['a keeper and three', { bossFight: true }]];
   const only = process.env.ROWS ? process.env.ROWS.split(',').map(Number) : null;
   const levels = (process.env.LEVELS || '1,5,12,25,50,80,120,160,200').split(',').map(Number), N = +(process.env.N || 3);
-  const lords = ZOMBIES.map((z, i) => (z.lord ? i : -1)).filter((i) => i >= 0);
+  const lords = ZOMBIES.map((z, i) => (z.lord ? i : -1)).filter((i) => i >= 0), bosses = ZOMBIES.map((z, i) => (z.boss ? i : -1)).filter((i) => i >= 0);
   console.log(`Life the party of six has left after a fight (mean of ${N}), wins/fights, and the fight's length in seconds at 1x:`);
   for (const [name, o] of rows.filter((r, i) => !only || only.includes(i))) {
     console.log(`\n  ${name}`);
     for (const L of levels) {
       const out = [];
-      for (let i = 0; i < N; i++) out.push(await p.evaluate(([L2, o2, lords2]) => window.fight(L2, { ...o2, fl: L2 + (o2.up || 0), lord: o2.lordFight ? lords2[Math.floor(Math.random() * lords2.length)] : null }), [L, o, lords]));
+      // the same kinds at every level and from run to run, so levels and settings are tried against like packs (SEED=... for others)
+      for (let i = 0; i < N; i++) out.push(await p.evaluate(([L2, o2, lord, seed]) => window.fight(L2, { ...o2, fl: L2 + (o2.up || 0), lord, seed }), [L, o, o.lordFight ? lords[i % lords.length] : o.bossFight ? bosses[i % bosses.length] : null, (+(process.env.SEED || 7) * 7919 + i * 15485863) % 2147483647]));
       const wins = out.filter((r) => r.how === 'win');
-      console.log(`    level ${pad(L, 3)}: ${pad(Math.round(100 * out.reduce((a, r) => a + (r.how === 'win' ? r.left : 0), 0) / N), 3)}% left   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   down ${out.reduce((a, r) => a + r.down, 0)}   ${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? '(some unfinished)' : ''}`);
+      console.log(`    level ${pad(L, 3)}: ${pad(Math.round(100 * out.reduce((a, r) => a + (r.how === 'win' ? r.left : 0), 0) / N), 3)}% left   ${wins.length}/${N} won   ${pad(Math.round(out.reduce((a, r) => a + r.secs, 0) / N), 3)}s   ${pad(Math.round(out.reduce((a, r) => a + r.turns, 0) / N), 3)} turns   down ${pad(out.reduce((a, r) => a + r.down, 0), 2)}   foe turns ${pad(Math.round(out.reduce((a, r) => a + r.fturns, 0) / N), 3)} (party ${pad(Math.round(out.reduce((a, r) => a + r.hturns, 0) / N), 3)})   dealt ${pad(Math.round(100 * out.reduce((a, r) => a + r.dealt, 0) / N), 3)}% of the party's life   ${process.env.FOES ? out.map((r) => r.foes).join(' / ') : ''}${out.some((r) => r.how === 'timeout' || r.how === 'apart') ? '(some unfinished)' : ''}`);
     }
   }
   await b.close();

@@ -166,10 +166,21 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// A wall's corners drop to its cut height (aCut.z) when the wall's tile (aCut.xy) stands between the camera and the
+// party: a little to the camera's side of them, and no further off to either hand than a few tiles.
+const CUT_HEAD = /* glsl */`attribute vec3 aCut; uniform vec4 uFocus;`;
+const CUT_VERT = /* glsl */`
+if (aCut.z > -50.0) {
+  vec2 d = aCut.xy - uFocus.xz;
+  float along = (d.x + d.y) * 0.5, side = abs(d.x - d.y) * 0.5;
+  float hide = step(-0.75, along) * step(along, uFocus.w) * step(side, 3.2 + along * 0.25);
+  transformed.y = mix(transformed.y, min(transformed.y, aCut.z), hide);
+}`;
+
 /** Builds a zone's standing things into r.land. Returns { tick(dt), dispose() }. */
 export function buildStructures(r, shared) {
   const w = r.world, land = r.land, look = w.look || {}, I = w.I;
-  const out = { lights: [], pool: [], glows: [], lamp: null, t: 0, labels: [] };
+  const out = { lights: [], pool: [], glows: [], lamp: null, t: 0, labels: [], focus: { value: new THREE.Vector4(0, 0, 0, 7) } };
   const ok = () => r.land === land;
   const yAt = (x, z) => w.y(Math.round(x), Math.round(z));
 
@@ -197,34 +208,61 @@ export function buildStructures(r, shared) {
     };
     const Hh = new Float32Array(N * N);
     const b = w.bounds;
-    for (let z = b.z0; z <= b.z1; z++) for (let x = b.x0; x <= b.x1; x++) { const i = I(x, z); if (w.wall[i]) { const H = full(i, x, z); Hh[i] = hides(x, z, H) ? lowOf(i, x, z) : H; } }
+    // (under the ground, rock more than two tiles from any floor is the dark itself: not built, so every room and
+    // tunnel stands out against it with a rim of wall round it)
+    // (out under the sky the walls stand their full height, and drop where they come between the camera and the
+    // party: `dyn`, done in the walls' shader by aCut, see CUT_VERT)
+    const cut = w.enclosed && w.zone.kind !== 'plane', dyn = !w.enclosed, built = new Uint8Array(N * N), lowY = new Float32Array(N * N);
+    for (let z = b.z0; z <= b.z1; z++) for (let x = b.x0; x <= b.x1; x++) {
+      const i = I(x, z); if (!w.wall[i]) continue;
+      let s = !cut || w.wall[i] > 2; const R = w.wall[i] === 2 ? 3 : 2;
+      for (let dz = -R; dz <= R && !s; dz++) for (let dx = -R; dx <= R && !s; dx++) if (floorAt(x + dx, z + dz)) s = true;
+      if (!s) continue;
+      built[i] = 1;
+      const H = full(i, x, z); Hh[i] = !dyn && hides(x, z, H) ? lowOf(i, x, z) : H;
+      lowY[i] = w.h[i] * STEP + Math.min(H, lowOf(i, x, z));
+    }
     // heaps by picture: 'w' the wall's, 'c' its top's, 'k' the curtain's, 'h<n>' a house front, 'r<n>' a roof
     const heaps = {};
-    const quad = (key, pts, uv, shade, nrm) => {
-      const h = (heaps[key] ||= { p: [], u: [], c: [], n: [] });
-      for (const k of [0, 1, 2, 0, 2, 3]) { h.p.push(...pts[k]); h.u.push(...uv[k]); const s = shade[k]; h.c.push(s, s, s); h.n.push(...nrm); }
+    // cutTo: for each corner, the height it drops to when its wall is cut (null: it never moves)
+    let tile = 0;
+    const quad = (key, pts, uv, shade, nrm, cutTo = null) => {
+      const h = (heaps[key] ||= { p: [], u: [], c: [], n: [], k: [] });
+      for (const k of [0, 1, 2, 0, 2, 3]) { h.p.push(...pts[k]); h.u.push(...uv[k]); const s = shade[k]; h.c.push(s, s, s); h.n.push(...nrm); h.k.push(tile % N, (tile / N) | 0, cutTo && cutTo[k] != null ? cutTo[k] : -99); }
     };
-    const S = 2.4, houses = look.houses || [], roofs = look.roofs || [];
+    const S = 2.4, houses = look.houses || [], roofs = look.roofs || [], ZUV = [[0, 0], [0, 0], [0, 0], [0, 0]];
     for (let z = b.z0; z <= b.z1; z++) for (let x = b.x0; x <= b.x1; x++) {
       const i = I(x, z), k = w.wall[i];
-      if (!k) continue;
+      if (!k || !built[i]) continue;
       const y0 = w.h[i] * STEP, H = y0 + Hh[i], x0 = x - 0.5, x1 = x + 0.5, z0 = z - 0.5, z1 = z + 0.5, v = w.wallVar ? w.wallVar[i] : 0;
-      const tall = Hh[i] > 1.4;
+      const tall = Hh[i] > 1.4, L = dyn ? lowY[i] : null, top4 = [L, L, L, L], topF = [L, null, null, L];
+      tile = i;
       const side = k === 5 ? (v > 250 ? 'k' : 'h' + (v % Math.max(1, houses.length))) : k >= 3 ? 'k' : 'w';
       const cap = k === 5 && tall ? (v > 250 ? 'c' : 'r' + (v % Math.max(1, roofs.length))) : k >= 3 ? 'kc' : 'c';
       const ts = k === 2 ? 0.55 + 0.25 * vnoise(x * 0.8, z * 0.8, 3) : k === 5 && tall ? 0.95 : tall ? 0.74 : 0.85;
-      quad(cap, [[x0, H, z0], [x0, H, z1], [x1, H, z1], [x1, H, z0]], [[x0 / S, z0 / S], [x0 / S, z1 / S], [x1 / S, z1 / S], [x1 / S, z0 / S]], [ts, ts, ts, ts], [0, 1, 0]);
-      const nb = (X, Z) => { const j = I(X, Z); return !w.inMap(X, Z) ? 0 : w.wall[j] ? w.h[j] * STEP + Hh[j] : w.type[j] === T.VOID ? (w.zone.kind === 'plane' || !w.enclosed ? y0 - 5 : y0) : w.h[j] * STEP; };
-      const ex = nb(x + 1, z), ez = nb(x, z + 1), vs = k === 5 ? S * 1.25 : S;
-      if (ex < H - 0.01) { const f = ex < y0 - 1 ? 0.05 : 0.62; quad(side, [[x1, H, z1], [x1, ex, z1], [x1, ex, z0], [x1, H, z0]], [[z1 / vs, H / vs], [z1 / vs, ex / vs], [z0 / vs, ex / vs], [z0 / vs, H / vs]], [0.72, 0.72 * f, 0.72 * f, 0.72], [1, 0, 0]); }
-      if (ez < H - 0.01) { const f = ez < y0 - 1 ? 0.05 : 0.62; quad(side, [[x0, H, z1], [x0, ez, z1], [x1, ez, z1], [x1, H, z1]], [[x0 / vs, H / vs], [x0 / vs, ez / vs], [x1 / vs, ez / vs], [x1 / vs, H / vs]], [1, f, f, 1], [0, 0, 1]); }
+      quad(cap, [[x0, H, z0], [x0, H, z1], [x1, H, z1], [x1, H, z0]], [[x0 / S, z0 / S], [x0 / S, z1 / S], [x1 / S, z1 / S], [x1 / S, z0 / S]], [ts, ts, ts, ts], [0, 1, 0], top4);
+      // (under the ground a wall's top is edged in pale stone where it ends, so a room's shape reads in the dark)
+      if (cut) {
+        const E = k === 2 ? 0.06 : 0.09, Y = H + 0.004, open = k === 2 ? (X, Z) => floorAt(X, Z) : (X, Z) => !built[I(X, Z)];   // (rock: only where it meets the floor)
+        if (open(x, z - 1)) quad('e', [[x0, Y, z0], [x0, Y, z0 + E], [x1, Y, z0 + E], [x1, Y, z0]], ZUV, [0.75, 0.75, 0.75, 0.75], [0, 1, 0]);
+        if (open(x, z + 1)) quad('e', [[x0, Y, z1 - E], [x0, Y, z1], [x1, Y, z1], [x1, Y, z1 - E]], ZUV, [1, 1, 1, 1], [0, 1, 0]);
+        if (open(x - 1, z)) quad('e', [[x0, Y, z0], [x0, Y, z1], [x0 + E, Y, z1], [x0 + E, Y, z0]], ZUV, [0.75, 0.75, 0.75, 0.75], [0, 1, 0]);
+        if (open(x + 1, z)) quad('e', [[x1 - E, Y, z0], [x1 - E, Y, z1], [x1, Y, z1], [x1, Y, z0]], ZUV, [0.9, 0.9, 0.9, 0.9], [0, 1, 0]);
+      }
+      // (a wall's outer face, toward rock that is not built, is the dark side of it: drawn down to its foot, dim)
+      // (and where the walls are cut as the party passes, a wall beside one that may drop has its face down to that)
+      const nb = (X, Z) => { const j = I(X, Z); return !w.inMap(X, Z) ? 0 : w.wall[j] ? (built[j] ? (dyn ? Math.min(lowY[j], w.h[j] * STEP + Hh[j]) : w.h[j] * STEP + Hh[j]) : -99) : w.type[j] === T.VOID ? (w.zone.kind === 'plane' || !w.enclosed ? y0 - 5 : y0) : w.h[j] * STEP; };
+      let ex = nb(x + 1, z), ez = nb(x, z + 1); const vs = k === 5 ? S * 1.25 : S, dx = ex === -99 ? 0.4 : 1, dz = ez === -99 ? 0.4 : 1;
+      if (ex === -99) ex = y0; if (ez === -99) ez = y0;
+      if (ex < H - 0.01) { const f = ex < y0 - 1 ? 0.05 : 0.62; quad(side, [[x1, H, z1], [x1, ex, z1], [x1, ex, z0], [x1, H, z0]], [[z1 / vs, H / vs], [z1 / vs, ex / vs], [z0 / vs, ex / vs], [z0 / vs, H / vs]], [0.72 * dx, 0.72 * f * dx, 0.72 * f * dx, 0.72 * dx], [1, 0, 0], topF); }
+      if (ez < H - 0.01) { const f = ez < y0 - 1 ? 0.05 : 0.62; quad(side, [[x0, H, z1], [x0, ez, z1], [x1, ez, z1], [x1, H, z1]], [[x0 / vs, H / vs], [x0 / vs, ez / vs], [x1 / vs, ez / vs], [x1 / vs, H / vs]], [dz, f * dz, f * dz, dz], [0, 0, 1], topF); }
       // a curtain's or a tower's battlements: a merlon on every other tile of its outer edge
       if ((k === 3 || k === 4) && tall && ((x + z) & 1) === 0) {
         const edgeTile = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => w.wall[I(x + dx, z + dz)] !== k && !(w.wall[I(x + dx, z + dz)] > 2));
         if (edgeTile) { const M = H + 0.5, a0 = x - 0.32, a1 = x + 0.32, c0 = z - 0.32, c1 = z + 0.32;
-          quad('kc', [[a0, M, c0], [a0, M, c1], [a1, M, c1], [a1, M, c0]], [[a0 / S, c0 / S], [a0 / S, c1 / S], [a1 / S, c1 / S], [a1 / S, c0 / S]], [0.7, 0.7, 0.7, 0.7], [0, 1, 0]);
-          quad('k', [[a1, M, c1], [a1, H, c1], [a1, H, c0], [a1, M, c0]], [[c1 / S, M / S], [c1 / S, H / S], [c0 / S, H / S], [c0 / S, M / S]], [0.72, 0.6, 0.6, 0.72], [1, 0, 0]);
-          quad('k', [[a0, M, c1], [a0, H, c1], [a1, H, c1], [a1, M, c1]], [[a0 / S, M / S], [a0 / S, H / S], [a1 / S, H / S], [a1 / S, M / S]], [1, 0.85, 0.85, 1], [0, 0, 1]); }
+          quad('kc', [[a0, M, c0], [a0, M, c1], [a1, M, c1], [a1, M, c0]], [[a0 / S, c0 / S], [a0 / S, c1 / S], [a1 / S, c1 / S], [a1 / S, c0 / S]], [0.7, 0.7, 0.7, 0.7], [0, 1, 0], top4);
+          quad('k', [[a1, M, c1], [a1, H, c1], [a1, H, c0], [a1, M, c0]], [[c1 / S, M / S], [c1 / S, H / S], [c0 / S, H / S], [c0 / S, M / S]], [0.72, 0.6, 0.6, 0.72], [1, 0, 0], top4);
+          quad('k', [[a0, M, c1], [a0, H, c1], [a1, H, c1], [a1, M, c1]], [[a0 / S, M / S], [a0 / S, H / S], [a1 / S, H / S], [a1 / S, M / S]], [1, 0.85, 0.85, 1], [0, 0, 1], top4); }
       }
     }
     const texFor = (key) => (key === 'w' ? wl.tex : key === 'c' ? wl.cap || wl.tex : key === 'k' ? cu.tex : key === 'kc' ? cu.cap || cu.tex : key[0] === 'h' ? `tex/${houses[+key.slice(1)] || 'wall_12'}_c.webp` : `tex/${roofs[+key.slice(1)] || 'roof_1'}_c.webp`);
@@ -233,8 +271,15 @@ export function buildStructures(r, shared) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(h.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(h.u, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(h.c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(h.n, 3));
       const tint = key === 'w' || key === 'c' ? wl.tint : key[0] === 'k' ? cu.tint : null;
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: r.tex(texFor(key)), vertexColors: true, color: tint ?? 0xffffff }));
-      m.matrixAutoUpdate = false; land.add(m);
+      const mat = key === 'e' ? new THREE.MeshBasicMaterial({ vertexColors: true, color: wl.edge ?? 0x58534a })
+        : new THREE.MeshLambertMaterial({ map: r.tex(texFor(key)), vertexColors: true, color: tint ?? 0xffffff });
+      if (dyn) {
+        g.setAttribute('aCut', new THREE.Float32BufferAttribute(h.k, 3));
+        mat.onBeforeCompile = (sh) => { sh.uniforms.uFocus = out.focus; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CUT_VERT); };
+        mat.customProgramCacheKey = () => 'wallcut1';
+      }
+      const m = new THREE.Mesh(g, mat);
+      m.matrixAutoUpdate = false; m.frustumCulled = !dyn; land.add(m);
     }
     out.wallH = Hh;
   }
@@ -338,6 +383,7 @@ export function buildStructures(r, shared) {
   out.tick = (dt) => {
     out.t += dt;
     const t = out.t, tg = r.target;
+    out.focus.value.set(tg.x, tg.y, tg.z, r.fight ? 9 : 7);
     if (out.lamp) out.lamp.position.set(tg.x + 0.6, tg.y + 2.6, tg.z + 0.6);
     for (const L of out.lights) if (L.s) L.s.scale.setScalar(L.reach * (dark ? 0.3 : 0.22) * (0.92 + 0.06 * Math.sin(t * 8 + L.ph) + 0.04 * Math.sin(t * 19 + L.ph * 2)));
     if (!out.pool.length) return;

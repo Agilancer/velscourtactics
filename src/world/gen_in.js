@@ -69,6 +69,13 @@ export function genCave(zone, seed) {
   c.arena = { x: P.arena.x, z: P.arena.z, r: 8 };
   c.pois = { arena: P.arena, pool: P.pool, side: P.side };
   for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28 + 0.3, x = Math.round(P.arena.x + Math.cos(a) * 8), z = Math.round(P.arena.z + Math.sin(a) * 8); if (!c.block[I(x, z)] && k % 5) (k % 2 ? fire(c, x, z, look.crystal ? 'crystal' : look.shroom ? 'shroom' : 'brazier', { big: 1 }) : kit(c, 'stalagmite', x, z, { h: 2.2 })); }
+  // whatever keeps the arena has made a lair of it, off to the side of the way through (which runs north from the middle)
+  { const A = P.arena, at = (dx, dz) => ({ x: A.x + dx, z: A.z + dz }), free = (p) => !c.block[I(p.x, p.z)] && c.reach[I(p.x, p.z)];
+    const s = sd || 1, seat = at(5 * s, -3), heap = look.reg === 2;
+    if (free(seat)) kit(c, heap ? 'throne' : look.crystal ? 'crystal' : look.shroom ? 'shroom' : 'altar', seat.x, seat.z, { face: [-s, 1], big: 1 });
+    for (const [dx, dz, k] of [[3, -5, 'crate'], [7, -1, 'barrel'], [6, -6, 'barrel'], [-6, -2, 'crate'], [-4, -6, 'barrel']]) { const p = at(dx * s, dz); if (free(p)) kit(c, heap ? k : look.crystal ? 'crystal' : 'stalagmite', p.x, p.z, { turn: dx > 0 ? 1 : 0, h: 1.4 }); }
+    for (let k = 0; k < 10; k++) { const a = k * 2.4 + 0.7, d = 2.5 + (k % 4); const p = at(Math.round(Math.cos(a) * d), Math.round(Math.sin(a) * d)); if (free(p) && Math.abs(p.x - A.x) > 1) kit(c, k % 3 ? 'bones' : 'rubble', p.x, p.z, { solid: false }); }
+  }
   fire(c, P.entry.x - 3, P.entry.z + 2, 'brazier'); fire(c, P.entry.x + 3, P.entry.z + 2, 'brazier'); fire(c, P.way.x + 2, P.way.z - 2, 'brazier');
   if (c.reach[I(P.side.x, P.side.z)]) { chest(c, P.side.x, P.side.z - 2); fire(c, P.side.x - 3, P.side.z, look.crystal ? 'crystal' : 'brazier'); kit(c, 'bones', P.side.x + 2, P.side.z + 1, { solid: false }); c.lair.push(P.side); }
   const deadEnds = [];

@@ -12,7 +12,7 @@ const R = { small: 11, notable: 18, keystone: 25, start: 21 };
 // what a node is about, for its colour: the first stat it gives
 const FAMILY = [
   [/^(atkPct|crit|critDmg|counter)$/, '#d8644a'], [/^(magPct|mpPct|mpRegen|costPct)$/, '#5a8fe0'], [/^(hpPct|hpRegen|leech|healPct)$/, '#5cb86a'],
-  [/^(defPct|resPct|block|dodge|rsAll)$/, '#a9b4c2'], [/^el_/, '#c07ae0'], [/^(summonPct|statusPct|dotPct)$/, '#58b8a8'], [/./, '#d8b45a'],
+  [/^(defPct|resPct|block|dodge|rsAll)$/, '#a9b4c2'], [/^el_/, '#c07ae0'], [/^(summonPct|statusPct|dotPct)$/, '#58b8a8'], [/^/, '#d8b45a'],
 ];
 const hue = (nd) => { const k = Object.keys(nd.add || {})[0] || ''; return FAMILY.find(([re]) => re.test(k))[1]; };
 const textOf = (nd) => `${nd.name} ${nodeDesc(nd)} ${nd.grant ? TREE_SKILLS[nd.grant]?.name + ' ' + TREE_SKILLS[nd.grant]?.desc : ''}`.toLowerCase();
@@ -135,6 +135,10 @@ export class TreeView {
     g.fixHp(this.h); this.ui.onTree?.(this.h);
     if (say) this.ui.toast(say);
     this.sync(); this.draw(); this.ui.refresh();
+    // the book around the canvas is not redrawn (the view would jump): its two counts of points are put right here
+    const left = pointsLeft(this.h), book = document.querySelector('#modal .body');
+    for (const m of book?.querySelectorAll('.hchip.on .ptsmark, .subtabs .ptsmark') || []) m.textContent = left;
+    if (!left) for (const m of book?.querySelectorAll('.hchip.on .ptsmark, .subtabs .ptsmark') || []) m.remove();
   }
 
   // ---- the card for the picked node, and the tip for the one under the pointer ----

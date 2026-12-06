@@ -159,7 +159,7 @@ const NORTH = [
         ['', 'The dragon lies along the stair with its head on the top step. Snow is already settling on it. In the belfry the Bell turns a little on its bearings, and the hum goes on, lower.'],
         ['', 'Ninety people go down the east shoulder behind the sledge. The old are carried in their chairs. At the last turn Yrsa has them stop, so that she can look at the roofs.', 'highfold=wait'],
         ['', 'Sixty go down the east shoulder behind the sledge. Thirty stand at the foot of the stair to watch them. Nobody on either side calls out. Smoke is still rising from the chimneys when the mountain hides them.', 'highfold=now'],
-        [L, 'One.'],
+        [L, '{bells}.'],
       ], give: 'bell_north', set: { bell_north: 1 }, banter: 'bell', note: 'The Bell of the North is on its way down to the Hollow.' },
   ], { gold: 2500, xp: 1, points: 1, items: [{ slot: 'weapon', rar: 3 }] }, 'The Bell of the North is recovered.'),
 ];
@@ -170,14 +170,14 @@ const EAST = [
     { t: 'go', zone: 'glasssea', poi: 'glasssea.oasis', say: 'Go east past the Dry Court, out onto the Glass Sea.',
       scene: [
         ['', 'East of the Dry Court the sand turns to glass. It lies in sheets and blisters to the horizon, green where it is thick, and it rings underfoot. One well stands in it, ringed with a mud wall. Beside the well a caravan of twenty camels is kneeling.'],
-        ['Idris', 'Peace on you. Idris Tal, of the salt road. Water is two coppers the skin. It is not my price. It is hers.'],
+        ['Idris', 'Peace on you. Idris Tal, of the salt road. Water is two coppers the skin. She sets the price. I only carry it.'],
         ['Idris', 'The lady who holds this well came out of the west sixty years ago with three hundred people, looking for water. She found it. It is the only water for nine days in any direction. She does not sell it. She rations it, and her own people come first.'],
         ['Idris', 'Her people are dead, you understand. They stand in ranks by the Buried Gate. Each morning they are given their measure, and it runs through them into the sand. I have watched it. I pay my two coppers for what is left.'],
         ['Rodrigo', 'The Infanta. She would not drink until the last of the household had. I saw her do it at the Court when she was a girl.', 'hero:rodrigo'],
-        [L, 'We are looking for a bell that went east on this road. A great one.'],
+        [L, 'We are looking for something that went east on this road two hundred years ago. It was heavy, and six people were carrying it.'],
         ['Idris', 'The salt road remembers a heavy thing sold twice. Once at Asur, once at the Salt Throne. I can tell you the road. I cannot take you past the Gate. She opens it to caravans in her own time, and she has not opened it this season.'],
-      ], note: 'The Dry King’s daughter holds the only well in the Glass Sea, and rations its water to her dead. The salt road says the bell was sold at Asur and again at the Salt Throne.' },
-  ], { gold: 700, xp: 0.5 }, 'The bell was sold twice on the salt road.'),
+      ], note: 'The Dry King’s daughter holds the only well in the Glass Sea, and rations its water to her dead. The salt road says what the bearers carried was sold at Asur, and again at the Salt Throne.' },
+  ], { gold: 700, xp: 0.5 }, 'What the bearers carried was sold twice on the salt road.'),
 
   main('e2', 'east', 'The Heir', 'e1', [
     { t: 'boss', zone: 'glasssea', say: 'Go to the Heir’s court by the Buried Gate.',
@@ -198,7 +198,7 @@ const EAST = [
         ['', 'You fill the dipper and go down the line. It takes an hour. When the last cup has been filled and has run out into the sand, they lie down in their ranks, all three hundred, and the Buried Gate is only a gate.'],
         ['', 'The ring is on her hand. Nobody saw her put it on.', 'item:seal_ring'],
         ['Rodrigo', 'She asked me to come, and I said I had my post. I have just poured water for the ones who said yes.', 'hero:rodrigo'],
-      ], note: 'The Heir is dead at her well. I gave her people their last measure, and they lay down.' },
+      ], take: 'seal_ring', note: 'The Heir is dead at her well. I gave her people their last measure, and they lay down.' },
   ], { gold: 900, xp: 0.8, items: [{ slot: 'amulet', rar: 2 }] }, 'The Buried Gate is open.'),
 
   main('e3', 'east', 'The Thieves’ Market', 'e2', [
@@ -220,7 +220,7 @@ const EAST = [
         ['', 'The Heap is a hill of grave goods as high as a house. On top of it, in a nobleman’s chair with the legs sawn short, sits a goblin in a breastplate made for a boy.'],
         ['King Under the Sand', 'Toll.'],
         ['', 'You set down six rings. He does not look at them.'],
-        ['King Under the Sand', 'These are from my own halls. You killed in my halls to pay me. That is not a toll. It is a robbery with manners.'],
+        ['King Under the Sand', 'These are from my own halls. You killed in my halls to pay me. And you call that a toll.'],
         ['King Under the Sand', 'I have four hundred mouths in this hill. The tall ones’ world ended and ours did not, because we were not too proud to dig. Now you come through to take the last thing in the east worth having, and you want me to move my chair.'],
         ['King Under the Sand', 'No.'],
       ],
@@ -253,7 +253,7 @@ const EAST = [
         ['The Magister', 'A moment. I am counting.'],
         ['The Magister', 'No. Nothing. Thank you for waiting.'],
         ['The Magister', 'You have come about the bell. I sold it. I am not ashamed of it. I had three hundred students, and no salt to keep the dead ones from walking into the lecture halls. I have regretted the price. Never the sale.'],
-        ['The Magister', 'The art is not gone from the world. It is held. All of it, in one place, by one will. I have spent two hundred years proving that, and I am very close to being able to say where. I raise the dead because the dead are the only instrument that still registers it. I have been as kind as the work allows.'],
+        ['The Magister', 'The art never left the world. Someone is holding it. All of it, in one place, by one will. I have spent two hundred years proving that, and I am very close to being able to say where. I raise the dead because the dead are the only instrument that still registers it. I have been as kind as the work allows.'],
         [L, 'How many, Magister?'],
         ['The Magister', 'Eleven thousand and some. I have the figure exactly. Every one is tagged. I could not stop now without making all of them meaningless. Surely you see that. Please do not touch the girl.'],
       ],
@@ -305,7 +305,7 @@ const EAST = [
         ['', 'It breaks like a statue. In the loft above, the Bell of the East hangs from a beam of cured cedar with a merchant’s lead seal still wired to its crown. It has never been rung here. When your hand touches it, it sounds, once, softly, by itself.'],
         ['Oriel', 'It never did that for us.'],
         ['Oriel', 'Take it. I will keep my people as I have. If your door opens, I suppose they will go with the rest, salt or no salt. I find I do not know what I would do with my mornings.'],
-        [L, 'Two.', 'bell_north'],
+        [L, '{bells}.'],
       ], give: 'bell_east', set: { bell_east: 1 }, banter: 'bell', note: 'The Bell of the East is on its way to the Hollow.' },
   ], { gold: 2500, xp: 1, points: 1, items: [{ slot: 'armor', rar: 3 }] }, 'The Bell of the East is recovered.'),
 ];
@@ -315,7 +315,7 @@ const SOUTH = [
   main('s1', 'south', 'The Causeway', 'm11', [
     { t: 'go', zone: 'blackvigil', poi: 'blackvigil.gate', say: 'Go south past the Abbey, along the causeway to Blackvigil Keep.',
       scene: [
-        ['', 'South of the Abbey the road is a causeway with the fen on both hands. At the end of it a black keep stands in the water like a ship. A red pennon hangs from the gate tower. The portcullis is down, and a woman sits on the edge of the causeway mending a diver’s line.'],
+        ['', 'South of the Abbey the road is a causeway with the fen on both hands. At the end of it a black keep stands in the water like a ship. A black pennon hangs from the gate tower. The portcullis is down, and a woman sits on the edge of the causeway mending a diver’s line.'],
         ['Bryn', 'Do not go up to the grille. He will speak to you through it. Then he will ask you to forgive him, and when you cannot, he opens it.'],
         ['Bryn', 'Bryn Saltlow. I dive the vaults under the keep for the Vigil’s silver. It is the only coin that still spends on the coast. I have two children to buy passage for.'],
         ['Bryn', 'The knight in there is Ser Aldous Vane. The Vigil kept the sea wall and the sluices. When the dead came up out of the south fen in their thousands, he opened every sluice in one night and put the fen under eight feet of water. Eleven villages. He sent riders to warn them. The riders had six hours.'],
@@ -329,7 +329,7 @@ const SOUTH = [
     { t: 'boss', zone: 'blackvigil', say: 'Go into Blackvigil Keep and face Ser Aldous Vane.',
       before: [
         ['', 'He meets you in the Vigil Hall, alone and bareheaded, in armour lacquered the red of a sluice gate. A great iron key hangs round his neck on a chain.'],
-        ['Ser Aldous', 'Aldous Vane, Knight-Commander of the Vigil. I drowned four thousand people to save forty thousand. I have the count of both.'],
+        ['Ser Aldous', 'Aldous Vane, Knight-Commander of the Vigil. I drowned two thousand people to save forty thousand. I have the count of both.'],
         ['Ser Aldous', 'I did the sum correctly. I have been over it every night for nine years. I would open them again.'],
         ['Ser Aldous', 'I ask everyone who comes. Was it right?'],
         [L, 'I am not the one to ask, Ser Aldous. I have done sums of that kind.'],
@@ -339,7 +339,7 @@ const SOUTH = [
         ['', 'He kneels to take the chain from his neck and cannot manage the catch. You do it for him.'],
         ['Ser Aldous', 'The wall can be shut again. The key turns the other way. The fen would drain in three summers. I could not make myself do it. If the water goes down, everyone can see what is under it.'],
         ['', 'He holds the key out, and goes on holding it out after he is dead.'],
-        ['Clemency', 'He warned us. I had the letter in my hands. Four thousand drowned, and I was one of the few who were told.', 'hero:clemency'],
+        ['Clemency', 'He warned us. I had the letter in my hands. Two thousand drowned, and I was one of the few who were told.', 'hero:clemency'],
       ], give: 'sluice_key', note: 'Ser Aldous Vane is dead. I have the key to the sluices of the Vigil.' },
   ], { gold: 900, xp: 0.8, items: [{ slot: 'armor', rar: 2 }] }, 'Blackvigil Keep is open. I carry its sluice key.'),
 
@@ -446,6 +446,7 @@ const SOUTH = [
         ['', 'It goes down in pieces, and the tide takes the pieces. The Bell comes out of the sand lighter than it should, as if it were helping.'],
         ['Harl', 'It has stopped. Listen. I have never in my life heard this beach without it.'],
         ['Harl', 'I am going to light the lamp tonight. A true light, on the true bearing. There are no ships. I know there are no ships.'],
+        [L, '{bells}.'],
       ], give: 'bell_south', set: { bell_south: 1 }, banter: 'bell', note: 'The Bell of the South is on its way to the Hollow. Harl Dunmow has lit the lamp.' },
   ], { gold: 2500, xp: 1, points: 1, items: [{ slot: 'weapon', rar: 3 }] }, 'The Bell of the South is recovered.'),
 ];
@@ -456,11 +457,11 @@ const WEST = [
     { t: 'go', zone: 'emberroad', poi: 'emberroad.camp', say: 'Go west past Cinder Halt, along the old line.',
       scene: [
         ['', 'West of the Halt the rails go on through country that is still alight. Beside the line, in a cutting where the air is fit to breathe, forty people are camped round a train of ore tubs. They are harnessed to the tubs. They have been pulling them by hand.'],
-        ['Hester', 'Hester Pike, gang boss. We haul for the Underforge. Eight tubs a week, or the Forgemaster stops sending bread up the line. The engines died with the Stoker’s train. We are the engines.'],
-        ['Hester', 'You will not get by the Breaking Yard. Garran has it. He was our lead hauler, the strongest man on the road, and he died in the traces on the long grade. He got up still in harness. He pulls an empty tub up and down the yard, and anybody standing on the rails he takes for an obstruction.'],
+        ['Gwen', 'Gwen Pike, gang boss. We haul for the Underforge. Eight tubs a week, or the Forgemaster stops sending bread up the line. The engines died with the Stoker’s train. We are the engines.'],
+        ['Gwen', 'You will not get by the Breaking Yard. Garran has it. He was our lead hauler, the strongest man on the road, and he died in the traces on the long grade. He got up still in harness. He pulls an empty tub up and down the yard, and anybody standing on the rails he takes for an obstruction.'],
         ['Dafydd', 'I knew Garran. He carried my father out of the pit on his back. He never asked which shift it was.', 'hero:dafydd'],
         [L, 'A bell went west on this line in the first years, with six in grey.'],
-        ['Hester', 'To the Underforge, then. Everything bronze went to the Underforge. They cast bells there before they cast anything else. It is in the names of half the galleries.'],
+        ['Gwen', 'To the Underforge, then. Everything bronze went to the Underforge. They cast bells there before they cast anything else. It is in the names of half the galleries.'],
       ], note: 'Living haulers drag ore tubs by hand along the Ember Road. The western bell went to the Underforge.' },
     { t: 'kill', kind: ['cinder', 'slagback'], n: 6, zone: 'emberroad', say: 'Clear the burning dead off the long grade, so the haulers can bring their tubs up.' },
   ], { gold: 700, xp: 0.5 }, 'The long grade is clear for the haulers.'),
@@ -474,8 +475,8 @@ const WEST = [
       ],
       after: [
         ['', 'He falls forward in the traces, and the chain holds him half upright, as it must have the first time. It takes four of the haulers to get the harness off him. They do it without being asked.'],
-        ['Hester', 'We will bury him off the line. He would not thank us for blocking it.'],
-        ['Hester', 'The road is open to the Redoubt. The Company’s guards shut that gate on us the night of the fire. If you go in there, look at the inside of the doors.'],
+        ['Gwen', 'We will bury him off the line. He would not thank us for blocking it.'],
+        ['Gwen', 'The road is open to the Redoubt. The Company’s guards shut that gate on us the night of the fire. If you go in there, look at the inside of the doors.'],
       ], note: 'Garran the Hauler is out of his harness.' },
   ], { gold: 900, xp: 0.8, items: [{ slot: 'ring', rar: 2 }] }, 'The Breaking Yard is clear.'),
 
@@ -583,7 +584,7 @@ const WEST = [
               [L, 'Three true and one cracked. We will learn what that opens.'],
             ], note: 'The Bell of the West will hang cracked, bound with iron. The names stay on the Bellows wall.' },
         ] },
-      give: 'bell_west', set: { bell_west: 1 }, banter: 'bell' },
+      then: [[L, '{bells}.']], give: 'bell_west', take: 'bell_west_cracked', set: { bell_west: 1 }, banter: 'bell' },
   ], { gold: 2500, xp: 1, points: 1, items: [{ slot: 'amulet', rar: 3 }] }, 'The Bell of the West is recovered.'),
 ];
 
@@ -609,7 +610,7 @@ const PEAL = [
           [L, 'I said I knew where it goes. It goes to Carrowmere, where the king kept his court. It is how he came to the hill. I came by it too. I was not always a woman who lived in a cave.'],
           [L, 'You asked for everything, and I am saying it. I was of his household. The rest I will tell you on the road, as it comes. It comes hard.', 'lis=terms'],
           [L, 'I was of his household. Let me tell the rest on the road. I will tell it.', 'lis=forgiven'],
-        ], banter: 'hung', note: 'The four Bells rang together in the cellar of the Last Toll. The dead at the tree line turned to them. A road has opened under the hill, to Carrowmere, where the king kept his court. Lisandra says she was of his household.' },
+        ], take: ['bell_north', 'bell_east', 'bell_south', 'bell_west'], banter: 'hung', note: 'The four Bells rang together in the cellar of the Last Toll. The dead at the tree line turned to them. A road has opened under the hill, to Carrowmere, where the king kept his court. Lisandra says she was of his household.' },
     ],
     reward: { gold: 3000, xp: 1, points: 2, flags: ['bells'], open: ['kingsroad'], boon: true }, done: 'The Bells are hung. The under-road is open.' },
 ];

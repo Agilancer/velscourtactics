@@ -9,10 +9,11 @@ import { DIFFS, diffOf } from '../data/scale.js';
 import { fresh, unread, readAll } from '../game/chronicle.js';
 import { sound, sfx, setMuted } from '../core/audio.js';
 import { goodsPic, ic } from './art.js';
+import { drawStory } from './questlog.js';
 
 const gp = (n) => `<i class="ic ic-gold"></i>${n}`;
 const dot = (n) => (n ? `<i class="dot">${n > 1 ? n : ''}</i>` : '');
-const MARK = { fight: '⚔', loss: '☠', fall: '✝', find: '◆', quest: '✦', join: '☻', level: '▲', rival: '☠', dread: '♜', shop: '●', boon: '★', day: '☾', lord: '♛' };
+const MARK = { fight: '⚔', loss: '☠', fall: '✝', find: '◆', quest: '✦', join: '☻', level: '▲', rival: '☠', dread: '♜', shop: '●', boon: '★', day: '☾', lord: '♛', story: '❧' };
 
 // How bold the dead have grown, in words.
 export function dreadWord(d) { return d >= 85 ? 'At the gate' : d >= 60 ? 'Bold' : d >= 35 ? 'Stirring' : d >= 12 ? 'Restless' : 'Quiet'; }
@@ -21,7 +22,8 @@ export function drawJournal(ui, b) {
   const st = ui.g.st, J = (ui.jj ||= { sub: 'quests' }), f = fresh(st);
   b.className = 'body journal';
   const seg = el('div', 'seg subtabs');
-  const nQ = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length;
+  const nQ = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length
+    + Object.keys(f.story || {}).filter((id) => st.story?.q?.[id]?.state === 'active').length;
   const nR = Object.keys(f.rivals).filter((id) => st.rivals[id]).length;
   for (const [id, name, n] of [['quests', 'Quests', nQ], ['chron', 'Chronicle', unread(st)], ['rivals', 'Scores', nR]]) {
     const x = el('button', J.sub === id ? 'on' : '', name + dot(n));
@@ -30,8 +32,10 @@ export function drawJournal(ui, b) {
   }
   b.append(seg);
   if (J.sub === 'quests') {
+    drawStory(ui, b);                                     // (the story's own: ui/questlog.js)
     const list = QUESTS.filter((q) => st.quests[q.id]).sort((a, c) => (st.quests[a.id].state === 'done') - (st.quests[c.id].state === 'done') || questReady(st, c) - questReady(st, a));
-    if (!list.length) b.append(el('div', 'note', 'Nothing yet. The bounty board in the square is where the Watch posts its wants.'));
+    if (list.length) b.append(el('h4', '', 'The Watch’s paper'));
+    else b.append(el('div', 'note', 'The bounty board in the square is where the Watch posts its wants.'));
     for (const q of list) b.append(questRow(ui, q, false));
     for (const id in f.quests) delete f.quests[id];
   } else if (J.sub === 'chron') {

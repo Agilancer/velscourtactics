@@ -13,6 +13,7 @@ import { QUESTS } from '../data/enemies.js';
 import { SLOTS, heroStats, canEquip, lead, partyHeroes, questProgress, questNeed, questReady, save, upgradeSlot, addToBag } from '../game/party.js';
 import { pointsLeft } from '../data/tree.js';
 import { dotCounts, heroIsNew } from '../game/chronicle.js';
+import { trackerLines, boardOpen } from '../game/quests.js';
 import { animate, sleep } from '../gfx/models.js';
 import { heroModel } from '../game/explore.js';
 import { sound, sfx } from '../core/audio.js';
@@ -157,8 +158,10 @@ export class UI {
       $('#gold').innerHTML = `${gp('')}<b>${st.gold}</b>`;
       const d = $('#dread'); d.innerHTML = `<i></i>${dreadWord(st.dread)}`; d.className = 'd' + Math.min(4, Math.floor(st.dread / 25));
     }
-    const act = QUESTS.filter((q) => st.quests[q.id]?.state === 'active').sort((a, b) => questReady(st, b) - questReady(st, a)).slice(0, 4);
-    const lines = act.map((q) => { const r = questReady(st, q); return `<div class="${r ? 'ready' : ''}"><i class="ic ic-${r ? 'qready' : 'qbusy'}"></i>${esc(q.name)} <b>${questProgress(st, q)}/${questNeed(q)}</b></div>`; }).join('');
+    // the story's steps in hand first (game/quests.js), then the Watch's paper
+    const told = trackerLines(st, 3).map((t) => `<div class="story q-${t.line}"><i class="ic ic-${t.line === 'main' ? 'qready' : 'qbusy'}"></i>${esc(t.say || t.name)}${t.prog ? ` <b>${t.prog[0]}/${t.prog[1]}</b>` : ''}</div>`).join('');
+    const act = QUESTS.filter((q) => st.quests[q.id]?.state === 'active').sort((a, b) => questReady(st, b) - questReady(st, a)).slice(0, told ? 2 : 4);
+    const lines = told + act.map((q) => { const r = questReady(st, q); return `<div class="${r ? 'ready' : ''}"><i class="ic ic-${r ? 'qready' : 'qbusy'}"></i>${esc(q.name)} <b>${questProgress(st, q)}/${questNeed(q)}</b></div>`; }).join('');
     if (lines !== this.lines) { this.lines = lines; $('#tracker').innerHTML = lines; }
     // the red dots: what's new behind each button
     const n = dotCounts(st), dots = { party: n.party, journal: n.journal, orders: n.boon, camp: campDots(st) };
@@ -364,7 +367,7 @@ export class UI {
     const st = this.g.st;
     this.open('The Bounty Board', (b) => {
       b.className = 'body board';
-      for (const q of QUESTS.filter((q) => q.from === 'board')) b.append(questRow(this, q, true));
+      for (const q of QUESTS.filter((q) => q.from === 'board' && (st.quests[q.id] || boardOpen(st, q)))) b.append(questRow(this, q, true));
     });
   }
 

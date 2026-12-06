@@ -189,7 +189,7 @@ export function plan(b, u) {
             const d = b.damage(u, o, sk, true, sk.leap ? c : u, (i < solid ? b.falloff(hit, i) : 0.85) * (sk.charge || 1));
             const n = d.n * (sk.hits || 1) * (1 + (sk.echo || 0)), kills = n >= o.hp && !sk.charge;
             let v = Math.min(n, o.hp) / N * S.dmg * (sk.charge ? (sk.aoe || sk.shape ? 0.5 : 0.8) : 1) + (kills ? b.killWorth(u, sk, o, foes) * S.kill : 0) + statusWorth(o, sk.st) * 0.5 + statusWorth(o, sk.st2) * 0.5 + (sk.delay ? 3 : 0) + (b.has(o, 'taunt') ? 10 : 0);
-            if (sk.push || sk.pull) { const dir = sk.push && shoveDir(u, sk, o, c); v += 3 + (dir ? shoveGain(b, u, o, dir, sk.push) : 0); }
+            if ((sk.push || sk.pull) && !b.unmoved(o)) { const dir = sk.push && shoveDir(u, sk, o, c); v += 3 + (dir ? shoveGain(b, u, o, dir, sk.push) : 0); }
             if (!kills) for (const m of marks(sk)) if (!b.has(o, m) && setups.some((cb) => cb.need === m)) v += 5;
             if (sk.mark && !kills && !b.has(o, 'mark')) v += 4 + Math.min(o.hp, b.through(pow * sk.mark[1], pow, o)) / N * 0.6;
             if (sk.zone && !kills) v += Math.min(o.hp, b.through(pow * sk.zone.pow, pow, o)) / N * (b.moveRange(o) ? 0.6 : 1.4) + (sk.zone.st ? 1.5 : 0);

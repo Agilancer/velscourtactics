@@ -26,8 +26,9 @@ export function itemPic(it, slot) {
 /** An empty slot, showing what goes there. */
 export const slotPic = (slot) => `<span class="pic empty">${img(slotIcon(slot))}</span>`;
 /** A gem (id: kind + grade, e.g. 'ruby1'), in a square slot or (round) a socket. */
-export const gemArt = (id) => goods(`gem_${id.slice(0, -1)}_${id.slice(-1)}`);
-export const gemPic = (id, round = false) => `<span class="pic${round ? ' round' : ''}">${img(gemArt(id))}</span>`;
+// (there are pictures for the first three grades; the cut grades above them wear the Flawless one with a light in it)
+export const gemArt = (id) => goods(`gem_${id.slice(0, -1)}_${Math.min(2, +id.slice(-1))}`);
+export const gemPic = (id, round = false) => { const g = +id.slice(-1); return `<span class="pic${round ? ' round' : ''}${g > 2 ? ' cut' : ''}"${g > 2 ? ` style="--cut:${g - 2}"` : ''}>${img(gemArt(id))}</span>`; };
 /** Any other picture in a square slot (extra classes tint it: see .pic.red / .pic.blue). */
 export const goodsPic = (src, cls = '') => `<span class="pic ${cls}">${img(src)}</span>`;
 

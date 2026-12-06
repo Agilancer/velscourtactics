@@ -1,6 +1,6 @@
 // One zone's world, by its id (world/zones.js): the Hollow's own map with its ways on added, or a generated one.
 // The same id gives the same world every time.
-import { buildWorld, TOWN, N } from './map.js';
+import { buildWorld, TOWN, N, T } from './map.js';
 import { ZONE, zoneOf, instOf } from './zones.js';
 import { LOOKS } from './looks.js';
 import { genOpen } from './gen_open.js';
@@ -48,6 +48,14 @@ function hollow() {
     const mx = e.tiles.reduce((a, t) => a + t.x, 0) / e.tiles.length, mz = e.tiles.reduce((a, t) => a + t.z, 0) / e.tiles.length;
     w.exits.push({ to: def.to, via: def.via, side: def.side, back: false, x: mx, z: mz, tiles: e.tiles.filter((t) => w.walkable(t.x, t.z)), spawn: e.spawn, face: e.face });
     if (def.via !== 'road') w.kit.push({ k: 'exit_' + def.via, x: e.tiles[0].x, z: e.tiles[0].z, solid: false, face: [-e.face[0], -e.face[1]], hill: true });
+    else {
+      // a signpost by the road where it leaves the map, on whichever verge is clear
+      const [fx, fz] = e.face, px = fz ? 1 : 0, pz = fx ? 1 : 0;
+      for (const s of [2, -2, 3, -3]) {
+        const x = Math.round(mx) + fx * 4 + px * s, z = Math.round(mz) + fz * 4 + pz * s, i = I(x, z);
+        if (w.inMap(x, z) && !w.block[i] && !w.road[i] && w.type[i] !== T.WATER) { w.kit.push({ k: 'exit_road', x, z, turn: fx ? 1 : 0 }); w.block[i] = 1; break; }
+      }
+    }
   }
   // the waystone, in a corner of the square nobody stands in
   const stand = new Set(FOLK.filter((f) => Array.isArray(f.at)).map((f) => I(f.at[0], f.at[1])));

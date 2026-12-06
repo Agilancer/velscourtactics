@@ -11,7 +11,7 @@ import { buildGround, settleRepeats, noiseTexture } from './ground.js';
 import { buildScatter, buildShadows, treeKind } from './scatter.js';
 import { buildStructures } from './structures.js';
 
-const CAM = new THREE.Vector3(20, 16.5, 20), UP = new THREE.Vector3();  // the camera's offset from what it looks at
+const CAM = new THREE.Vector3(20, 16.5, 20), UP = new THREE.Vector3(), GREY = new THREE.Color(0xa0a4b0);  // the camera's offset from what it looks at
 const RISE = CAM.y / CAM.x;                    // how fast a ray toward the camera climbs per tile of x and z
 
 // The crypt's stone and bone (bm's catacomb textures, assets/tex/crypt), and how many tiles one repeat covers.
@@ -316,9 +316,10 @@ export class Renderer {
   applyLook(look) {
     const L = look.light || { hemi: [0x8fa0c8, 0x2a2018, 1.15], sun: [0xffe0b0, 1.5], rim: [0x9fb4d4, 0.9] };
     // (under a roof the light is low, but never so low the floor cannot be read: the lamps do the rest)
-    const dk = look.dark ? 1.9 : 1;
+    const dk = look.dark ? 3.2 : 1;
     this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2] * dk;
-    this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1] * dk;
+    if (look.dark) this.hemi.color.lerp(GREY, 0.4);
+    this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1] * dk * 0.9;
     this.rim.color.setHex(L.rim[0]); this.rim.intensity = L.rim[1];
     this.scene.background.setHex(look.fog ? look.fog[0] : look.sky ?? 0x07060a);
     // fog by how far past the middle of the view a thing lies (the camera stands CAM away from what it looks at)

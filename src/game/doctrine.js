@@ -26,6 +26,7 @@ export const ERRANDS = {
   rest: { name: 'Rest when hurt', desc: 'Back to The Last Toll when the party is under the line below.' },
   board: { name: 'Read the bounty board', desc: 'Take what is posted, claim what is done.' },
   recruit: { name: 'Fill the line', desc: 'Ask whoever will walk with you, till there are six.' },
+  story: { name: 'Follow the story', desc: 'Where the road and the companions want the party: whoever is to be spoken to, the place to be, the road there when it is open and the party is a match for it.' },
   shop: { name: 'Keep the draughts up', desc: 'Buys red and blue draughts at The Last Toll when the bag runs low, if the purse allows it (below).' },
   rival: { name: 'Settle a score', desc: 'Go back for whichever of the dead put you down, once you are a match for it.' },
   chests: { name: 'Go for chests', desc: 'The knolls’ and the ruins’, when what guards them is a fair fight.' },
@@ -33,7 +34,7 @@ export const ERRANDS = {
   waystone: { name: 'Find the waystone', desc: 'In a new place, the waystone first: somewhere to rest, and a way home.' },
   travel: { name: 'Take the roads', desc: 'On to the next place when this one is beaten or outgrown, back when it is too much, and a camp when nothing is left standing.' },
 };
-export const ERRAND_ORDER = ['rest', 'waystone', 'board', 'recruit', 'shop', 'rival', 'chests', 'hunt', 'travel'];
+export const ERRAND_ORDER = ['rest', 'waystone', 'board', 'recruit', 'story', 'shop', 'rival', 'chests', 'hunt', 'travel'];
 
 // Where the hunt goes.
 export const DESTS = [
@@ -82,7 +83,9 @@ export const GAMBIT_MAX = 3;
 export function ordersOf(st) {
   const o = (st.orders ||= {});
   const known = (o.prio || []).filter((k) => ERRANDS[k]);
-  o.prio = [...known, ...ERRAND_ORDER.filter((k) => !known.includes(k))];
+  // (an errand newer than the save goes in after the one it follows by default, or at the end if that one is not there)
+  o.prio = known;
+  ERRAND_ORDER.forEach((k, i) => { if (o.prio.includes(k)) return; const p = o.prio.indexOf(ERRAND_ORDER[i - 1]); if (p < 0) o.prio.push(k); else o.prio.splice(p + 1, 0, k); });
   if (!DESTS.some((d) => d.id === o.dest)) o.dest = 'fair';
   if (!PURSES.some((d) => d.id === o.purse)) o.purse = 'draughts';
   if (!LOOTS.some((d) => d.id === o.loot)) o.loot = 0;

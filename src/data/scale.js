@@ -8,11 +8,22 @@ export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n
 // The dead grow faster than a bare hero does: by about what a tended tree, kept-up kit and a full line add (tuned with
 // tools/pace.mjs --match, so that a party kept in order ends an even fight with about two thirds of its life, and one
 // left to itself does not). FOE: [at level 1, more by the level in the third place] for life and armour, and for harm.
-export const FOE = { hp: [1.5, 44, 199], atk: [1.9, 13.5, 199] };
-const ramp = ([a, b, by], L) => a + b * Math.min(1, (L - 1) / by);
+// FOE: [level, how many times over] for life and armour, and for harm, drawn straight between the marks.
+export const FOE = {
+  hp: [[1, 2.2], [5, 4], [12, 5.7], [30, 8.7], [50, 11.3], [80, 16], [120, 22.7], [150, 30], [200, 38.7]],
+  atk: [[1, 2.15], [5, 2.75], [12, 2.85], [30, 4.3], [50, 5.25], [80, 6.3], [120, 7.7], [150, 8.75], [200, 10.8]],
+};
+const ramp = (pts, L) => {
+  if (L <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (L <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (L - a) / (b - a); }
+  return pts[pts.length - 1][1];
+};
 export const foeLife = (L) => growth(L) * ramp(FOE.hp, L);
 export const foeHarm = (L) => growth(L) * ramp(FOE.atk, L);
 export const foeGrowth = foeLife;
+/** A kind's Speed at level L: four fifths again by level 90 and a little more after, as a tended party's grows
+ *  (the tree's and the kit's Speed), so the dead still get their turns. Quick kinds stay quicker than slow ones. */
+export const foeSpeed = (base, L) => 1 + Math.round(base * (1 + 0.8 * Math.min(1, (L - 1) / 89) + 0.15 * Math.max(0, Math.min(1, (L - 90) / 110))));
 
 /** Experience for putting down one of the dead of level L (before its kind's weight). */
 export const killXp = (L) => Math.round(10 + 6 * L + 0.04 * L * L);

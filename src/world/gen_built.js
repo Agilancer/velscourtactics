@@ -21,7 +21,7 @@ const pair = (R, dx, fn) => { const m = mid(R); fn(m.x - dx, -1); if (dx) fn(m.x
 
 export function genKeep(zone, seed) {
   const c = grid(zone, seed), { r, look } = c, I = c.I, cx = c.cx, reg = look.reg;
-  const rock = ROCK_OF[reg], base = (x, z) => groundType(reg, x, z, seed);
+  const rock = ROCK_OF[reg], base = (x, z) => groundType(reg, x, z, seed); c.outRock = rock;
   const edge = (x, z) => Math.min(x - c.x0, c.x1 - x, z - c.z0, c.z1 - z);
   // the land it stands in (or, on a plane, the rock it stands on)
   rect(c.x0, c.z0, c.x1, c.z1, (x, z) => {
@@ -192,6 +192,13 @@ export function genCity(zone, seed) {
     addExit(c, onDef, [-1, 0, 1].map((a) => ({ x: dx, z: dz + a })), { x: dx - 4, z: dz }, [-1, 0]);
     c.pois.drain = { x: dx - 2, z: dz };
   }
+  // the country outside the walls, none of it walked; the road runs on out of the gate
+  rect(c.x0, c.z0, c.x1, c.z1, (x, z) => {
+    const i = I(x, z);
+    if (c.type[i] !== T.VOID || c.wall[i]) return;
+    const road = Math.abs(x - cx) <= 1 && z > Z1;
+    c.type[i] = road ? T.ROAD : vnoise(x * 0.2, z * 0.2, seed + 3) > 0.55 ? T.MOSS : T.GRASS3; c.road[i] = road ? 1 : 0; c.block[i] = 1;
+  });
   flood(c, back.spawn);
   populate(c, { packs: zone.packs || 20, gap: 12, clear: 16 });
   void light; void disc;

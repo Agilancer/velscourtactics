@@ -50,6 +50,10 @@ button { -webkit-tap-highlight-color: transparent; }
 #dread.d3, #dread.d4 { color: #ff7a66; } #dread.d3 i, #dread.d4 i { background: var(--red); box-shadow: 0 0 8px var(--red); animation: dot-pulse 1.4s infinite; }
 #tracker { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: flex-end; }
 #tracker div { float: none; clear: none; margin-top: 0; }
+#tracker div.story { max-width: 320px; text-align: right; line-height: 1.25; }
+#tracker div.story.q-main { color: var(--gold); }
+.row.story .qlog { display: block; margin-top: 3px; opacity: .78; font-size: .86em; }
+.row.story .qlog em { display: block; font-style: italic; }
 #hud.fight #tracker, #hud.fight #roster { display: none; }
 
 /* ---- the buttons: the book's leaves, auto-play, the fight's speed, the settings ---- */
@@ -395,6 +399,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .campcard span { font-size: .82rem; color: var(--text); } .campcard .next { color: var(--dim); font-size: .76rem; flex: 1; } .campcard .btn { align-self: flex-start; margin-top: 4px; }
 .pips { display: flex; gap: 2px; margin: 2px 0 4px; } .pips u { flex: 1; max-width: 16px; height: 4px; border-radius: 2px; background: #2a1c10; } .pips u.on { background: linear-gradient(90deg, var(--gold-dk), var(--gold-lt)); }
 .exrow { display: flex; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid #1c120a; } .exrow > div { flex: 1; min-width: 0; } .exrow small { margin-left: 8px; color: var(--dim); } .exrow.done { box-shadow: inset 3px 0 0 var(--green); padding-left: 8px; }
+/* the cut grades of gem (Radiant and up): the Flawless picture with a light in it, brighter by grade */
+.pic.cut img { filter: saturate(calc(1 + .15 * var(--cut))) brightness(calc(1 + .06 * var(--cut))) drop-shadow(0 0 calc(1px + 1.2px * var(--cut)) rgba(255, 240, 200, .75)); }
 .exrow .medal { flex: 0 0 auto; } .body.camp .cell.lit .pic { box-shadow: 0 0 0 2px var(--gold-lt), 0 0 10px rgba(255, 220, 140, .5); }
 @media (max-width: 760px), (max-height: 520px) {
   .campgrid { grid-template-columns: 1fr 1fr; gap: 5px; } .campcard { padding: 6px 8px; } .campbar { gap: 10px; font-size: .78rem; flex-wrap: wrap; }

@@ -196,11 +196,13 @@ last line.
 | `src/gfx/fx.js` | the particles, flares, beams, rings and screen effects show.js draws with |
 | `src/ui/combatlog.js`, `src/core/pinch.js` | the fight's log window and its settings; pinch to zoom |
 | `src/game/auto.js` | auto-play's errands outside a fight |
+| `src/game/quests.js`, `src/ui/questlog.js` | the story's engine (quests, steps, scenes, choices kept as flags) and its page in the Journal |
 | `src/game/party.js` | heroes, stats, quests, the save |
 | `src/ui/title.js` | the title: the two cards, the logo, the menu |
 | `src/ui/ui.js` | character creation, HUD, talk, panels and shops |
 | `src/core/audio.js`, `music.js`, `ambience.js` | the effects, the music, the world's own sound |
 | `src/data/` | classes, items, the dead and their bounties, the cast and every line they say |
+| `src/data/story.js` | the story gathered from `story_act1.js` … `story_lore.js`; `node tools/script.mjs out.txt` writes it all out to read |
 | `src/data/gear.js`, `src/gfx/gear.js` | what each weapon and shield looks like, and putting it in a hand or on an arm |
 | `src/gfx/clipbank.js` | bm's two clip banks, fitted to the bodies that play them |
 | `src/ui/art.js` | the interface's painted pictures, by name |

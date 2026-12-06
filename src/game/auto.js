@@ -6,6 +6,7 @@ import { N, TOWN } from '../world/map.js';
 import { QUESTS } from '../data/enemies.js';
 import { PARTY_MAX, heroStats, partyHeroes, questReady, lead } from './party.js';
 import { ordersOf, DESTS } from './doctrine.js';
+import { boardOpen } from './quests.js';
 
 export class Auto {
   constructor(g) { this.g = g; this.path = []; this.goal = null; this.holdT = 0; this.failT = 0; this.lost = []; this.apart = { day: 0, ids: new Set() }; }
@@ -30,13 +31,16 @@ export class Auto {
     const hurt = heroes.some((h) => h.hp <= 0) || share < o.retreat;
     const npc = (id) => ex.npcs.find((n) => n.id === id);
     if (hurt && npc('aggie')) found.rest = { why: 'Heading to The Last Toll to rest', detail: heroes.some((h) => h.hp <= 0) ? 'somebody is down' : `the party is at ${Math.round(share * 100)}% of its life`, targets: [npc('aggie')], act: () => g.rest() };
-    const board = QUESTS.filter((q) => q.from === 'board');
+    const board = QUESTS.filter((q) => q.from === 'board' && (st.quests[q.id] || boardOpen(st, q)));
     const due = board.filter((q) => questReady(st, q));
     if (!g.travel.away && (board.some((q) => !st.quests[q.id]) || due.length)) found.board = { why: 'Reading the bounty board', detail: due.length ? `${due[0].name} is done` : 'the Watch has new paper up', targets: [w.board], act: () => g.boardAuto() };
     if (st.party.length < PARTY_MAX) {
       const free = ex.npcs.filter((n) => n.hero);
       if (free.length) found.recruit = { why: 'Looking for someone to walk with', detail: `${st.party.length} of ${PARTY_MAX} in the line`, targets: free, act: (t) => g.recruitNpc(t, true) };
     }
+    // the story: who is to be spoken to, where to be, the road there (game/quests.js)
+    const told = g.quests?.autoGoal();
+    if (told) found.story = told;
     // the gold: only when the Hollow is not half the map away
     if (Math.hypot(L.x - TOWN.cx, L.z - TOWN.cz) < 60) {
       const p = g.shopPlan();
@@ -44,8 +48,9 @@ export class Auto {
     }
     // A fight takes in everything standing near the one that sees you, so the danger at a spot is the highest level
     // within a pack's reach of it (the crypt's keeper stands among goblins). Where a fight was lost, keep away until
-    // the leader has a level more than they had then. `nerve` is how far above the party's level is still fair.
-    const lvl = lead(st).lvl, nerve = o.nerve;
+    // the leader has a level more than they had then. `nerve` is how far above the party's level is still fair; after a
+    // beating it is a level less for each fight lost at this level, so a party that keeps losing goes for easier ones.
+    const lvl = lead(st).lvl, nerve = o.nerve - Math.min(3, this.lost.filter((l) => l.lvl >= lvl).length);
     const danger = (x, z, r = 7.5) => ex.foes.reduce((m, f) => (Math.hypot(f.x - x, f.zz - z) <= r ? Math.max(m, f.level) : m), 0);
     const shy = (x, z) => this.lost.some((l) => lvl <= l.lvl && (l.zone || 'hollow') === st.zone && Math.hypot(l.x - x, l.z - z) < 12);
     const apart = (f) => this.apart.day === st.day && this.apart.ids.has(f.id);

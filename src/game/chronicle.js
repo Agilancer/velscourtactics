@@ -19,7 +19,7 @@ export function readAll(st) { st.chronSeen = st.chronN || 0; }
 // ---- what's new: st.fresh = { items: {uid: 1}, heroes: {id: 1}, quests: {id: 'new' | 'ready'}, rivals: {id: 1} } ----
 export function fresh(st) {
   const f = (st.fresh ||= {});
-  f.items ||= {}; f.heroes ||= {}; f.quests ||= {}; f.rivals ||= {};
+  f.items ||= {}; f.heroes ||= {}; f.quests ||= {}; f.rivals ||= {}; f.story ||= {};
   return f;
 }
 export const skillsOpen = (h) => CLASSES[h.cls].skills.filter((s) => h.lvl >= s.lvl).length;
@@ -31,7 +31,8 @@ export function dotCounts(st) {
   const f = fresh(st);
   const bag = st.bag.filter((it) => f.items[it.uid]).length;
   const heroes = Object.values(st.heroes).filter((h) => heroIsNew(st, h)).length;
-  const quests = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length;
+  const quests = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length
+    + Object.keys(f.story).filter((id) => st.story?.q?.[id]?.state === 'active').length;     // (the story's: game/quests.js)
   const rivals = Object.keys(f.rivals).filter((id) => st.rivals?.[id]).length;
   const chron = unread(st);
   return { bag, heroes, party: bag + heroes, quests, rivals, chron, journal: quests + rivals + chron, boon: st.boonDue ? 1 : 0 };

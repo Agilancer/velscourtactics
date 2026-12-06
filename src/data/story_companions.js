@@ -88,7 +88,7 @@ export const COMPANIONS = [
         ['', 'The hearth of the Great Hall is big enough to stable a horse in. The last fire laid in it is two hundred years old. Brakka does not use it. She clears it out with her hands and lays her own.'],
         ['', 'She hangs the notched ring on the hook over the mantel, where nine other hooks are empty.'],
         ['Brakka', 'I am Brakka, Ingrid’s daughter. I light this for Karn. Whoever comes to this fire in peace eats before I do.'],
-        ['Brakka', 'There. It is said. I will send word down to Yrsa. They can be here before the snow shuts the pass.'],
+        ['Brakka', 'There. It is said. I will send word down to Maren. They can be here before the snow shuts the pass.'],
         ['Brakka', 'I am not staying. Somebody else can sit in the big chair. I told you once that nobody goes back by talking about it. Now they can go, and I have a road to finish.'],
       ], take: 'karn_ring', note: 'Brakka lit the hearth of Karn Hold. The Karn folk can go home.' },
   ], { gold: 3000, xp: 0.8, points: 1, items: [{ slot: 'armor', rar: 3 }] }, 'There is a fire in Karn Hold.'),
@@ -204,7 +204,7 @@ export const COMPANIONS = [
       scene: [
         ['', 'The porter’s book is on its shelf in the gatehouse, above the tide line. The last week is in the Abbess’s own hand, since the porter was ill.'],
         ['', 'On the Tuesday there is a note. The sluice warden at the Vigil has written to say the gates are unsound and he fears for the low ground, and that he has orders not to say so. The Abbess records that she cannot move twenty sisters on a rumour without starting a flight from every village in the fen. She will move one. The youngest.'],
-        ['Clemency', 'The youngest. That is all it was. I was not better than the others. I was born latest.'],
+        ['Clemency', 'The youngest. That is all it was. I was no better than the others. I was born latest.'],
       ], note: 'The Abbess was warned the sluices were unsound. She could not move the whole house without starting a panic, so she moved the youngest novice to the gatehouse. That was Clemency.' },
     { t: 'find', zone: 'blackvigil', poi: 'blackvigil.undercroft', say: 'A sluice warden at the Vigil wrote the warning. Find what became of him.',
       scene: [
@@ -304,14 +304,14 @@ export const COMPANIONS = [
   ], { gold: 5000, xp: 0.8, points: 1, items: [{ slot: 'amulet', rar: 3 }] }, 'The town book has forty-three lives in it.'),
 
   comp('homunculus', 'c_homunculus', 'The Praying and the Hammer', 'm11', [
-    ['Homunculus', 'When the Bells were carried off, the ringers left one thing in the Hollow: the iron frame they hung from. It is in my forge. My grandfather’s grandfather built his chimney round it. If four bells are coming home, they will need hanging, and I will need to know how it was done.'],
+    ['Homunculus', 'The frames in Aggie’s cellar are oak, and sound. A bell does not hang from a frame, though. It hangs from a headstock, the cross-piece it swings on, and the ringers took those with them. If four bells are coming home, they will need hanging, and I will need to know how it was done.'],
   ], [
     { t: 'find', zone: 'hollow', poi: 'hollow.inn', say: 'Look over the old frame in the cellar of the Last Toll with Homunculus.',
       scene: [
         ['', 'He goes over the sockets in the cellar wall with his fingertips, and then with a rule.'],
-        ['Homunculus', 'The frame in my forge is half of it. The headstocks are missing. The cross-pieces a bell swings on. They were bronze, and they went with the bells. Without them you can hang a bell as you would a ham. It will not ring. It will clank.'],
+        ['Homunculus', 'You see the wear on the sockets. Bronze did that, not iron. The headstocks were bronze, and they went with the bells. Without them you can hang a bell as you would a ham. It will not ring. It will clank.'],
         ['Homunculus', 'They were cast where the bells were. I can forge iron. I cannot cast bronze. Somebody at the Underforge will have to show me, and I do not learn quickly.'],
-      ], note: 'The old bell frame of the Hollow is missing its bronze headstocks. Homunculus means to learn to cast them.' },
+      ], note: 'The bell frames in the cellar of the Last Toll have lost their bronze headstocks. Homunculus means to learn to cast them.' },
     { t: 'go', zone: 'foundry', poi: 'foundry.casting', say: 'Take Homunculus to the Casting Hall of the Underforge.',
       scene: [
         ['', 'Ilse Brandt gives him the worst job in the hall, which is ramming sand, and watches him do it for half a day without a word.'],
@@ -323,9 +323,9 @@ export const COMPANIONS = [
       ], give: 'headstock', note: 'Homunculus cast a sound bronze headstock at the Underforge, on the third pour.' },
     { t: 'bring', item: 'headstock', zone: 'hollow', poi: 'hollow.inn', say: 'Carry the headstocks home and hang the frame.',
       scene: [
-        ['', 'He fits the frame in a day and a night, alone, by lamplight, with the cellar door shut. In the morning he calls Aggie down to see it. It looks like nothing much: black iron, four bronze yokes, and room under each.'],
+        ['', 'He fits the frame in a day and a night, alone, by lamplight, with the cellar door shut. In the morning he calls Aggie down to see it. It looks like nothing much: old oak, four bronze yokes, and room under each.'],
         ['Homunculus', 'I thought it was one or the other, the praying or the hammer. I thought I had been doing the wrong one. I think now it is the same thing, done with different ends of the arm.'],
         ['Aggie', 'It is a very fine frame. You have got sand in my cellar.'],
-      ], take: 'headstock', note: 'The frame in the cellar of the Last Toll is whole again, with headstocks of Homunculus’s casting.' },
+      ], take: 'headstock', note: 'The frames in the cellar of the Last Toll are whole again, with headstocks of Homunculus’s casting.' },
   ], { gold: 3500, xp: 0.8, points: 1, items: [{ slot: 'armor', rar: 3 }] }, 'The Bells will hang from a frame made in the Hollow.'),
 ];

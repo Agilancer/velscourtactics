@@ -171,8 +171,27 @@ export function populate(c, o = {}) {
 }
 
 // ---- the last steps: the world object ----
+// Round an open zone the land goes on out of reach: its rim's rock, its sea, its road, carried out past the edge
+// of the view, so the camera never looks off the end of the world. None of it can be walked.
+export function outland(c, M = 24) {
+  const I = c.I, cl = (v, a, b) => (v < a ? a : v > b ? b : v);
+  for (let z = c.z0 - M; z <= c.z1 + M; z++) for (let x = c.x0 - M; x <= c.x1 + M; x++) {
+    if (!c.inMap(x, z) || c.inside(x, z)) continue;
+    const j = I(cl(x, c.x0, c.x1), cl(z, c.z0, c.z1)), i = I(x, z), t = c.type[j];
+    if (t === T.VOID) continue;
+    const d = Math.max(c.x0 - x, x - c.x1, c.z0 - z, z - c.z1);
+    c.block[i] = 1; c.keep[i] = 1; c.type[i] = t; c.h[i] = c.h[j]; c.region[i] = c.region[j];
+    if (t === T.WATER || t === T.LAVA || c.road[j]) continue;
+    // (the rock heaves a little higher the further it goes, and the grass by a pass gives way to it)
+    const bump = Math.round(vnoise(x * 0.13, z * 0.13, c.seed + 77) * 5 * Math.min(1, d / 5));
+    if (!c.block[j] && d > 3 + vnoise(x * 0.3, z * 0.3, c.seed + 78) * 4) { c.type[i] = c.outRock ?? t; c.h[i] = c.h[j] + 4 + bump; }
+    else c.h[i] = c.h[j] + (c.block[j] ? bump : 0);
+  }
+}
+
 export function seal(c) {
   const { type, h, block, road, reach, region, zone, look } = c, I = c.I, inMap = c.inMap;
+  if (['land', 'mountain', 'desert', 'keep', 'city'].includes(zone.kind) && !look.plane) outland(c);
   // nothing may be stepped onto that cannot be walked back from
   for (let i = 0; i < N * N; i++) if (!block[i] && !reach[i]) block[i] = 1;
   for (const e of c.exits) { e.tiles = e.tiles.filter((t) => reach[I(t.x, t.z)]); if (!e.tiles.length) throw new Error(`${zone.id}: the way to ${e.to} cannot be reached`); }

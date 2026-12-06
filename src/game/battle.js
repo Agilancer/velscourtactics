@@ -93,13 +93,14 @@ export class Battle {
     const s = heroStats(h), C = CLASSES[h.cls], rage = C.resource === 'rage';
     const model = heroModel(h); model.add(shadowDisc()); this.r.units.add(model);
     const u = { id: h.id, side: 'party', hero: h, name: h.name, lvl: h.lvl, x, z, s, hp: Math.max(1, Math.min(h.hp, s.hp)), mp: rage ? 0 : Math.min(h.mp, s.mp), maxhp: s.hp, maxmp: s.mp,
-      skills: heroSkills(h), basic: basicAttack(h), ct: s.ks.firstStrike ? 100 + Math.random() * 10 : Math.random() * 30, st: [], cd: {}, pts: 0, ptsKind: C.points || null, tally: tally(), model, alive: true, ai: false, rage, color: C.color, face: [0, -1] };
+      skills: heroSkills(h), basic: basicAttack(h), ct: s.ks.firstStrike ? 70 + Math.random() * 10 : Math.random() * 30, st: [], cd: {}, pts: 0, ptsKind: C.points || null, tally: tally(), model, alive: true, ai: false, rage, color: C.color, face: [0, -1] };
     this.place(u); this.units.push(u); return u;
   }
   addFoe(f) {
     const s = zombieStats(f.kind, f.level, diffOf(this.st));
+    // (the dead start a little ahead of the party: it was they who saw you)
     const u = { id: f.id, side: 'foe', foe: f, zdef: f.z, name: f.z.name, lvl: f.level, x: f.x, z: f.zz, s, hp: s.hp, mp: 0, maxhp: s.hp, maxmp: 0,
-      skills: f.z.skills.filter((sk) => !sk.lvl || f.level >= sk.lvl), basic: null, cd: {}, pts: 0, rival: !!f.rival, ct: f.z.ambush ? 100 : Math.random() * 25, st: [], tally: tally(), model: f.model, alive: true, ai: true, undead: !f.z.living, color: '#9aa88a', face: [0, 1] };
+      skills: f.z.skills.filter((sk) => !sk.lvl || f.level >= sk.lvl), basic: null, cd: {}, pts: 0, rival: !!f.rival, ct: f.z.ambush ? 100 : 25 + Math.random() * 35, st: [], tally: tally(), model: f.model, alive: true, ai: true, undead: !f.z.living, color: '#9aa88a', face: [0, 1] };
     enc.makeElite(this, u);
     this.place(u); this.units.push(u); return u;
   }
@@ -140,7 +141,8 @@ export class Battle {
   friendsOf(u) { const me = this.sd(u); return this.units.filter((o) => o.alive && (o === u || o.side === me)); }
   // nobody can pick out someone unseen with a blow meant for one
   hidden(o, u, sk) { return o.side !== this.sd(u) && !sk.aoe && !sk.shape && this.has(o, 'stealth'); }
-  unmoved(u) { return !!(u.zdef?.boss || u.zdef?.lord); }
+  // lords, the keepers and the great bodies (`huge`) are not knocked about or drawn in
+  unmoved(u) { return !!(u.zdef?.boss || u.zdef?.lord || u.zdef?.huge); }
   // a skill aimed at friends rather than foes
   good(sk) { return ['heal', 'buff', 'cleanse', 'revive', 'tempo'].includes(sk.kind) || (sk.kind === 'item' && sk.at !== 'fallen'); }
   // the log's way of naming someone
@@ -1035,7 +1037,7 @@ export class Battle {
       const mult = this.falloff(hit, i);
       if (sk.kind === 'phys' || sk.kind === 'magic') {
         const d = this.damage(u, t, sk, true, u, mult * (sk.charge || 1)), n = Math.round(d.n * (sk.hits || 1) * (1 + (sk.echo || 0)));
-        return `${esc(t.name)}: <b class="dmg">-${n}</b>${sk.charge ? ' next turn' : ''}${d.side ? ' (' + d.side + ')' : ''}${d.weak ? ' (weak to it)' : d.resist ? ' (resists)' : ''}${n >= t.hp ? ' <b>kills</b>' : ''}${sk.push ? ` · knocked ${sk.push}` : sk.pull ? ' · dragged' : ''}${sk.delay ? ' · delayed' : ''}`;
+        return `${esc(t.name)}: <b class="dmg">-${n}</b>${sk.charge ? ' next turn' : ''}${d.side ? ' (' + d.side + ')' : ''}${d.weak ? ' (weak to it)' : d.resist ? ' (resists)' : ''}${n >= t.hp ? ' <b>kills</b>' : ''}${(sk.push || sk.pull) && this.unmoved(t) ? ' · unmoved' : sk.push ? ` · knocked ${sk.push}` : sk.pull ? ' · dragged' : ''}${sk.delay ? ' · delayed' : ''}`;
       }
       if (sk.kind === 'heal') return `${esc(t.name)}: <b class="heal">+${Math.min(Math.round(this.healing(u, sk, t) * mult), t.maxhp - t.hp)}</b>`;
       if (sk.kind === 'revive' || sk.at === 'fallen') return `${esc(t.name)}: <b class="heal">back on their feet</b>`;

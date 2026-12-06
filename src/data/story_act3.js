@@ -148,7 +148,7 @@ export const ACT3 = [
               ['', 'He lies down on the boards in the red coat and is still.'],
               [L, 'I would have burned it. I burned it forty-three times.'],
             ], note: 'Lucan Ferrow played the true act to a full house. A third of Carrowmere lay down. The rest know now, and are not quiet.' },
-        ] } },
+        ] }, take: 'true_act' },
   ], { gold: 5000, xp: 0.9, points: 1, items: [{ slot: 'amulet', rar: 3 }] }, 'The Playhouse has given its last new performance.'),
 
   main('k8', 'The White Hart', 'k7', [
@@ -285,7 +285,7 @@ export const ACT3 = [
       scene: [
         ['', 'Above the Hollow, where the Long Road comes out of the pines, there is a cave with a cot, a kettle and two hundred years of soot. Behind the cot is a door. It is oak, and low, and ordinary. There is no handle on this side.'],
         [L, 'I have slept with my back to that for longer than your country has had its name.'],
-        ['', 'You set the cup on the sill. The door opens inward, slowly, like any door. It is not dark beyond. It is grey.'],
+        ['', 'You set the cup on the sill. The door opens inward, slowly, like any door. Beyond it, everything is grey.'],
         [L, 'I can go through with the cup. Without it I could not. I tried, the first year, until my hands would not close.'],
         [L, 'Once I am past it I am not the keeper any more. I do not know what holds me together after that. I should like to find out in your company, if you will have me there.'],
       ], banter: 'door', note: 'The door in the hill opened to the cup. Lisandra is coming through it with me.' },
