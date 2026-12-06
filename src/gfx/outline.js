@@ -135,13 +135,15 @@ export class Edges {
       if (Math.abs(p.x - T.x) > R || Math.abs(p.z - T.z) > R) continue;
       const up = fig.userData.anim?.state === 'dead' ? 0 : 1, u = fig.userData;
       u.edge = u.edge == null ? up : u.edge + (up - u.edge) * k1;
-      const k = u.edge, lined = k > 0.5, rim = this.rimCol[fig.userData.side];
+      // one the party could set off a combo on (Battle.drawPips) is lit in that combo's colour, pulsing, and brighter
+      const pr = u.primed, boost = pr ? 2.4 + 0.9 * Math.sin(now / 180) : 1;
+      const k = u.edge, lined = k > 0.5, rim = pr ? (this.prCol ||= new THREE.Color()).set(pr) : this.rimCol[fig.userData.side];
       fig.traverse((o) => {
         if (!o.isMesh || o.userData.hull) return;
         if (lined) o.layers.enable(side.layer); else o.layers.disable(side.layer);
         if (o.userData.disc) return;                    // the shadow: in the mask (the ring), but not lit
-        if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) o.material[i] = this.dress(fig, o.material[i], rim, k); }
-        else o.material = this.dress(fig, o.material, rim, k);
+        if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) o.material[i] = this.dress(fig, o.material[i], rim, k * boost); }
+        else o.material = this.dress(fig, o.material, rim, k * boost);
       });
       if (!lined) continue;
       this.live++;

@@ -733,28 +733,60 @@ export class Show {
     const tag = kind === 'crit' ? '<em>Critical!</em>' : side === 'back' ? '<em class="back">From behind</em>' : side === 'side' ? '<em class="sd">Flank</em>' : side === 'wall' ? '<em class="sd">Slammed</em>' : kind === 'mana' ? '<em class="mn">Mana</em>' : '';
     this.addFloat(u, `${tag}<span class="dg">${digits}</span>`, 'dn ' + kind, kind === 'crit' ? 1.7 : 1.35, h);
   }
+  // A word over someone. Words queue per unit and come out a quarter of a second apart, at most two in the air over
+  // anyone at once; more than three waiting fold into the third ("Burning +2"), so a skill that lays four statuses
+  // reads as words in turn and not as one block. (A level-up or a fall goes to the front.)
   word(u, text, cls = '', color) {
-    const e = this.addFloat(u, `<span class="wd">${esc(text)}</span>`, 'dw ' + cls, 1.3);
-    if (color) e.style.setProperty('--wc', color);
+    const q = (this.wq ||= new Map()), list = q.get(u) || [];
+    text = String(text);
+    if (text.length > 18) text = text.slice(0, 17).trimEnd() + '…';
+    const w = { text, cls, color, more: 0 };
+    if (cls === 'down' || cls === 'lvl') list.unshift(w);
+    else if (list.length >= 3) list[2].more++;
+    else list.push(w);
+    q.set(u, list);
+    this.flushWords();
+  }
+  flushWords() {
+    for (const [u, list] of this.wq || []) {
+      if (!list.length) { this.wq.delete(u); continue; }
+      const air = this.floats.filter((f) => f.u === u && f.word && this.t - f.born < 0.8).length;
+      if (air >= 2 || this.t - (u.wordT ?? -9) < 0.24) continue;
+      const w = list.shift(); u.wordT = this.t;
+      const e = this.addFloat(u, `<span class="wd">${esc(w.text)}${w.more ? `<small> +${w.more}</small>` : ''}</span>`, 'dw ' + w.cls, 1.3, 0, true);
+      if (w.color) e.style.setProperty('--wc', w.color);
+    }
   }
   // Several hits from one skill: the sum of them, once they're done.
   total(u, n, hits) { if (hits > 1 && n > 0) this.addFloat(u, `<em>${hits} hits</em><span class="dg">${[...String(n)].map((c, i) => `<i data-c="${c}" style="--i:${i}">${c}</i>`).join('')}</span>`, 'dn total', 1.8); }
-  addFloat(u, html, cls, life, h = 0) {
+  addFloat(u, html, cls, life, h = 0, word = false) {
     const e = el('div', 'float2 ' + cls, html);
-    // whatever else is already in the air over them, this goes above it
-    const busy = this.floats.filter((f) => f.u === u && this.t - f.born < 0.45).length;
-    const f = { e, u, born: this.t, life, dy: busy * 38 + (h ? 8 : 0), dx: h ? (h % 2 ? 22 : -22) : 0 };
+    // whatever else is already in the air over them, this goes above it (a word: beside it, left and right in turn)
+    const busy = this.floats.filter((f) => f.u === u && f.word === word && this.t - f.born < 0.45).length;
+    const f = word ? { e, u, born: this.t, life, word, dy: 30 + Math.min(busy, 2) * 16, dx: busy % 2 ? 30 : busy ? -30 : 0 }
+      : { e, u, born: this.t, life, dy: Math.min(busy, 3) * 38 + (h ? 8 : 0), dx: h ? (h % 2 ? 22 : -22) : 0 };
     this.floats.push(f); this.b.floats.append(e); this.place(f);
     return e;
   }
   place(f) {
     const m = f.u.model.position, p = this.r.project(m.x, m.y + this.height(f.u) + 0.25, m.z);
-    f.e.style.transform = `translate(${p.x + f.dx}px, ${p.y - f.dy}px)`;
+    // never up into the turn strip and the intent line: whatever rises stops under them (it rises 46px as it goes)
+    const top = this.hudTop() + (f.word ? 74 : 110);
+    f.e.style.transform = `translate(${p.x + f.dx}px, ${Math.max(top, p.y - f.dy)}px)`;
+  }
+  // the lowest edge of what sits along the top of the fight's screen (looked up twice a second)
+  hudTop() {
+    if (this.t - (this.hudT ?? -9) < 0.5) return this.hudY;
+    this.hudT = this.t;
+    let y = 0;
+    for (const e of this.b.hud.querySelectorAll(':scope > .bt-order, :scope > .bt-intent')) { const r = e.getBoundingClientRect(); if (r.height && r.bottom < innerHeight / 2) y = Math.max(y, r.bottom); }
+    return (this.hudY = y);
   }
 
   // ---- every frame ----
   tick(dt) {
     this.t += dt;
+    if (this.wq?.size) this.flushWords();
     for (const f of this.floats) { if (this.t - f.born > f.life) f.e.remove(); else this.place(f); }
     this.floats = this.floats.filter((f) => this.t - f.born <= f.life);
     const ring = this.r.turnRing;
@@ -783,6 +815,8 @@ export class Show {
           default:
         }
       }
+      // one the party could set off a combo on: a ring at its feet in the combo's school, turning (Battle.drawPips)
+      if (m.userData.primed) { const pe = m.userData.primedEl || 'gold'; hold(this.key(u, 'primed') + pe, () => { const g = this.feet(u); return fx.shapeBurst('ring', pe, g.clone().add(UP(0.04)), 0.5, 0.62, 0.5, { hold: true, spin: 0.8, alpha: 0.85, follow: m, dy: 0.04 }); }); }
       // a lord warded by its court (encounter.js: the shield way): a dome that holds while any of them stands
       if (u.bulwark) hold(this.key(u, 'bulwark'), () => SPELLS.dome(fx, { target: m, h: H, el: 'arcane', s: 1.15, bulwark: true }));
       // a lord drawing breath: the ground it will land on, filling as the blow comes

@@ -4,6 +4,7 @@
 import { CLASSES } from '../data/classes.js';
 import { QUESTS } from '../data/enemies.js';
 import { pointsLeft } from '../data/tree.js';
+import { augsFree } from '../data/mods.js';
 
 const KEEP = 160;
 // kinds: fight · loss · fall · find · quest · join · level · rival · dread · shop · boon · day · lord
@@ -32,8 +33,9 @@ export function dotCounts(st) {
   const f = fresh(st);
   const bag = st.bag.filter((it) => f.items[it.uid]).length;
   const heroes = Object.values(st.heroes).filter((h) => heroIsNew(st, h)).length;
-  // (a hero in the line with points for the tree is a dot too, auto-play or not: spending them is the player's work)
-  const tree = (st.party || []).filter((id) => st.heroes[id] && pointsLeft(st.heroes[id]) > 0).length;
+  // (a hero in the line with points for the tree, or a rank to place on a skill, is a dot too, auto-play or not:
+  // spending them is the player's work)
+  const tree = (st.party || []).filter((id) => st.heroes[id] && (pointsLeft(st.heroes[id]) > 0 || augsFree(st.heroes[id]) > 0)).length;
   const quests = QUESTS.filter((q) => f.quests[q.id] && st.quests[q.id]?.state === 'active').length
     + Object.keys(f.story).filter((id) => st.story?.q?.[id]?.state === 'active').length;     // (the story's: game/quests.js)
   const rivals = Object.keys(f.rivals).filter((id) => st.rivals?.[id]).length;

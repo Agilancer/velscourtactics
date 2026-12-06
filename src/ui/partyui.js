@@ -4,9 +4,11 @@
 // looked wears a red dot; what would be better than what's on wears a green arrow.
 import * as THREE from 'three';
 import { el, esc } from '../core/util.js';
-import { CLASSES, SPELLS, BAR_SIZE, STATUS } from '../data/classes.js';
+import { CLASSES, SPELLS, BAR_SIZE, STATUS, POINTS } from '../data/classes.js';
+import { rankChoices, augSlots, augsFree, AUG_LEVELS } from '../data/mods.js';
+import { foeLife } from '../data/scale.js';
 import { RARITY, TIERS, CONSUMABLES, STAT_NAMES, gemInfo, itemName, itemStats, itemLines, sellValue, itemLevel, enhanceCost, enchantCost, socketCost, maxSockets, addAffix, dustFor } from '../data/items.js';
-import { PARTY_MAX, SLOTS, SLOT_NAMES, MAX_LEVEL, heroStats, canEquip, fitsClass, slotsFor, xpNeed, partyHeroes, itemWorth, upgradeSlot, knownSkills, heroSkills, fillBar } from '../game/party.js';
+import { PARTY_MAX, SLOTS, SLOT_NAMES, MAX_LEVEL, heroStats, canEquip, fitsClass, slotsFor, xpNeed, partyHeroes, itemWorth, upgradeSlot, knownSkills, heroSkills, fillBar, skillAsHad } from '../game/party.js';
 import { STANCES, stanceOf, WHENS, DOS, GAMBIT_MAX } from '../game/doctrine.js';
 import { courierRate, salvage } from '../game/camp.js';
 import { pointsLeft } from '../data/tree.js';
@@ -150,7 +152,7 @@ export function drawParty(ui, b) {
   const right = el('div', 'bagcol');
   const seg = el('div', 'seg subtabs');
   const nBag = st.bag.filter((it) => f.items[it.uid]).length;
-  for (const [id, name, n] of [['gear', 'Bag', nBag], ['tree', 'Tree', pointsLeft(h)], ['skills', 'Skills', newSkills(h)], ['stance', 'Tactics', 0], ['line', 'The line', 0]]) {
+  for (const [id, name, n] of [['gear', 'Bag', nBag], ['tree', 'Tree', pointsLeft(h)], ['skills', 'Skills', newSkills(h) + augsFree(h)], ['stance', 'Tactics', 0], ['line', 'The line', 0]]) {
     const x = el('button', P.sub === id ? 'on' : '', name + (id === 'tree' && n ? `<i class="ptsmark in">${n}</i>` : dot(n)));
     x.onclick = () => { sfx.ui(); P.sub = id; P.pick = null; ui.draw(); };
     seg.append(x);
@@ -310,12 +312,34 @@ function skillMeta(k, C) {
   for (const st of [k.st, k.st2, k.self]) if (st && STATUS[st[0]]) out.push(`<i style="color:${STATUS[st[0]].color}">${STATUS[st[0]].name.toLowerCase()}</i>`);
   return out.join(' · ');
 }
+// What a skill comes to in this hero's hands, against an ordinary one of the dead of their level (battle.js's sums,
+// without luck): a hit, a mend, a shield, and the odds of what it leaves taking.
+function skillSums(h, k) {
+  const s = heroStats(h), H = foeLife(h.lvl), out = [];
+  const magic = k.kind === 'magic', A = Math.max(1, magic ? Math.max(s.mag, s.atk * 0.8) : Math.max(s.atk, s.mag * 0.6));
+  const foe = { hp: 42 * H, def: 3.2 * H, res: 1.9 * H };
+  if (k.kind === 'phys' || k.kind === 'magic') {
+    let v = A * k.pow * A / (A + 0.5 * (magic ? foe.res : foe.def));
+    const school = k.el || (magic ? 'arcane' : 'phys');
+    if (s.el?.[school]) v *= 1 + s.el[school] / 100;
+    const n = Math.round(v * (k.hits || 1) * (1 + (k.echo || 0)) * (k.charge || 1));
+    out.push(`about <b class="dmg">${n}</b>${k.hits > 1 ? ` in ${k.hits} blows` : ''}${k.charge ? ' the turn after' : ''} (${Math.max(1, Math.round(100 * n / foe.hp))}% of an ordinary one’s life)`);
+  }
+  if (k.kind === 'heal') out.push(`mends about <b class="heal">${Math.round((k.healPct ? 0 : Math.max(s.mag, s.atk * 0.7) * k.pow + 4 + h.lvl) * (1 + (s.healPct || 0) / 100))}${k.healPct ? ` and ${Math.round(k.healPct * 100)}% of their life` : ''}</b>`);
+  if (k.shield) out.push(`a shield of about <b class="heal">${Math.round(Math.max(s.atk, s.mag) * k.shield + heroStats(h).hp * 0.1)}</b>`);
+  for (const st of [k.st, k.st2]) if (st && STATUS[st[0]] && st[2] != null && (k.kind !== 'buff' && k.kind !== 'heal')) {
+    const S = STATUS[st[0]], p = Math.min(1, st[2] * (S.bad ? 1 + (s.statusPct || 0) / 100 : 1));
+    out.push(`${S.name.toLowerCase()} ${Math.round(p * 100)}%${S.cc ? ` (${Math.round(p * 50)}% on a lord)` : ''}`);
+  }
+  return out.length ? `<span class="sksum">${out.join(' · ')}</span>` : '';
+}
 // Skills: the eight taken into a fight (the bar: the AI uses these, in a fight of your own they are the menu), and
 // under it everything known, then what is still to come.
 function skillsTab(ui, right, h) {
   const C = CLASSES[h.cls], known = knownSkills(h), bar = heroSkills(h), onBar = new Set(bar.map((k) => k.id));
   h.bar = bar.map((k) => k.id);
-  right.append(el('div', 'note', `${esc(first(h))} takes eight skills into a fight. Tap one on the bar to take it off; tap one below to put it on.${C.points ? ` ${C.points === 'combo' ? 'Combo points' : 'Cadence'}: every other skill builds a point, up to five; a skill that spends them hits a quarter harder for each.` : ''}`));
+  const slots = augSlots(h), free = augsFree(h), nextAug = AUG_LEVELS.find((l) => l > h.lvl);
+  right.append(el('div', 'note', `${esc(first(h))} takes eight skills into a fight. Tap one on the bar to take it off; tap one below to put it on.${C.points ? ` ${POINTS[C.points] || 'Points'}: every other skill builds a point, up to five; a skill that spends them hits a quarter harder for each.` : ''}${slots ? ` Ranks: ${slots - free} of ${slots} placed${free ? ` <i class="dot"></i>` : ''}. Each skill can take one of two; change them as often as you like.` : h.lvl >= 100 ? ` The first rank on a skill comes at level ${AUG_LEVELS[0]}.` : ''}${slots && nextAug ? ` Another at ${nextAug}.` : ''}`));
   const row = el('div', 'skbar');
   for (let i = 0; i < BAR_SIZE; i++) {
     const k = bar[i], x = el('button', 'skslot' + (k ? '' : ' empty'), k ? `${skillPic(k, true)}<small>${esc(k.name)}</small>` : '<span class="pic round"></span><small>empty</small>');
@@ -326,8 +350,19 @@ function skillsTab(ui, right, h) {
   const ul = el('ul', 'skl');
   const seenN = h.seenSkills ?? 0;
   const li = (k, i, tag) => {
-    const on = onBar.has(k.id), isNew = i >= 0 && i >= seenN;
-    const x = el('li', (on ? 'onbar' : 'offbar') + (isNew ? ' new' : ''), `${skillPic(k, true)}<div><b>${esc(k.name)}</b>${isNew ? '<i class="newtag">new</i>' : ''}${tag ? ` <i class="newtag src">${tag}</i>` : ''} <small>${skillMeta(k, C)}</small><br>${esc(k.desc)}</div>`);
+    const on = onBar.has(k.id), isNew = i >= 0 && i >= seenN, had = skillAsHad(h, k), picks = slots ? rankChoices(k) : [];
+    const x = el('li', (on ? 'onbar' : 'offbar') + (isNew ? ' new' : ''), `${skillPic(k, true)}<div><b>${esc(k.name)}</b>${isNew ? '<i class="newtag">new</i>' : ''}${tag ? ` <i class="newtag src">${tag}</i>` : ''}${had.rank ? ` <i class="newtag rank">${esc(picks[h.augs[k.id]]?.name || '')}</i>` : ''} <small>${skillMeta(had, C)}</small><br>${esc(k.desc)}${skillSums(h, had)}</div>`);
+    // a rank: one of two, while there is one to place (or to move from one choice to the other)
+    if (picks.length) {
+      const rk = el('div', 'skrank'), mine = h.augs[k.id];
+      picks.forEach((p, j) => {
+        const b = el('button', 'btn sm' + (mine === j ? ' on' : ''), `${esc(p.name)}<small>${esc(p.text)}</small>`);
+        b.disabled = mine == null && !free;
+        b.onclick = (e) => { e.stopPropagation(); sfx.ui(); if (mine === j) delete h.augs[k.id]; else h.augs[k.id] = j; ui.draw(); };
+        rk.append(b);
+      });
+      x.querySelector('div').append(rk);
+    }
     const b = el('button', 'btn sm' + (on ? '' : ' go'), on ? 'On the bar' : 'Add');
     b.onclick = () => {
       if (on) h.bar = h.bar.filter((id) => id !== k.id);

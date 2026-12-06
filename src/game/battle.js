@@ -16,7 +16,7 @@
 // (`echo`), cooldowns (`cd`), and points built and spent (`build`, `spend`). A hero's tree adds rules of its own:
 // search for `ks.` (data/tree.js KEYSTONES says each in words).
 import { el, esc, manhattan, clamp } from '../core/util.js';
-import { CLASSES, STATUS, SUMMONS, comboFor } from '../data/classes.js';
+import { CLASSES, STATUS, SUMMONS, COMBOS, comboFor, POINTS } from '../data/classes.js';
 import { CONSUMABLES, rollLoot, itemName, RARITY, dustFor } from '../data/items.js';
 import { zombieStats, ZOMBIES, KIND } from '../data/enemies.js';
 import { gapXp, diffOf, growth } from '../data/scale.js';
@@ -28,10 +28,12 @@ import * as field from './field.js';
 import { plan as tacPlan, intent, threat, isGreat } from './tactics.js';
 import * as enc from './encounter.js';
 import { skillArt } from '../ui/art.js';
+import { pipRow, statusSvg } from '../ui/statusicons.js';
 import { note } from './chronicle.js';
 import { heroModel, ground, clinks } from './explore.js';
 import { withOverride, sleep, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
 import { palOf } from '../gfx/fx.js';
+import { Vector3 as THREE_V3 } from 'three';
 import { setSide } from '../gfx/outline.js';
 import { DPAD } from '../core/input.js';
 import { sfx } from '../core/audio.js';
@@ -1012,7 +1014,7 @@ export class Battle {
     btn('Move', () => this.cmdMove(), u.moved || this.moveRange(u) === 0, u.moved ? 'done' : `${this.moveRange(u)} tiles`);
     btn('Attack', () => this.cmdSkill(u.basic), u.acted, '', u.basic);
     const can = new Set(this.usable(u));
-    if (u.ptsKind) m.append(el('div', 'bt-pts', `${u.ptsKind === 'combo' ? 'Combo' : 'Cadence'} ${'●'.repeat(u.pts)}${'○'.repeat(POINT_MAX - u.pts)}`));
+    if (u.ptsKind) m.append(el('div', 'bt-pts', `${POINTS[u.ptsKind] || 'Points'} ${'●'.repeat(u.pts)}${'○'.repeat(POINT_MAX - u.pts)}`));
     for (const sk of u.skills) {
       const blood = lifeCost(u, sk), cost = costOf(u, sk), cd = u.cd[sk.id] > 0 ? `ready in ${u.cd[sk.id]}` : '';
       const price = cd || [cost ? `${cost} ${u.rage ? 'rage' : 'mp'}` : '', blood ? `${blood} life` : '', sk.spend ? 'spends points' : ''].filter(Boolean).join(' · ') || 'free';
@@ -1224,6 +1226,8 @@ export class Battle {
     await this.wait(240);
     let p = this.plan(u);
     this.setIntent(u, intent(this, u, p));
+    // the camera takes in both of them, the one acting and where it means to act (update: frame)
+    this.frame = p.sk && p.x != null && (p.x !== u.x || p.z !== u.z) ? { a: u, x: p.x, z: p.z } : null;
     u.stuck = !!p.stuck;                                  // (forgotten as soon as anything changes: see stalemate)
     if (p.tile && (p.tile.x !== u.x || p.tile.z !== u.z) && !u.moved) {
       this.r.setTurnRing(null);
@@ -1237,6 +1241,39 @@ export class Battle {
     // (a song, a shield), the walk in toward them is still to make
     if (!this.over && u.alive && !u.acted) { const q = this.plan(u); if (q.sk && (!q.tile || (q.tile.x === u.x && q.tile.z === u.z))) await this.act(u, q.sk, q.x, q.z); }
     else if (!this.over && u.alive && u.acted && !u.moved && !u.held && this.moveRange(u) > 0) { const q = this.plan(u); if (q.tile && (q.tile.x !== u.x || q.tile.z !== u.z)) await this.moveTo(u, q.tile); }
+    this.frame = null;
+  }
+  // Where on the screen nothing of the HUD sits: the screen less what runs along its top (the turn strip, the intent,
+  // the party's plates, the purse) and its foot (the log, the call, the pad and buttons). Looked up twice a second.
+  safeRect() {
+    const now = performance.now();
+    if (this.safeAt && now - this.safeAt < 500) return this.safe;
+    this.safeAt = now;
+    const W = innerWidth, H = innerHeight;
+    let top = 0, bot = H;
+    const sel = '.bt-order, .bt-intent, .bt-goal, .bt-call, .bt-log, #hud-party, #party, .party, #purse, .purse, #buttons, .hud-btns, #dpad, .dpad, #ab, .ab, #tracker';
+    for (const e of document.querySelectorAll(sel)) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || r.width > W * 0.9 && r.height > H * 0.5) continue;
+      if ((r.top + r.bottom) / 2 < H / 2) top = Math.max(top, Math.min(r.bottom, H * 0.4)); else bot = Math.min(bot, Math.max(r.top, H * 0.6));
+    }
+    return (this.safe = { x0: 0, x1: W, y0: top, y1: bot, W, H });
+  }
+  // The camera on the one acting and its mark together: the middle of the two at the middle of the safe rect, zoomed
+  // (a little either way) so that both, head to foot, sit inside it.
+  framing() {
+    const f = this.frame, m = f.a.model.position, h = f.a.model.userData.height || 1.5, gy = this.w.y(f.x, f.z), r = this.r, S = this.safeRect();
+    const pts = [[m.x, m.y, m.z], [m.x, m.y + h, m.z], [f.x, gy, f.z], [f.x, gy + 1.6, f.z]].map((q) => r.project(q[0], q[1], q[2]));
+    const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y), w = Math.max(...xs) - Math.min(...xs), hh = Math.max(...ys) - Math.min(...ys);
+    const fit = Math.max(w / Math.max(120, S.x1 - S.x0 - 140), hh / Math.max(120, S.y1 - S.y0 - 90));
+    const want = clamp(r.fx.zoomNow * fit, 0.82, 1.15);
+    if (Math.abs(want - r.fx.zoomTo) > 0.04) r.fx.zoom(want, 2.5);
+    // the camera looks at the middle, slid so that the middle lands at the safe rect's middle
+    const cx = (S.x0 + S.x1) / 2, cy = (S.y0 + S.y1) / 2, wpp = (r.cam.right - r.cam.left) / S.W;
+    r.cam.updateMatrixWorld();
+    const right = (this.camRight ||= new THREE_V3()).setFromMatrixColumn(r.cam.matrixWorld, 0);
+    const mx = (m.x + f.x) / 2, my = (m.y + gy) / 2 + 0.6, mz = (m.z + f.z) / 2, k = -(cx - S.W / 2) * wpp;
+    return { x: mx + right.x * k, y: my + right.y * k, z: mz + right.z * k, shift: (cy - S.H / 2) / S.H };
   }
 
   // ---- the end ----
@@ -1366,7 +1403,49 @@ export class Battle {
     for (const e of [this.floats, ...this.hud.querySelectorAll(':scope > .sk-ban, :scope > .cutin, :scope > .splash')])
       for (const a of e.getAnimations?.({ subtree: true }) || []) if (a.playbackRate !== rate) a.playbackRate = rate;
   }
-  addBar(u) { u.bar = el('div', 'ubar ' + u.side, '<i></i><b></b>'); this.bars.append(u.bar); }
+  addBar(u) { u.bar = el('div', 'ubar ' + u.side, '<i></i><b></b><div class="upips"></div>'); this.bars.append(u.bar); }
+  // The row of signs under a bar, redrawn when what they are under changes; and whether the party could set off a
+  // combo on them now (a status a combo needs, and a hero with a blow that meets it): their outline takes its colour.
+  drawPips(u) {
+    const sig = u.st.map((s) => s.id + s.turns).join() + (u.bulwark ? '!' : '');
+    if (sig === u.pipSig) return;
+    u.pipSig = sig;
+    u.bar.children[2].innerHTML = pipRow(u);
+    let primed = null;
+    if (u.side === 'foe' && u.st.length) {
+      const blows = this.units.filter((o) => o.alive && o.hero).flatMap((o) => [o.basic, ...o.skills].filter((k) => k && (k.kind === 'phys' || k.kind === 'magic')));
+      const c = COMBOS.find((q) => u.st.some((s) => s.id === q.need) && blows.some((k) => q.when(k)));
+      primed = c ? c.color : null; u.model.userData.primedEl = c ? { icebreak: 'cold', shatter: 'cold', flashfire: 'fire', rebuke: 'holy', conduct: 'storm', overload: 'arcane', dread: 'shadow', ambush: 'ash' }[c.id] || 'gold' : null;
+    }
+    u.model.userData.primed = primed;
+    u.bar.classList.toggle('primed', !!primed); if (primed) u.bar.style.setProperty('--pc', primed);
+  }
+  // A card for whoever is tapped (or under the pointer) while auto-play has the fight: what they are under and for how
+  // long, and what they mean to do next (the AI's own plan, worked out once a turn).
+  showCard(o) {
+    if (!o || !o.alive) { this.cardEl?.classList.add('hide'); this.cardFor = null; return; }
+    const e = (this.cardEl ||= this.hud.appendChild(el('div', 'bt-card hide')));
+    this.cardFor = o;
+    let next = '';
+    if (o !== this.active) {
+      const key = o.id + ':' + this.turns;
+      if (o.cardKey !== key) {
+        o.cardKey = key;
+        const mv = o.moved, ac = o.acted;
+        o.moved = o.acted = false;
+        try { const p = this.plan(o); o.cardNext = intent(this, o, p); o.cardSk = p.sk; } catch { o.cardNext = ''; o.cardSk = null; } finally { o.moved = mv; o.acted = ac; }
+      }
+      next = o.cardNext;
+    } else next = this.intentEl.textContent.split(' · ').slice(1).join(' · ');
+    if (o.wind) next = `winding up ${o.kit?.big?.name || 'a great blow'}: off the marked ground`;
+    const sts = [...o.st].sort((a, b) => (STATUS[b.id]?.bad ? 1 : 0) - (STATUS[a.id]?.bad ? 1 : 0)).map((s) => `<li class="${STATUS[s.id]?.bad ? 'bad' : 'good'}">${statusSvg(s.id)}<span>${esc(STATUS[s.id]?.name || s.id)}</span><b>${s.turns < 50 ? s.turns + (s.turns === 1 ? ' turn' : ' turns') : ''}</b></li>`).join('');
+    const sk = o.cardSk && !o.wind ? `<img src="${skillArt(o.cardSk)}" alt="" draggable="false">` : '';
+    e.innerHTML = `<h4 style="color:${o.color}">${esc(o.name)}<small>Lv ${o.lvl}</small></h4><div class="life"><i style="width:${(100 * o.hp / o.maxhp).toFixed(1)}%"></i><span>${o.hp} / ${o.maxhp}</span></div>`
+      + (o.bulwark ? '<p class="court">Warded by its court: little gets through while they stand.</p>' : '')
+      + (sts ? `<ul>${sts}</ul>` : '<p class="none">Nothing on them.</p>')
+      + (next ? `<p class="next">${sk}<span><em>Next</em> ${esc(next)}</span></p>` : '');
+    e.classList.remove('hide');
+  }
   drawOrder() {
     this.orderEl.innerHTML = '';
     this.order().forEach((u, i) => this.orderEl.append(el('div', 'ord ' + u.side + (i === 0 ? ' now' : ''), `<span style="border-color:${u.color}">${esc(u.name.split(' ')[0])}</span>`)));
@@ -1376,6 +1455,12 @@ export class Battle {
     const t = this.r.pick(px, py, this.tiles);
     if (!t) return;
     if (!this.hover || this.hover.x !== t.x || this.hover.z !== t.z) { this.hover = t; this.cursor = { x: t.x, z: t.z }; this.preview(t.x, t.z); }
+    // under auto-play (or between the player's turns) a tap, or the pointer resting on someone, opens their card
+    if (this.st.auto || this.sel.mode === 'wait' || !this.sel.mode) {
+      const o = this.unitAt(t.x, t.z);
+      if (o) { if (click || this.cardFor !== o) this.showCard(o); } else if (click || this.cardFor) this.showCard(null);
+      if (this.st.auto) return;
+    }
     if (click) this.tile(t.x, t.z);
   }
   dir(d) {
@@ -1407,16 +1492,22 @@ export class Battle {
       if (!u.alive) { u.bar.style.display = 'none'; continue; }
       const p = this.r.project(u.model.position.x, u.model.position.y + (u.model.userData.height || 1.5) + 0.12, u.model.position.z);
       u.bar.style.display = ''; u.bar.style.transform = `translate(${p.x}px,${p.y}px)`;
-      u.bar.firstChild.style.width = (100 * u.hp / u.maxhp) + '%';
-      u.bar.lastChild.style.width = u.maxmp ? (100 * u.mp / u.maxmp) + '%' : '0';
+      u.bar.children[0].style.width = (100 * u.hp / u.maxhp) + '%';
+      u.bar.children[1].style.width = u.maxmp ? (100 * u.mp / u.maxmp) + '%' : '0';
+      this.drawPips(u);
     }
+    if (this.cardFor && (this.cardT = (this.cardT || 0) + cam) > 0.4) { this.cardT = 0; this.showCard(this.cardFor.alive ? this.cardFor : null); }
     // how each of them stands while waiting: reeling if stunned, bent double if nearly done for, braced if guarding
     if (!this.over) for (const u of this.units) if (u.alive) setRest(u.model, this.has(u, 'stun') || this.has(u, 'freeze') || this.has(u, 'stasis') ? 'stunned' : u.hp < u.maxhp * 0.3 ? 'wounded' : this.has(u, 'guard') ? 'guard' : 'idle');
     const a = this.active, mode = this.sel.mode;
-    const focus = this.camAt ? this.camAt : (mode === 'target' || mode === 'move' || mode === 'place' || mode === 'menu') && this.cursor ? { x: this.cursor.x, y: this.w.y(this.cursor.x, this.cursor.z), z: this.cursor.z } : a ? a.model.position : this.origin;
-    this.r.follow(focus.x, focus.y || 0, focus.z, cam * (this.camAt ? 1.4 : 0.6));
-    // whoever is moving or swinging sits a quarter of the screen down, under their skill's name
-    const low = !this.camAt && focus === a?.model.position && mode !== 'over' ? 0.25 : 0;
+    const framed = !this.camAt && this.frame?.a.alive && mode !== 'over' && mode !== 'menu' && mode !== 'target' && mode !== 'move' ? this.framing() : null;
+    if (!framed && this.framedZoom) { this.framedZoom = false; if (!this.camAt) this.r.fx.zoom(1, 3); }
+    if (framed) this.framedZoom = true;
+    const focus = framed || (this.camAt ? this.camAt : (mode === 'target' || mode === 'move' || mode === 'place' || mode === 'menu') && this.cursor ? { x: this.cursor.x, y: this.w.y(this.cursor.x, this.cursor.z), z: this.cursor.z } : a ? a.model.position : this.origin);
+    this.r.follow(focus.x, focus.y || 0, focus.z, cam * (this.camAt ? 1.4 : framed ? 0.8 : 0.6));
+    // whoever is moving or swinging sits a quarter of the screen down, under their skill's name (framed: where the
+    // safe rect's middle is)
+    const low = framed ? framed.shift : !this.camAt && focus === a?.model.position && mode !== 'over' ? 0.25 : 0;
     this.r.shift += (low - this.r.shift) * (1 - Math.exp(-cam * 4));
     const ban = this.show.ban;
     if (ban?.b.isConnected) { const m = ban.u.model, p = this.r.project(m.position.x, m.position.y + (m.userData.height || 1.5) + 0.12, m.position.z); ban.b.style.left = p.x + 'px'; ban.b.style.top = p.y + 'px'; }

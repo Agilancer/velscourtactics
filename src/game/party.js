@@ -1,6 +1,7 @@
 // Heroes: what they are, what they wear, what they can do. Also the save.
 import { CLASSES, SPELLS, TREE_SKILLS, BAR_SIZE, findSkill } from '../data/classes.js';
-import { WEAPONS, itemStats, makeItem, tierForLevel, itemLevel } from '../data/items.js';
+import { WEAPONS, itemStats, makeItem, tierForLevel, itemLevel, setWearers, starterPiece, starterBuild } from '../data/items.js';
+import { shapeSkill, wornRules, augsFree } from '../data/mods.js';
 import { HEROES } from '../data/cast.js';
 import { QUESTS } from '../data/enemies.js';
 import { growth, xpNeed, MAX_LEVEL } from '../data/scale.js';
@@ -19,19 +20,31 @@ export { xpNeed, MAX_LEVEL };
 /** What a hero of a level should be wearing to be no worse than plain: a weapon, armour, a helm, and a ring or (for
  * those who cast) a charm; from level 5 both, from 12 a second ring. A new game's kit and a recruit's. */
 export function kitFor(h, lvl = h.lvl, rarity = 0) {
-  const C = CLASSES[h.cls], t = tierForLevel(lvl), r = Math.random, caster = C.primary === 'int';
+  const C = CLASSES[h.cls], t = tierForLevel(lvl), r = Math.random, caster = C.primary === 'int', cls = h.cls;
   const ringOf = { str: 'atk', dex: 'atk', vit: 'def', int: 'mag' }[C.primary];
-  h.equip.weapon = makeItem(C.weapon[0], t, rarity, r);
-  h.equip.armor = makeItem(C.armor, t, rarity, r);
-  h.equip.helm = makeItem('helm', t, rarity, r);
-  if (caster || lvl >= 5) h.equip.amulet = makeItem('amulet', t, rarity, r);
-  if (!caster || lvl >= 5) h.equip.ring1 = makeItem('ring', t, rarity, r, { stat: ringOf });
-  if (lvl >= 12) h.equip.ring2 = makeItem('ring', t, rarity, r, { stat: /front|wall|soak/i.test(C.role) ? 'def' : 'crit' });
+  h.equip.weapon = makeItem(C.weapon[0], t, rarity, r, { cls });
+  h.equip.armor = makeItem(C.armor, t, rarity, r, { cls });
+  h.equip.helm = makeItem('helm', t, rarity, r, { cls });
+  if (caster || lvl >= 5) h.equip.amulet = makeItem('amulet', t, rarity, r, { cls });
+  if (!caster || lvl >= 5) h.equip.ring1 = makeItem('ring', t, rarity, r, { stat: ringOf, cls });
+  if (lvl >= 12) h.equip.ring2 = makeItem('ring', t, rarity, r, { stat: /front|wall|soak/i.test(C.role) ? 'def' : 'crit', cls });
+  return h;
+}
+/** A class's first kit (items.js STARTER_SETS): tier 2, Rare, worn from level 1, the build affix on its weapon. Ahead
+ *  of what falls until about level 10; whoever starts or joins under 10 wears it. */
+export function starterKit(h) {
+  const C = CLASSES[h.cls], cls = h.cls, r = Math.random, caster = C.primary === 'int';
+  h.equip = {};
+  h.equip.weapon = starterPiece(cls, C.weapon[0], r, { mod: starterBuild(cls) });
+  h.equip.armor = starterPiece(cls, C.armor, r);
+  h.equip.helm = starterPiece(cls, 'helm', r);
+  if (caster) h.equip.amulet = starterPiece(cls, 'amulet', r);
+  else h.equip.ring1 = starterPiece(cls, 'ring', r, { stat: { str: 'atk', dex: 'atk', vit: 'def' }[C.primary] });
   return h;
 }
 export function newHero(id, { name, cls, g, heroId = null, lvl = 1 }) {
-  const h = { id, heroId, name, cls, g, lvl, xp: 0, hp: 1, mp: 0, equip: {}, spells: [], tree: [startOf(cls)], pts: 0, bar: [], gambits: [] };
-  kitFor(h, lvl, lvl >= 10 ? 1 : 0);
+  const h = { id, heroId, name, cls, g, lvl, xp: 0, hp: 1, mp: 0, equip: {}, spells: [], tree: [startOf(cls)], pts: 0, bar: [], gambits: [], augs: {} };
+  if (lvl < 10) starterKit(h); else kitFor(h, lvl, 1);
   fillBar(h, true);
   const s = heroStats(h);
   h.hp = s.hp; h.mp = CLASSES[cls].resource === 'rage' ? 0 : s.mp;
@@ -124,7 +137,8 @@ export function itemWorth(h, it) {
   const C = CLASSES[h.cls], w = h.equip.weapon, usesMag = (w && WEAPONS[w.kind].stat === 'mag') || C.primary === 'int';
   const G = growth(h.lvl);                                   // (speed, crit and leech do not grow with level: weigh them as if they did)
   const s = itemStats(it), W = { atk: usesMag ? 0.3 : 2, mag: usesMag ? 2 : 0.3, def: 1, res: 1, hp: 0.25, mp: 0.15, spd: 3 * G, crit: 0.5 * G, leech: 0.5 * G };
-  let v = 0; for (const k in s) v += s[k] * (W[k] || 0); return v;
+  let v = 0; for (const k in s) v += s[k] * (W[k] || 0);
+  return v * (1 + (it.mod ? 0.1 : 0) + (it.unique ? 0.2 : 0));     // (a rule it bends is worth something too)
 }
 /** Where this hero would wear it, if it's better than what's there: the slot, or null. */
 export function upgradeSlot(h, it) {
@@ -154,9 +168,11 @@ export function knownSkills(h) {
   return [...CLASSES[h.cls].skills.filter((s) => h.lvl >= s.lvl), ...treeFor(h).grants.map((id) => TREE_SKILLS[id]).filter(Boolean), ...(h.spells || []).map((id) => SPELLS[id]).filter(Boolean)];
 }
 export function heroSkills(h) {
-  const known = new Map(knownSkills(h).map((s) => [s.id, s]));
-  return (h.bar || []).map((id) => known.get(id)).filter(Boolean).slice(0, BAR_SIZE);
+  const known = new Map(knownSkills(h).map((s) => [s.id, s])), rules = wornRules(h);
+  return (h.bar || []).map((id) => known.get(id)).filter(Boolean).slice(0, BAR_SIZE).map((s) => shapeSkill(s, h, rules));
 }
+/** A skill as this hero has it: their rank on it (data/mods.js), then what their gear's rules do to it. */
+export const skillAsHad = (h, s) => shapeSkill(s, h, wornRules(h));
 /** Whatever is known and not on the bar goes on it while there is room (`best`: for someone arriving grown, their
  * eight highest). Past eight, a new skill waits for the player. Returns how many are known and left off. */
 export function fillBar(h, best = false) {
@@ -185,7 +201,7 @@ export function grantPointsAll(st, n = 1) { for (const h of Object.values(st.her
 /** What is waiting on the player for this hero: { pts, up (pieces in the bag better than what is on), off (skills
  * known and not on the bar, never yet looked at) }. The HUD's badges and auto-play's reminders read it. */
 export function chores(st, h) {
-  return { pts: pointsLeft(h), up: st.bag.filter((it) => upgradeSlot(h, it)).length, off: Math.max(0, skillsOpen(h) - (h.seenSkills ?? skillsOpen(h))) };
+  return { pts: pointsLeft(h), up: st.bag.filter((it) => upgradeSlot(h, it)).length, off: Math.max(0, skillsOpen(h) - (h.seenSkills ?? skillsOpen(h))), aug: augsFree(h) };
 }
 
 export function newState({ name, cls, g }) {
@@ -208,6 +224,7 @@ export function recruit(st, heroId) {
   st.heroes[heroId] = h;
   (st.party.length < PARTY_MAX ? st.party : st.reserve).push(heroId);
   if (heroId !== 'lisandra') fresh(st).heroes[heroId] = 1;
+  wearers(st);
   return h;
 }
 
@@ -242,6 +259,8 @@ export function save(st) {
 export function load() {
   try { const s = localStorage.getItem(SAVE_KEY); return s ? migrate(JSON.parse(s)) : null; } catch { return null; }
 }
+/** Who the finds lean to (items.js): the classes in the line now. */
+export const wearers = (st) => setWearers((st.party || []).map((id) => st.heroes[id]?.cls).filter(Boolean));
 /** A save from before any of these were kept is given them, so nothing has to ask whether they're there. */
 export function migrate(st) {
   ordersOf(st); fresh(st); campDefaults(st);
@@ -253,7 +272,7 @@ export function migrate(st) {
   setBoons(st);
   for (const h of Object.values(st.heroes)) {
     h.stance ||= defaultStance(h.cls);
-    h.spells ||= []; h.pts ||= 0; h.gambits ||= [];
+    h.spells ||= []; h.pts ||= 0; h.gambits ||= []; h.augs ||= {};       // (augs: a rank on a skill, data/mods.js)
     if (!h.tree?.length) h.tree = [startOf(h.cls)];
     // (a save from before the bar: whoever knew eight or fewer keeps them all; the rest the first eight)
     if (!h.bar) { h.bar = []; fillBar(h); }
@@ -261,6 +280,7 @@ export function migrate(st) {
     // (numbers moved under an old save: nobody wakes with more life than they have)
     const s = heroStats(h); if (h.hp > s.hp) h.hp = s.hp; if (h.mp > s.mp) h.mp = s.mp;
   }
+  wearers(st);
   st.v = 2;
   return st;
 }

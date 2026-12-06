@@ -351,37 +351,42 @@ export const SIDES2 = [
 
   // ---- The Ashen Plane ----
   side('ap_shift', 'ashenplane.stacks', 'The Whole Shift', [
-    ['Ewan Coldiron', 'The last row. See how they sit. That is the night shift from the fire. They will not lie back like the rest of us. Something walks the row with a board, and whenever one of them eases, it says: places.'],
+    ['Ewan Coldiron', 'The last row. See how they sit. That’s the night shift from the fire. They won’t lie back like the rest of us. Something walks the row with a board, and whenever one of them eases, it says: places.'],
   ], [
     { t: 'kill', kind: 'cinder', n: 5, say: 'Put out what walks the last row.',
       scene: [
         ['', 'It was a foreman’s habit of mind with nobody left inside it. When it is gone, the last row sits a moment longer, out of caution. Then one of them leans back on his elbows. Then all of them.'],
-        ['Dafydd', 'I broke his board. I did not know he had another one down here.', 'done:c_dafydd'],
+        ['', 'Ewan Coldiron asks who keeps the Crucible lit now. You tell him about the red hatchling asleep on the charging floor.', 'clutch=spare'],
+        ['Ewan Coldiron', 'A dragon on the bricks. Well, nobody’ll stand over that with a board.', 'clutch=spare'],
+        ['Dafydd', 'I broke his board. Didn’t know he’d another one down here.', 'done:c_dafydd&docked=board'],
+        ['Dafydd', 'We burned his board at the haulers’ fire. Didn’t know he’d another one down here.', 'done:c_dafydd&docked=books'],
       ], note: 'The night shift that died in the Underforge fire was still being kept at its places.' },
   ], pay(11000), 'The night shift is off the clock.'),
 
   side('ap_train', 'ashenplane.shore', 'The Four-Ten', [
-    ['', 'A hundred people are standing on the Cinder Shore in a line two deep, with bags. A man in a conductor’s cap is walking along them, apologising.'],
-    ['Conductor', 'The four-ten, ladies and gentlemen. A delay on the line. I have no information. I can only say that as soon as the line is clear, we shall proceed.'],
-    ['Constance', 'It burned on the viaduct. I held the signal for it nineteen years. I am sorry. I ought to have let the arm fall.', 'hero:constance'],
+    ['', 'A crowd is standing on the Cinder Shore in a line two deep, with bags. A man in a conductor’s cap is walking along them, apologising.'],
+    ['Conductor', 'The four-ten, ladies and gentlemen. A delay on the line. I’ve no information. I can only say that as soon as the line’s clear, we’ll proceed.'],
+    ['Constance', 'It burned on the viaduct. I held the signal for it nineteen years. I’m sorry. I ought to have let the arm fall.', 'hero:constance'],
   ], [
     { t: 'kill', kind: 'slagback', n: 4, say: 'Clear the line, as the conductor asks.',
       scene: [
         ['', 'You tell him the line is clear. It is not a lie. There is nothing on it.'],
-        ['Conductor', 'Thank you. Then I can tell them something true. Ladies and gentlemen, the line is clear. We are waiting only for the board.'],
-        ['', 'A hundred people pick up their bags.'],
+        ['Conductor', 'Thank you. Then I can tell them something true. Ladies and gentlemen, the line is clear. We’re waiting only for the board.'],
+        ['', 'All down the shore, people pick up their bags.'],
       ], note: 'The passengers of the night train that burned are waiting on the Ashen Plane with their bags in their hands.' },
   ], pay(11000), 'The line is clear. They are waiting for the board.'),
 
   // ---- The Still Water ----
   side('sw_name', 'stillwater.lanterns', 'Maud’s Girl', [
-    ['Maud', 'She was three days old. We had not settled. Her father wanted his mother’s name, and I wanted anything else. Then the water came. On the wall it only says “and child”.'],
-    ['Maud', 'I have settled. It is Mereth. His mother’s. He was right, and I should like him to see I thought so. It wants cutting on the wall.'],
+    ['Maud', 'She was three days old. We hadn’t settled. Her father wanted his mother’s name, and I wanted anything else. Then the water came. On the wall it only says “and child”.'],
+    ['Maud', 'I’ve settled. It’s Mereth. His mother’s. He was right, and I’d like him to know I came round to it. It wants cutting on the wall.'],
+    ['Maud', 'They say the fen’s going down, up there. The ones of us that stayed up top are stood in mud now, looking at their own hedges.', 'fen=drain'],
   ], [
     { t: 'go', zone: 'blackvigil', poi: 'blackvigil.chapel', say: 'Have the name Mereth cut on the wall of the Watch Chapel at Blackvigil.',
       scene: [
         ['', 'There is room under Maud Saltlow’s name. You cut the letters yourself, with the point of a knife, as evenly as you can. Bryn comes to watch, and afterwards rubs lamp black into them so that they read.'],
-        ['Bryn', 'Mereth. That was my great-grandmother’s name. So that is where it came from.'],
+        ['Bryn', 'Mereth. That was my gran’s name. Uncle Hew’s mother. So Maud’s girl was my cousin, and nobody told me there’d been one.'],
+        ['Bryn', 'The farm’s coming up out of the water. I’ll put her name on the gate.', 'fen=drain'],
       ], note: 'Cut the name of a three-day-old child into the wall at Blackvigil, at her mother’s asking.' },
   ], pay(12000), 'Mereth Saltlow is on the wall.'),
 
@@ -390,35 +395,41 @@ export const SIDES2 = [
   ], [
     { t: 'kill', kind: 'leechmother', n: 3, say: 'Kill what is pulling the drowned under.',
       scene: [
-        ['', 'Along the far edge of the field, lanterns come back up out of the water, held high in hands that are streaming.'],
-        ['The Abbess', 'They went down without a word and they have come up without a word. I used to think that was peace. It is only manners.'],
+        ['The Abbess', 'They went down without a word. Watch the far edge.'],
+        ['', 'Along the far edge of the field, lanterns come back up out of the water one after another, held high in hands that are streaming.'],
       ], note: 'Leech mothers were pulling the drowned under the Still Water a second time.' },
   ], pay(12000), 'The far lanterns are lit again.'),
 
   // ---- The Hollow Star ----
   side('hs_ring', 'hollowstar.orrery', 'The Count', [
-    ['Ansa', 'My instrument wants its outer ring. The forsworn took it. They thought it was for magic. It is for arithmetic. With it I can tell you how many are waiting, from the stair to his gate. I have never had the whole figure.'],
+    ['Ansa', 'My instrument wants its outer ring. The forsworn took it. They thought it was for magic. It’s for arithmetic. With it I can tell you how many are waiting, from the stair to his gate, to within a few hundred. I’ve never had the whole figure.'],
   ], [
     { t: 'kill', kind: 'evil_wizard', n: 3, say: 'Take the outer ring of the orrery back from the forsworn magi.',
       scene: [
         ['', 'She fits the ring and turns the whole instrument through once, very slowly, with her lips moving.'],
-        ['Ansa', 'Four million, one hundred and six thousand. And some hundreds I will not swear to.'],
-        ['Ansa', 'I had thought I wanted to know. Now I have it, it is only a number. Hester Marrow is one of it. So am I. You cannot see anybody in a number.'],
+        ['Ansa', 'Four million, one hundred and six thousand. And some hundreds I won’t swear to.'],
+        ['Ansa', 'I thought I wanted to know. Hester Marrow’s in that. So am I.'],
+        ['', 'She writes the figure in the margin of her almanac, small, and closes it.'],
       ], note: 'Ansa Verrin counted the waiting dead: four million, one hundred and six thousand.' },
   ], pay(13000, { items: [{ slot: 'amulet', rar: 4 }] }), 'The count is made.'),
 
   side('hs_first', 'hollowstar.shard', 'The First Roof', [
     ['', 'An old dead man sits by the First Shard, so worn that you can read the ground through him. He is turning a builder’s plumb bob over in his fingers.'],
-    ['Old Man', 'I had a name. I put a roof up, the first one in some place. A hollow, with a well. I think they called the place after me. If I knew what they called it, I should know what I was called.'],
+    ['Old Man', 'I had a name. I put a roof up, the first one in some place. A hollow, with a well. I think they called the place after me. If I knew what they called it, I’d know what I was called.'],
   ], [
     { t: 'find', zone: 'hollow', poi: 'hollow.crypt', say: 'Look at the oldest niche in the crypt of Herrington Hollow.',
       scene: [
         ['', 'The oldest niche is at the back, under the stair. The stone is worn nearly smooth. What can still be made out is a plumb line, cut into it, and one name.'],
+        ['Jamie', 'That’s our mark. I’ve walked past that niche every All Souls since I could walk. I never read it. Nobody can, it’s worn too far. But I know the name. Everybody in my family knows the name.', 'hero:jamie'],
       ], set: { founder: 1 } },
     { t: 'go', poi: 'hollowstar.shard', say: 'Go back and tell the old man his name.',
       scene: [
-        ['', 'You tell him: Aubrey Herrington. And that there are forty roofs now.'],
-        ['Old Man', 'Herrington. Yes. Forty. I only ever meant the one. My wife wanted to be out of the wind.'],
+        ['', 'You tell him: Aubrey Herrington. And that there are forty roofs now.', '!hero:jamie'],
+        ['Old Man', 'Herrington. Yes. Forty. I only ever meant the one. My wife wanted to be out of the wind.', '!hero:jamie'],
+        ['', 'Jamie crouches down by the old man, so that their heads are level, and tells him himself.', 'hero:jamie'],
+        ['Jamie', 'You’re Aubrey Herrington. You put up the first roof in the Hollow, and they named it for you. There’s forty roofs now. I’m one of yours. Jamie. I keep a shop by the well.', 'hero:jamie'],
+        ['Old Man', 'Herrington. Yes. One of mine. I only ever meant the one roof. My wife wanted to be out of the wind.', 'hero:jamie'],
+        ['', 'Jamie holds out his hand with the plumb-line ring on it. The old man looks at the mark for a long time, and touches it with a finger you can see the ground through.', 'hero:jamie&item:plumb_ring'],
         ['', 'He is easier to see than he was. He puts the plumb bob in his pocket.'],
       ], note: 'The first Herrington, who built the first roof in the Hollow, had forgotten his own name. I told it to him.' },
   ], pay(13000), 'Aubrey Herrington knows his name.'),
@@ -426,26 +437,33 @@ export const SIDES2 = [
   // ---- The Long Winter ----
   side('lw_packs', 'longwinter.drift', 'Sixty Packs', [
     ['', 'One company in the column stands with its packs on, though every other has grounded them. Its sergeant comes to attention as you pass.'],
-    ['Sergeant', 'Karn Hold relief, sixty, for the Border Fort. We were to march at the thaw. Is there a thaw? We are ready to move. We have been ready since the order.'],
+    ['Sergeant', 'Karn Hold relief, for the Border Fort. March at the thaw. Is there a thaw? Company’s ready to move. Been ready since the order.'],
   ], [
     { t: 'kill', kind: 'rimewalker', n: 5, say: 'Clear the rimewalkers from the head of the column.',
       scene: [
-        ['', 'You tell him the fort has stood down. That its last sentry was relieved, by name, at the gate.', 'done:c_leif'],
-        ['', 'You tell him the fort has fallen quiet, and that nobody is waiting on that wall now.', '!done:c_leif'],
-        ['Sergeant', 'Then we are not late. We are not needed. Those are different, and I prefer the second. Company. Ground packs.'],
-        ['', 'Sixty packs come off sixty backs. The sound is like a roof shedding snow.'],
-      ], note: 'The relief company from Karn Hold had been standing ready to march for two hundred years.' },
+        ['', 'You give the sergeant the marching order from the gatehouse of Karn Hold. He reads it to the bottom, and the countersign, and turns it over to see if there is anything on the back.', 'relief=carry'],
+        ['Sergeant', 'That’s ours. Captain’s seal. Never left the gatehouse, did it.', 'relief=carry'],
+        ['', 'He folds it in four and buttons it inside his coat, where it would have gone the morning they marched, if they had.', 'relief=carry'],
+        ['', 'You tell him the fort has stood down. That its last sentry was relieved, by name, at the gate, and the order filed there: Received.', 'done:c_leif&relief=file'],
+        ['', 'You tell him the fort has fallen quiet, and that nobody is waiting on that wall now.', '!relief=carry&!done:c_leif'],
+        ['Leif', 'Sergeant.', 'hero:leif'],
+        ['', 'Leif salutes him. The sergeant returns it, which he is not obliged to do.', 'hero:leif'],
+        ['Brakka', 'The Hold’s lit again, Sergeant. There’s a fire in the hall, and Maren Karn in the high seat.', 'hero:brakka&kchair=maren'],
+        ['Brakka', 'The Hold’s lit again, Sergeant. There’s a fire in the hall. The high seat’s mine, when I’m home.', 'hero:brakka&kchair=sit'],
+        ['Sergeant', 'Then the post’s relieved. Company. Ground packs.'],
+        ['', 'The packs come off all down the file. The sound is like a roof shedding snow.'],
+      ], take: 'relief_order', note: 'The relief company from Karn Hold had been standing ready to march since the spring the Hold fell.' },
   ], pay(14000), 'The Karn Hold relief has grounded its packs.'),
 
   side('lw_out', 'longwinter.column', 'Outside the Column', [
-    ['', 'Forty yards from the Stopped Column a single soldier stands alone in the snow, facing it. Now and then a man in the nearest file turns his head to look at him, and then looks to his front again.'],
+    ['', 'Well apart from the Stopped Column a single soldier stands alone in the snow, facing it. Now and then a man in the nearest file turns his head to look at him, and then looks to his front again.'],
     ['The Warden', 'He ran at the Marches, the morning of the cup. He lived another thirty years and died a miller. He came down the stair and went straight there, and he has not moved. I cannot order him in. He is not on any roll of mine.'],
   ], [
     { t: 'talk', npc: 'deserter', poi: 'longwinter.column', say: 'Speak to the soldier who stands outside the column.',
       scene: [
-        ['Deserter', 'I am where I ought to be. I left them once. I do not get to stand in it now.'],
+        ['Deserter', 'I’m where I ought to be. I left them once. I don’t get to stand in it now.'],
         ['', 'You tell him that everyone who held their ground on that field was dead by noon, and that he is the only man of his company who ever saw his children.'],
-        ['Deserter', 'I know it. I have thought of nothing else. It does not make me feel less a coward. It makes me feel a lucky one.'],
+        ['Deserter', 'I know it. I’ve thought of nothing else.'],
         ['', 'Behind you there is a sound of boots. The nearest file has taken one pace to the left, and there is a gap in it the width of a man.'],
         ['Deserter', 'Oh.'],
       ], note: 'A deserter from the Door War stood outside the column of the dead. They made room.' },
@@ -453,25 +471,25 @@ export const SIDES2 = [
 
   // ---- The Red Court ----
   side('rc_ticket', 'redcourt.hall', 'Four Thousand and Nine', [
-    ['Petitioner', 'You are going further in than I shall. Would you look, from the Silent Gallery? They say you can see his chair from there. I only want to know if he ever gets up. If he never gets up, then nobody is ever called. I could stop listening for my number.'],
+    ['Petitioner', 'You’re going further in than I’ll get. Would you look, from the Silent Gallery? They say you can see his chair from there. I only want to know if he ever gets up. If he never gets up, then nobody’s ever called. I could stop listening for my number.'],
   ], [
     { t: 'find', poi: 'redcourt.chapel', say: 'Look down from the Silent Gallery.',
       scene: [
         ['', 'From the gallery a slit window looks down a long passage to a gate, and through the bars of the gate, very small, to a man in a chair with his back against a door. You watch for an hour. He does not shift his weight.'],
         ['', 'You go back and tell the petitioner.'],
-        ['Petitioner', 'Not once. Thank you. That is a great relief. I have been sitting very straight, in case.'],
+        ['Petitioner', 'Not once. Thank you. That’s a great relief. I’ve been sitting very straight, in case.'],
         ['', 'He folds his ticket in four and puts it in his broken shoe, to keep out the cold. He leans back on the bench.'],
       ], note: 'From the Silent Gallery the king can be seen in his chair. He never rises. I told a petitioner so, and he was glad to know.' },
   ], pay(15000), 'Four thousand and nine has stopped listening for his number.'),
 
   side('rc_witch', 'redcourt.cells', 'Asked to Consider', [
     ['', 'In the last of the Withdrawing Rooms sits an old countrywoman with burrs still in her skirt. Two knights stand at her door, which is the only door here that has a guard.'],
-    ['Hedge Witch', 'They fetched me after the physician. I looked at the boy and I looked at the father. I said: there is nothing wrong with this child that you can mend. He is trying to tell you something, and you keep sending for people so as not to hear it. I have been considering that ever since. I have not changed my mind.'],
+    ['Hedge Witch', 'They fetched me after the physician. I looked at the boy and I looked at the father. I said: there’s nothing wrong with this child that you can mend. He’s trying to tell you something, and you keep sending for people so as not to hear it. I’ve been considering that ever since. I’ve not changed my mind.'],
   ], [
     { t: 'kill', kind: 'dread_knight', n: 3, say: 'Remove the guard from the Withdrawing Rooms.',
       scene: [
-        ['', 'She gets up, stiffly, and goes along the row. At each room she puts her head in and says: you may come out, it is finished with. Some come. Some have been considering so long that they do not know how to stop.'],
-      ], note: 'A hedge witch told the king his son was trying to tell him something. She was kept two hundred years to reconsider.' },
+        ['', 'She gets up, stiffly, and goes along the row. At each room she puts her head in and says: you can come out, it’s finished with. Some come. Some have been considering so long that they do not know how to stop.'],
+      ], note: 'A hedge witch told the king his son was trying to tell him something. She was kept ever since to reconsider.' },
   ], pay(15000, { items: [{ slot: 'helm', rar: 4 }] }), 'The Withdrawing Rooms are unguarded.'),
 
   // ---- The Last Door ----
@@ -482,18 +500,18 @@ export const SIDES2 = [
     { t: 'kill', kind: 'night_demon', n: 3, say: 'Clear the Key Room of what has nested in it.',
       scene: [
         ['', 'She takes the nursery key off its hook and holds it. It is a small iron key with a loop of blue thread through the bow, so that it could be found in an apron.'],
-        [L, 'Hollis aired that room every week for two hundred years, and I had the key. She must have gone in by the window.'],
+        [L, 'Hollis aired that room every week, all that time, and I had the key. She must have gone in by the window.'],
         ['', 'She puts it in her sleeve, where the knife is.'],
       ], note: 'Lisandra took back the key to the royal nursery.' },
   ], pay(18000), 'Lisandra has the nursery key.'),
 
-  side('ld_hale', 'lastdoor.door', 'Hale Held', [
+  side('ld_hale', 'lastdoor.door', 'Tey Held', [
     ['', 'Cathal Maye is sitting where you left him, with his back against the gate post. He has his helmet in his lap, and is turning it round and round by the rim.'],
   ], [
     { t: 'talk', npc: 'cathal', poi: 'lastdoor.door', say: 'Give Cathal the Knight Commander’s message.',
       scene: [
-        ['', 'You tell him: Hale held.'],
-        ['The Door’s Keeper', 'Did he. Brannoch. Two hundred years on that bridge, with nobody to tell him he was doing it well. He always needed telling. I used to do it. He would go red to the ears.'],
+        ['', 'You tell him: Tey held.'],
+        ['The Door’s Keeper', 'Did he. Brannoch. All those years on that bridge, with nobody to tell him he was doing it well. He always needed telling. I used to do it. He would go red to the ears.'],
         ['The Door’s Keeper', 'If you pass that way again, tell him this. So did I. And that I am sorry I made him the senior.'],
       ], note: 'Told Cathal Maye that Brannoch Tey held the bridge.' },
   ], pay(18000), 'Cathal has the Commander’s message.', { when: 'done:v1&done:k12' }),
@@ -507,35 +525,60 @@ export const SIDES2 = [
         ['', 'You tell him that the white hart was taken clean, by a stranger, and that Bercan kept the hounds.'],
         ['The King', 'The hart. I had him at bay, in the glade. I have not thought of that in a hundred years.'],
         ['The King', 'Bercan kept the hounds. He would. I never thanked that man. I never thanked any of them. I thought there would be time afterwards. I have had nothing else, and I did not use it for that.'],
-        ['Corin', 'You could thank them now, Father. I will write it. You say it and I will write.', 'door=shut'],
+        ['Corin', 'You could thank them now, Father. I’ll write it. You say it and I’ll write, and I’ll do my letters properly.', 'door=shut'],
       ], note: 'Told the king that his hart was taken, and his hounds kept. He had never thanked his huntsman.' },
   ], pay(20000), 'The king has his huntsman’s message.', { when: 'done:v2&done:k8&!door=open' }),
 
-  side('se_count', 'seat.gate', 'The End of the Count', [
-    ['', 'Ansa Verrin is at the Open Gate with her instrument set up on its three legs. She has her pen behind her ear.'],
-    ['Ansa', 'I said I should like to see the end of the count. Come and stand by me a minute. It is a thing to have somebody for.'],
+  side('se_called', 'seat.gate', 'Called', [
+    ['', 'At the Open Gate stands the petitioner from the Red Court, in his broken shoe, with his ticket in his hand. He has come the whole length of the passage by himself.'],
+    ['Petitioner', 'Nobody called my number. I came anyway. Would you walk in with me? I’ve never been in. I’d not know where to stand.'],
   ], [
-    { t: 'find', poi: 'seat.gate', say: 'Stand with Ansa at the gate.',
+    { t: 'find', poi: 'seat.hall', say: 'Walk the petitioner into the hall.',
       scene: [
-        ['', 'They are coming through the gate in a steady file, not hurrying. She moves the ring a notch for each. At the door, each of them stops on the sill, and looks, and goes in.', 'door=open'],
-        ['Ansa', 'Four million. It will take years. I shall go last. Somebody must, to shut the book. I find I do not mind the wait now it has an end.', 'door=open'],
-        ['', 'Nobody is coming through the gate. The line has stopped at the Red Court, and stands. She moves no ring.', 'door=shut'],
-        ['Ansa', 'So the count goes on. Very well. I had it right at four million, one hundred and six thousand, and I shall keep it right. One a minute, on a bad day. I can keep up with that.', 'door=shut'],
-        ['', 'They are coming through the gate one at a time, with long gaps. At the door each one speaks to the grey woman in the chair. Some go in. Some turn round and walk back the way they came, and nod to Ansa as they pass.', 'door=keeper'],
-        ['Ansa', 'I shall need two columns. Gone on, and gone back to think. I never had to rule two columns before.', 'door=keeper'],
-        ['Ansa', 'Three hundred and twelve short, either way. I have them in the margin. I will not have them left out.', 'star=letgo'],
-      ], note: 'Stood with Ansa Verrin at the gate while she counted.' },
+        ['', 'The door stands open, and the dark beyond it stays where it is. The line goes past it and in, steadily, nobody pushing.', 'door=open'],
+        ['', 'He takes the ticket out of his shoe, unfolds it, and gives it to you, as if you were the usher. Four thousand and nine.', 'door=open'],
+        ['Petitioner', 'I’ll not need that. Thank you for looking, that time.', 'door=open&done:rc_ticket'],
+        ['', 'He joins the line without asking anybody, and goes in at the door with the rest.', 'door=open'],
+        ['', 'The king is in his chair against the door, with his son asleep against his knee. The petitioner stops at a respectful distance and holds out his ticket.', 'door=shut'],
+        ['Petitioner', 'Majesty. Four thousand and nine. I’ve waited my turn. May I go?', 'door=shut'],
+        ['The King', 'No. I am sorry. It would be no kindness, and I will not do for one what I will not do for all of you. Sit by the wall, if you will. My son likes to see faces when he wakes.', 'door=shut'],
+        ['', 'The petitioner sits down by the wall, very straight, with the ticket on his knee.', 'door=shut'],
+        ['', 'Lisandra is in the chair against the door, with the king on the floor beside her. She looks up when the petitioner stops in front of her.', 'door=keeper'],
+        [L, 'What is it you want?', 'door=keeper'],
+        ['Petitioner', 'To go in, if it’s all the same. I’ve waited my turn. Four thousand and nine.', 'door=keeper'],
+        [L, 'Then go in. Nobody needs a number at this door.', 'door=keeper'],
+        ['', 'She stands and opens the door the width of a man. He goes through holding his ticket out in front of him, in case anyone on the far side should ask to see it.', 'door=keeper'],
+        ['', 'Ismene’s bill is on the arm of the chair, folded back the wrong way along its creases. Somebody has opened it out to the last line and shut it again. She sees it there and leaves it where it is.', 'hero:ismene&bill=present&!door=open'],
+      ], note: 'The petitioner with ticket four thousand and nine came to the Seat on his own.' },
+  ], pay(20000), 'Four thousand and nine has been seen to.', { when: 'done:v2' }),
+
+  // ---- The Hollow Star, afterwards ----
+  side('se_count', 'hollowstar.orrery', 'The End of the Count', [
+    ['', 'Ansa Verrin is at the Orrery with the outer ring fitted and her pen behind her ear. Below the platform the line of the dead runs on under the dark star, toward the stair and the door.'],
+    ['Ansa', 'I said I’d like to see the end of the count. Come and stand by me a minute. It’s a thing to have somebody for.'],
+  ], [
+    { t: 'find', poi: 'hollowstar.orrery', say: 'Stand with Ansa at the Orrery.',
+      scene: [
+        ['', 'The line is moving under the star in a steady file, not hurrying. She moves the ring a notch for each.', 'door=open'],
+        ['Ansa', 'It’ll take years. I’ll go last. Somebody has to, to shut the book. I find I don’t mind the wait, now it has an end.', 'door=open'],
+        ['', 'The line under the star is not moving. It stands as it has always stood. She moves no ring.', 'door=shut'],
+        ['Ansa', 'So the count goes on. Very well. I had it right at four million, one hundred and six thousand, and I’ll keep it right. I can keep up with the stair on a bad day.', 'door=shut'],
+        ['', 'The line moves under the star with long gaps in it. Now and then one of the file turns round and comes back the other way, and nods up at Ansa as they pass.', 'door=keeper'],
+        ['Ansa', 'I’ll need two columns. Gone on, and come back to think. I’ve never had to rule two columns before.', 'door=keeper'],
+        ['Ansa', 'Three hundred and twelve short, whichever way it goes. I’ve got them in the margin. I won’t have them left out.', 'star=letgo'],
+      ], note: 'Stood with Ansa Verrin at the Orrery while she counted.' },
   ], pay(20000, { points: 1 }), 'Ansa is keeping the count.', { when: 'done:v2' }),
 
   // ---- The Long Dark ----
   side('lk_stair', 'longdark.stair', 'Somebody to See to It', [
     ['', 'Two of the dead are waiting on the first landing, a man and a woman in their burial best. They have the patient look of people at a counter.'],
-    ['Woman', 'We do not like to trouble you. It is only that there is a road down, and things on it. They are not dead things. They were never anything. They stand in the way, and we are not fighters. We laid hedges.'],
+    ['Woman', 'We don’t like to trouble you. It’s only there’s a road down, and things on it. They’re not dead things. They were never anything. They stand in the way, and we’re not fighters. We laid hedges.'],
   ], [
     { t: 'kill', kind: 'any', n: 10, zone: 'longdark', say: 'Clear the upper flights of the stair.',
       scene: [
         ['', 'The two of them go down past you, with thanks, counting the steps under their breath. At the turn of the stair the man looks back.'],
-        ['Man', 'It goes a long way. We can hear that. But you can tell there is a bottom from the way it sounds. A well with no bottom makes no sound at all.'],
+        ['Man', 'It goes a long way. We can hear that. But you can tell there’s a bottom from the way it sounds.'],
+        ['', 'He goes on down after his wife, counting again from where he left off.'],
       ], note: 'The dead who go down the stair under the Last Toll cannot fight what stands on it. I cleared the upper flights.' },
   ], pay(20000, { points: 1 }), 'The upper flights of the stair are clear.'),
 
@@ -546,8 +589,8 @@ export const SIDES2 = [
       scene: [
         ['', 'Scratched in the soot on the shade, with a fingernail, are forty-three short strokes, and under them a potter’s mark.', 'door=open|door=keeper'],
         ['', 'Hester Marrow came this way with the lamp, and the rest of them after her. She has left it for whoever is next. The oil is nearly gone. You fill it from your own.', 'door=open|door=keeper'],
-        ['', 'Beside it lies a bell-ringer’s leather glove, stiff with age. One of the house came down here alone, two hundred years ago, to see what was under the cellar, and got this far. The lamp is Aggie’s. It was the glove’s owner who taught the dark to expect a light just here.', 'door=shut'],
+        ['', 'Beside it lies a bell-ringer’s leather glove, stiff with age. One of the house came down here alone, long ago, to see what was under the cellar, and got this far. The lamp is Aggie’s. Nobody carried it. It has been standing on the top step all this while, and the ledge here has a ring of old soot where a lamp once stood.', 'door=shut'],
         ['', 'You trim the wick and leave it burning.'],
       ], note: 'Aggie’s lamp is burning on a ledge far down the Long Dark. I filled it and left it there.' },
-  ], pay(25000, { items: [{ slot: 'weapon', rar: 4 }] }), 'There is a light in the Long Dark.'),
+  ], pay(25000, { items: [{ slot: 'weapon', rar: 4 }] }), 'There is a light in the Long Dark.', { when: 'done:dk1' }),
 ];

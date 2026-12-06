@@ -3,6 +3,8 @@
 import { uid, pick, rint } from '../core/util.js';
 import { rollLook, rollSkin, skinOf } from './gear.js';
 import { growth } from './scale.js';
+import { CLASSES } from './classes.js';
+import { BUILD, buildsFor, UNIQUES, uniquesAt, ruleText } from './mods.js';
 
 // [name, the level it asks]. The first five keep the multipliers they always had; past them a tier is worth what its
 // level is (scale.js growth), so kit keeps its share of a hero's numbers all the way up.
@@ -87,10 +89,12 @@ export const CONSUMABLES = {
 /** What a draught costs where the leader is now: the Hollow's prices go up with the company it keeps. */
 export const consumPrice = (k, lvl) => Math.round(CONSUMABLES[k].price * (1 + (growth(lvl) - 1) * 0.5));
 
-// kind: a weapon type, an armor weight, 'helm', 'ring' or 'amulet'. fix: { stat } pins what a ring is of.
+// kind: a weapon type, an armor weight, 'helm', 'ring' or 'amulet'. fix: { stat } pins what a ring is of; { cls } says
+// who it is for (its affixes lean their way, and a build affix it rolls suits them); { mod } gives it that build affix.
 export function makeItem(kind, tier = 0, rarity = 0, r = Math.random, fix = null) {
   tier = Math.max(0, Math.min(TIERS.length - 1, tier)); rarity = Math.max(0, Math.min(RARITY.length - 1, rarity));
   const T = TIERS[tier], it = { uid: uid('i'), kind, tier, rarity, plus: 0, affixes: [], gems: [], sockets: 0, base: {} };
+  if (fix?.cls) it.for = fix.cls;
   const m = T.mult * RARITY[rarity].base;
   // a weapon's look (data/gear.js) is rolled apart from `r`, so seeded loot stays what it was
   if (WEAPONS[kind]) { it.slot = 'weapon'; it.base[WEAPONS[kind].stat] = Math.round(WEAPONS[kind].pow * m); it.baseName = nameAt(WEAPONS[kind].names, tier); it.look = rollLook(kind, tier); }
@@ -107,14 +111,76 @@ export function makeItem(kind, tier = 0, rarity = 0, r = Math.random, fix = null
   if (it.slot === 'armor' || it.slot === 'helm') it.skin = rollSkin(rarity);
   for (let k = 0; k < RARITY[rarity].affixes; k++) addAffix(it, r);
   if (it.slot !== 'ring' && it.slot !== 'amulet') it.sockets = r() < 0.35 + rarity * 0.15 ? 1 : 0;
+  // a build affix (data/mods.js): one rule for every skill of a sort, on some Rare pieces and more of the finer ones
+  if (fix?.mod) it.mod = fix.mod;
+  else if (rarity >= 2 && r() < BUILD_CHANCE[rarity]) it.mod = rollBuild(it.for, r);
+  delete it.for;
+  return it;
+}
+const BUILD_CHANCE = [0, 0, 0.2, 0.35, 0.6, 1];
+const CLASS_BUILDS = {};
+/** A build affix for a class (one that changes at least two of its skills), or any if none is named. */
+export function rollBuild(cls, r = Math.random) {
+  const C = CLASSES[cls];
+  const list = C ? (CLASS_BUILDS[cls] ||= buildsFor(C.skills)) : Object.keys(BUILD);
+  return pick(list.length ? list : Object.keys(BUILD), r);
+}
+/** A named piece (data/mods.js UNIQUES) at a tier: Legendary in all else. */
+export function makeUnique(id, tier, r = Math.random) {
+  const U = UNIQUES[id];
+  const it = makeItem(U.kind, Math.max(U.t0, Math.min(U.t1, tier)), 4, r, { mod: null });
+  delete it.mod; it.unique = id; it.name = U.name;
+  return it;
+}
+// Each class's first kit: tier 2, Rare, worn from level 1, its affixes the class's own and a build affix that suits its
+// first skills. It stays ahead of what falls until about level 10.
+export const STARTER_SETS = {
+  paladin: 'The Chapel’s Spare Kit', ranger: 'The Poacher’s Own', wizard: 'The Apprentice’s Leavings', necromancer: 'The Sexton’s Cast-Offs',
+  barbarian: 'The Pit Fighter’s Kit', dragoon: 'The Wyrm-Watch Issue', totem_master: 'The Carver’s Bundle', death_knight: 'The Black Muster Issue',
+  arcane_sorcerer: 'The Stargazer’s Leavings', carrion_witch: 'The Hedge Kit', bard: 'The Busker’s Road Kit', slime_lord: 'The Bog-Keeper’s Gear',
+  boomerang_knight: 'The Drover’s Kit', lancer: 'The Gate Guard’s Issue', dragon_knight: 'The Hearth-Knight’s Kit', gunner: 'The Powder Monkey’s Kit',
+  ninja: 'The Night Work Kit', doorkeeper: 'The Porter’s Keys',
+};
+/** The build affix that changes most of a class's first skills (those by level 24). */
+export function starterBuild(cls) {
+  const C = CLASSES[cls], early = C.skills.filter((s) => s.lvl <= 24);
+  const score = (id) => early.filter((s) => BUILD[id].ok(s)).length * 10 + C.skills.filter((s) => BUILD[id].ok(s)).length;
+  return buildsFor(C.skills).sort((a, b) => score(b) - score(a))[0] || null;
+}
+/** One piece of a class's first kit. */
+export function starterPiece(cls, kind, r = Math.random, fix = {}) {
+  const it = makeItem(kind, 2, 2, r, { ...fix, cls, mod: fix.mod || null });
+  if (!fix.mod) delete it.mod;
+  it.req = 1; it.set = cls;
   return it;
 }
 
-export function addAffix(it, r = Math.random) {
-  const have = new Set(it.affixes.map((a) => a[0]));
-  const pool = AFFIXES.filter((a) => !have.has(a[0]) && !(it.slot === 'weapon' && (a[2] === 'def' || a[2] === 'res')));
+// ---- who a find is for: affixes lean to the wearer's class (a gunner's pistol never rolls Magic, a wizard's staff
+// never Attack), and finds lean to the party's own weapons and weights (setWearers, from party.js) ----
+let WEARERS = [];
+/** The classes in the party now (party.js keeps it current); finds lean their way. */
+export const setWearers = (classes) => { WEARERS = (classes || []).filter((c) => CLASSES[c]); };
+const LEAN = {
+  atk: { atk: 4, crit: 2.5, spd: 1.5, hp: 1.5, def: 1, res: 0.7, leech: 1.5, mp: 0.3, mag: 0 },
+  mag: { mag: 4, mp: 2, crit: 1.5, spd: 1.5, res: 1.5, hp: 1, def: 0.7, leech: 0.3, atk: 0 },
+  wall: { def: 3, res: 2, hp: 3, atk: 2, spd: 1, crit: 0.7, leech: 1, mp: 0.3, mag: 0 },
+};
+const leanOf = (cls) => { const C = CLASSES[cls]; if (!C) return null; if (C.primary === 'vit') return LEAN.wall; return LEAN[WEAPONS[C.weapon[0]]?.stat === 'mag' || C.basic === 'mag' ? 'mag' : 'atk']; };
+const weighted = (pool, w, r) => {
+  const ws = pool.map((a) => (w ? w[a[2]] ?? 1 : 1)), sum = ws.reduce((x, y) => x + y, 0);
+  if (sum <= 0) return pick(pool, r);
+  let x = r() * sum;
+  for (let i = 0; i < pool.length; i++) { x -= ws[i]; if (x <= 0) return pool[i]; }
+  return pool[pool.length - 1];
+};
+
+export function addAffix(it, r = Math.random, cls = it.for) {
+  const have = new Set(it.affixes.map((a) => a[0])), wst = WEAPONS[it.kind]?.stat;
+  // (a weapon never armour; a blade never Magic, a staff never Attack)
+  const pool = AFFIXES.filter((a) => !have.has(a[0]) && !(it.slot === 'weapon' && (a[2] === 'def' || a[2] === 'res'))
+    && !(wst === 'atk' && (a[2] === 'mag' || a[2] === 'mp')) && !(wst === 'mag' && a[2] === 'atk'));
   if (!pool.length) return false;
-  const a = pick(pool, r);
+  const a = weighted(pool, leanOf(cls), r);
   // (the first five tiers as they always were; past them by the tier's own worth)
   const by = a[2] === 'mp' ? 1 + it.tier * 0.6 : SCALED[a[2]] ? (it.tier < 5 ? 1 + it.tier : TIERS[it.tier].mult) : flat(it.tier);
   it.affixes.push([a[0], a[1], a[2], Math.max(1, Math.ceil(a[3] * by * (0.8 + r() * 0.4)))]);
@@ -122,15 +188,16 @@ export function addAffix(it, r = Math.random) {
 }
 
 export function itemName(it) {
+  if (it.name) return `${it.name}${it.plus ? ' +' + it.plus : ''}`;
   const pre = it.affixes.find((a) => a[1]), suf = it.affixes.find((a) => !a[1]);
   return `${pre ? pre[0] + ' ' : ''}${it.baseName}${suf ? ' ' + suf[0] : ''}${it.plus ? ' +' + it.plus : ''}`;
 }
 /** The level a hero must be to wear it. */
-export const itemLevel = (it) => TIERS[it.tier]?.lvl || 1;
+export const itemLevel = (it) => it.req || TIERS[it.tier]?.lvl || 1;
 
 export function itemStats(it) {
   const s = {};
-  const mul = 1 + 0.1 * it.plus;
+  const mul = 1 + 0.05 * it.plus;      // (+5 is a quarter more: the forge tops a piece up, it does not make it another)
   for (const k in it.base) s[k] = Math.round(it.base[k] * mul);
   for (const a of it.affixes) s[a[2]] = (s[a[2]] || 0) + a[3];
   for (const g of it.gems) if (g) { const gi = gemInfo(g); s[gi.stat] = (s[gi.stat] || 0) + gi.val; }
@@ -164,6 +231,9 @@ export function temper(it) {
 export function itemLines(it) {
   const s = itemStats(it), out = [], sk = skinOf(it);
   for (const k in s) out.push(`+${s[k]} ${STAT_NAMES[k]}`);
+  if (it.mod) out.push(ruleText(it.mod));
+  if (it.unique) out.push(ruleText(it.unique));
+  if (it.set) out.push(`Of ${STARTER_SETS[it.set] || 'an old kit'}`);
   if (itemLevel(it) > 1) out.push(`Needs level ${itemLevel(it)}`);
   if (sk) out.push(`${sk.name} cut`);
   if (it.sockets) out.push('Sockets: ' + Array.from({ length: it.sockets }, (_, i) => (it.gems[i] ? gemInfo(it.gems[i]).full : 'empty')).join(', '));
@@ -184,7 +254,15 @@ export function rollLoot(level, r = Math.random, opts = {}) {
   if (opts.sure || r() < 0.13) {
     const tier = Math.max(0, tierForLevel(level) - (!opts.luck && r() < 0.4 ? 1 : 0));
     const kinds = [...Object.keys(WEAPONS), ...Object.keys(ARMORS), ...Object.keys(ARMORS), 'helm', 'helm', 'helm', 'ring', 'ring', 'amulet'];
-    out.items.push(makeItem(pick(kinds, r), tier, rollRarity(level, opts.luck || 0, r), r));
+    const rar = rollRarity(level, opts.luck || 0, r), named = uniquesAt(tier);
+    // (an elite's or a lord's Epic or finer may be one of the named pieces of its band)
+    if (opts.luck && rar >= 3 && named.length && r() < 0.3) out.items.push(makeUnique(pick(named, r).id, tier, r));
+    else {
+      // two finds in three are for someone in the party, and half of those in their own weapon or weight
+      const who = WEARERS.length && r() < 0.67 ? pick(WEARERS, r) : null, C = CLASSES[who];
+      const kind = C && r() < 0.5 ? pick([...C.weapon, C.armor], r) : pick(kinds, r);
+      out.items.push(makeItem(kind, tier, rar, r, who ? { cls: who } : null));
+    }
   }
   if (r() < 0.12 + (opts.luck || 0) * 0.2) out.gems.push(pick(Object.keys(GEMS), r) + Math.max(0, gemGradeFor(level) - (r() < 0.75 ? 1 : 0)));
   return out;
