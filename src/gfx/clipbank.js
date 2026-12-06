@@ -164,7 +164,7 @@ export async function mxClips(key, gltf) {
     clip.userData = { hits: c.hits || [], travel: !!c.travel, mx: true };
     out.push(clip);
   }
-  return { clips: out, grip: m.grip || null };
+  return { clips: out, grip: m.grip || null, pole: m.pole || null };
 }
 
 // The clips a body asks for (names: the bank's), fitted to that body. gltf: the body's loaded file.

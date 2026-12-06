@@ -257,7 +257,7 @@ def _face(self, p, q0, k):
 
 def _take(self, name, clip, t0, t1, contact=None, at=7, post=1.0, blend_in=3, blend_out=8, travel=0.0, end=None,
           keep=None, hold=0, write=True, base=None, after=None, sides='RL', mirror=False, face=0, then=None, skip=None,
-          first=None, rise=1.0, face_from='first'):
+          first=None, rise=1.0, face_from='first', to=None):
     """A stretch of a source clip, t0 to t1 real seconds, as a clip of this figure. Its first `blend_in` frames ease in
     from the idle, its blow (contact) lands at frame `at`, then it plays at `post` times its speed and eases back into the
     idle over `blend_out` frames. travel: how much of the hips' travel to keep (0 pins it to the tile; anything kept is
@@ -268,10 +268,11 @@ def _take(self, name, clip, t0, t1, contact=None, at=7, post=1.0, blend_in=3, bl
     source cut out (a long hold at full draw). first: (clip, from, to, speed, mirror) a stretch played before, at its own
     pace, crossfaded into the main one (a charge, then the throw); the blow still lands at `at`. then: (clip, from, to,
     speed, mirror, hold, blow) a stretch played straight after, crossfaded into over 8 frames, its last pose held `hold`
-    frames, a blow of its own if given (a second arrow), before the ease out. Returns the keys and the frame each source
-    second went to (`self.tmap`)."""
+    frames, a blow of its own if given (a second arrow), before the ease out. to(f): the pose it eases out into, if not the
+    one it began from (a cheer that ends the fight at ease). Returns the keys and the frame each source second went to
+    (`self.tmap`)."""
     B0 = base(0) if base else self.B0
-    BI = base or self.BI
+    BI = to or base or self.BI
     more = []
     if isinstance(contact, (list, tuple)): contact, more = contact[0], list(contact[1:])     # a combo: every blow after the first
     cut = (skip[1] - skip[0]) if skip else 0.0
@@ -340,6 +341,7 @@ def _take(self, name, clip, t0, t1, contact=None, at=7, post=1.0, blend_in=3, bl
         w = i / blend_out; w = w * w * (3 - 2 * w)
         out.append((fl + i, self.mix(pl, BI(fl + i), w)))
     self.ease = (blend_in, fl, fl + blend_out); self.blow = at                # for after's hooks
+    self.ends_on = to                                                         # (and what it eases out into, if not the idle)
     if after: out = [(f, after(f, p)) for f, p in out]
     if write: self.write(name, out)
     if not hasattr(self, 'takes'): self.takes = {}

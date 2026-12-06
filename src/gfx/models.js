@@ -179,10 +179,15 @@ export function makeZombie(v) {
 
 // ---- animation: one state machine for every stand-in ----
 // The seven every model has: idle | walk | attack | cast | hit | dead | cheer.
-// A real model may have more (jump, run, wounded, stunned, guard, revive, talk, item, taunt, point, and one per skill);
-// where it has none, or on a stand-in, the state falls back along this table (null: carry on as you were).
-const FALLBACK = { jump: null, run: 'walk', wounded: 'idle', stunned: 'idle', guard: 'idle', revive: 'idle', talk: 'idle', item: 'cast', taunt: null, point: null };
-const LOOPS = new Set(['idle', 'walk', 'run', 'wounded', 'stunned', 'guard', 'talk', 'cheer']);
+// A real model may have more (jump, run, ready, wounded, stunned, guard, revive, talk, item, taunt, point, and one per
+// skill); where it has none, or on a stand-in, the state falls back along this table (null: carry on as you were).
+// idle is how a figure stands at ease, its gear put away; ready, how it stands in a fight (battle.js makes it the rest);
+// easy, at ease with the gear still in hand, a staff stood upright (the fight won, until the screen changes).
+// A cheer plays once and settles into easy (or the idle): it is the fight's end, not a dance.
+const FALLBACK = { jump: null, run: 'walk', ready: 'idle', easy: 'idle', wounded: 'idle', stunned: 'idle', guard: 'idle', revive: 'idle', talk: 'idle', item: 'cast', taunt: null, point: null };
+const LOOPS = new Set(['idle', 'ready', 'easy', 'walk', 'run', 'wounded', 'stunned', 'guard', 'talk']);
+// from one way of standing to another the body takes its time (a fight starting, a guard raised)
+const CALM = new Set(['idle', 'ready', 'easy', 'wounded', 'stunned', 'guard', 'talk']);
 const STANDIN = new Set(['idle', 'walk', 'attack', 'cast', 'hit', 'dead', 'cheer']);
 export function setAnim(model, state, hold = 0, fallback) {
   const a = (model.userData.anim ||= { state: 'idle', t: 0, hold: 0 });
@@ -257,8 +262,8 @@ function playClip(model, state) {
   const act = u.mixer.clipAction(clip), once = !LOOPS.has(state);
   act.reset(); act.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); act.clampWhenFinished = once;
   act.timeScale = (!clip.userData?.mx && u.speed && u.speed[state]) || 1;   // a Mixamo take plays as it was timed
-  if (u.playing && u.playing !== act) act.crossFadeFrom(u.playing, 0.12, false);
-  act.play(); u.playing = act;
+  if (u.playing && u.playing !== act) act.crossFadeFrom(u.playing, CALM.has(state) && CALM.has(u.was) ? 0.4 : 0.12, false);
+  act.play(); u.playing = act; u.was = state;
 }
 // The same geometry with every vertex's normal averaged over all vertices at its position.
 function smoothed(geo) {
@@ -332,7 +337,7 @@ function clipsFor(key, def, g, mx) {
     let takes = [];
     if (mx) {
       const b = await mxClips(mx, g).catch((e) => { console.warn('model', key, 'has no Mixamo bank', mx, e); return null; });
-      if (b) { takes = b.clips; Object.defineProperty(clips, '$grip', { value: b.grip }); }
+      if (b) { takes = b.clips; Object.defineProperty(clips, '$grip', { value: b.grip }); Object.defineProperty(clips, '$pole', { value: b.pole }); }
     }
     let home = null;
     // a take that keeps some of its lunge carries it out and back (it ends where it began), so it isn't flattened
@@ -510,7 +515,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
     u.mixer = new THREE.AnimationMixer(obj);
     u.speed = def.speed || {};
     u.clips = clips;
-    fitGear(holder, obj, def, clips.idle, clips.$grip);  // weapons and shields onto the hands, placed in the idle's first frame
+    fitGear(holder, obj, def, clips.ready || clips.idle, clips.$grip, clips.$pole);  // weapons and shields onto the hands, placed in the fight's stance
     u.mixer.addEventListener('finished', () => {
       const a = u.anim;
       if (a && a.state !== 'dead' && !LOOPS.has(a.state)) { a.state = ''; setAnim(holder, 'idle'); }

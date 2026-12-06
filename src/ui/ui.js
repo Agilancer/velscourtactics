@@ -17,6 +17,7 @@ import { heroModel } from '../game/explore.js';
 import { sound, sfx } from '../core/audio.js';
 import { itemPic, gemPic, consumablePic, goodsPic, skillPic, roleIcons, rolesOf, ROLE_NAMES, ic, goods, watchMissing } from './art.js';
 import { Bubbles } from './speech.js';
+import { ACT_KEY, JUMP_KEY } from '../core/input.js';
 import { ChatLog } from './chatlog.js';
 import { drawParty } from './partyui.js';
 import { drawJournal, drawOrders, drawSettings, questRow, dreadWord } from './journal.js';
@@ -55,7 +56,7 @@ export class UI {
           <button data-dir="up" class="pu">▲</button><button data-dir="left" class="pl">◀</button>
           <button data-dir="right" class="pr">▶</button><button data-dir="down" class="pd">▼</button>
         </div>
-        <div id="btns"><button data-btn="act" class="ba">A<small>act</small></button><button data-btn="jump" class="bj">B<small>jump</small></button></div>
+        <div id="btns"><button data-btn="act" class="ba">${ACT_KEY}<small>act</small></button><button data-btn="jump" class="bj">${JUMP_KEY}<small>jump</small></button></div>
       </div>
       <div id="banner"></div><div id="toasts"></div>
       <div id="reply" class="hide"></div>
@@ -171,7 +172,7 @@ export class UI {
       if (this.isOpen() && this.leafEls) this.drawLeaves();
     }
   }
-  setPrompt(text) { const p = $('#prompt'); p.classList.toggle('hide', !text); if (text) p.innerHTML = `<kbd>A</kbd> ${esc(text)}`; }
+  setPrompt(text) { const p = $('#prompt'); p.classList.toggle('hide', !text); if (text) p.innerHTML = `<kbd>${ACT_KEY}</kbd> ${esc(text)}`; }
   // What auto-play is about: the errand, and (smaller) why. In a fight, whose turn it is and what they mean to do.
   setAuto(text, why = '') {
     const p = $('#autobar'), html = text ? `<i>${SVG.play}</i><b>${esc(text)}</b>${why ? `<span>${esc(why)}</span>` : ''}` : '';
@@ -240,7 +241,7 @@ export class UI {
         held = this.bubbles.hold(this.headOf(who), text, who, { inside: !who, more: !opts, key: 'talk', onTap: opts ? null : () => next() });
         bar.innerHTML = ''; bar.classList.remove('hide'); $('#prompt').classList.add('hide');
         if (opts) opts.forEach(([label, v], k) => { const b = el('button', 'btn' + (k === 0 ? ' go' : ''), esc(label)); b.onclick = () => { sfx.ui(); end(v); }; bar.append(b); });
-        else { const b = el('button', 'btn next', `${last ? 'Close' : 'Next'} <kbd>A</kbd>`); b.onclick = () => { sfx.ui(); next(); }; bar.append(b); }
+        else { const b = el('button', 'btn next', `${last ? 'Close' : 'Next'} <kbd>${ACT_KEY}</kbd>`); b.onclick = () => { sfx.ui(); next(); }; bar.append(b); }
         this.onAct = () => bar.firstChild.click();
         this.onAuto = () => (opts && bar.children[idle] || bar.firstChild)?.click();
         this.onTap = opts ? null : () => { sfx.ui(); next(); };
