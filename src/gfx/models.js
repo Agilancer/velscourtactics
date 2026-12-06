@@ -601,7 +601,7 @@ export function withOverride(key, standIn, { asleep = false, cls = null } = {}) 
     u.mixer = new THREE.AnimationMixer(obj);
     u.speed = def.speed || {};
     u.clips = clips;
-    fitGear(holder, obj, def, clips.ready || clips.idle, clips.$grip, clips.$pole);  // weapons and shields onto the hands, placed in the fight's stance
+    fitGear(holder, obj, def, clips.ready || clips.idle, clips.$grip, clips.$pole, clips.idle);  // weapons and shields onto the hands, placed in the fight's stance (and put away in the idle)
     u.mixer.addEventListener('finished', () => {
       const a = u.anim;
       if (a && a.state !== 'dead' && !LOOPS.has(a.state)) { a.state = ''; setAnim(holder, 'idle'); }

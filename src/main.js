@@ -440,7 +440,8 @@ class Game {
     }
   }
   // how: win | lose | flee | apart (a stalemate on Auto: nobody could get at anybody; see Battle.stalemate)
-  endBattle(how, pos, slain, report = {}) {
+  // places: where each of the party has walked back to (hero -> { x, z, rot }), the line as it stood when it was seen
+  endBattle(how, pos, slain, report = {}, places = null) {
     const st = this.st;
     if (how === 'apart') this.auto.noteApart(report.standing || []);
     this.quests.onBattleEnd(how, report, slain);          // (kills counted where they were made, before any carrying home)
@@ -462,7 +463,7 @@ class Game {
       setTimeout(() => this.banter.say('lost', { force: true }), 1500);
     } else {
       // whatever came to the gate and is still standing goes back to the trees (nothing sees you in town to start it again)
-      this.explore.resume(pos, [...slain, ...this.explore.foes.filter((f) => String(f.id).startsWith('gate')).map((f) => f.id)], how === 'win' ? 2 : 6);
+      this.explore.resume(pos, [...slain, ...this.explore.foes.filter((f) => String(f.id).startsWith('gate')).map((f) => f.id)], how === 'win' ? 2 : 6, places);
       if (how === 'win') setTimeout(() => this.banter.say(report.lords?.length ? 'lord' : report.close ? 'close' : 'won', { chance: report.lords?.length || report.close ? 1 : 0.5, force: true }), 900);
     }
     if (how === 'win') {

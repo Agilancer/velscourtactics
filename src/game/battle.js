@@ -31,6 +31,7 @@ import { skillArt } from '../ui/art.js';
 import { pipRow, statusSvg } from '../ui/statusicons.js';
 import { note } from './chronicle.js';
 import { heroModel, ground, clinks } from './explore.js';
+import { stowGear } from '../gfx/gear.js';
 import { withOverride, sleep, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
 import { palOf } from '../gfx/fx.js';
 import { Vector3 as THREE_V3 } from 'three';
@@ -76,6 +77,10 @@ export class Battle {
 
     // the dead who are near but not in this fight still stand where they stood: nobody walks through them
     this.aside = new Set(g.explore.foes.filter((f) => !foes.includes(f)).map((f) => f.zz * this.w.N + f.x));
+    // where each of the party stood in the line when it was seen: they walk from there to their places (enter), and
+    // back to it once it's over (close). (One with nowhere to stand in the line waited on the leader's tile, unseen.)
+    this.home = new Map(g.explore.actors.map((a) => [a.hero, a.model.visible ? { x: a.x, z: a.z, rot: a.model.rotation.y } : { x: L.x, z: L.z, rot: a.model.rotation.y, unseen: true }]));
+    this.alerted = alerted;
     for (const a of g.explore.actors) a.model.visible = false;
     for (const f of foes) this.addFoe(f);
     // where the party may be placed: a few steps round the leader (this.spots, and for each of them see setOut)
@@ -89,13 +94,13 @@ export class Battle {
     this.buildHud();
     enc.begin(this);
     this.cursor = { x: L.x, z: L.z };
-    if (this.st.auto || this.goal.kind === 'ambush') this.begin(); else this.showPlacement();
+    this.enter().then(() => { if (!this.over) { if (this.st.auto || this.goal.kind === 'ambush') this.begin(); else this.showPlacement(); } });
   }
 
   // ---- units ----
   addHero(h, x, z) {
     const s = heroStats(h), C = CLASSES[h.cls], rage = C.resource === 'rage';
-    const model = heroModel(h); model.add(shadowDisc()); this.r.units.add(model);
+    const model = heroModel(h, true); model.add(shadowDisc()); this.r.units.add(model);   // (drawn once in place: enter)
     const u = { id: h.id, side: 'party', hero: h, name: h.name, lvl: h.lvl, x, z, s, hp: Math.max(1, Math.min(h.hp, s.hp)), mp: rage ? 0 : Math.min(h.mp, s.mp), maxhp: s.hp, maxmp: s.mp,
       skills: heroSkills(h), basic: basicAttack(h), ct: s.ks.firstStrike ? 70 + Math.random() * 10 : Math.random() * 30, st: [], cd: {}, pts: 0, ptsKind: C.points || null, tally: tally(), model, alive: true, ai: false, rage, color: C.color, face: [0, -1] };
     this.place(u); this.units.push(u); return u;
@@ -508,6 +513,61 @@ export class Battle {
     u.moved = true;
   }
 
+  // A walk that isn't a turn's (into place as the fight starts, back to the line once it's over): a tile at a time at
+  // the pace the line keeps outside a fight. loud: their steps are heard (one of them is enough).
+  async stroll(u, path, loud = false) {
+    if (!path.length) return;
+    const m = u.model, p = m.position;
+    setAnim(m, 'walk');
+    for (const t of path) {
+      const fx = p.x, fy = p.y, fz = p.z, ty = this.w.y(t.x, t.z), hop = Math.abs(ty - fy) > 0.3 ? 0.5 : 0, d = Math.hypot(t.x - fx, t.z - fz);
+      if (d > 0.01) m.rotation.y = Math.atan2(t.x - fx, t.z - fz);
+      if (loud) { if (hop) sfx.jump(ground(this.w, t.x, t.z), this.clinks(u)); else sfx.tread(ground(this.w, t.x, t.z), this.clinks(u), p); }
+      await this.g.tween((hop ? 0.3 : 0.15) * Math.max(1, d), (k) => p.set(fx + (t.x - fx) * k, fy + (ty - fy) * k + Math.sin(Math.PI * k) * hop, fz + (t.z - fz) * k));
+    }
+    setAnim(m, 'idle');
+  }
+  // The way on foot for a stroll, from where u stands to `to`: round the dead and whatever else stands about, up and
+  // down what the line could walk or jump, on the field or just off it. Straight there if there is none.
+  wayTo(u, to) {
+    const N = this.w.N, b = this.b, from = { x: Math.round(u.model.position.x), z: Math.round(u.model.position.z) };
+    const ok = (x, z) => x >= Math.max(0, b.x0 - 6) && x <= Math.min(N - 1, b.x1 + 6) && z >= Math.max(0, b.z0 - 6) && z <= Math.min(N - 1, b.z1 + 6)
+      && this.w.walkable(x, z) && !this.g.explore.npcAt.has(z * N + x) && !this.aside.has(z * N + x)
+      && !this.units.some((o) => o.alive && o.side === 'foe' && o.x === x && o.z === z);
+    const prev = new Map([[K(from.x, from.z), null]]), q = [from];
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i];
+      if (c.x === to.x && c.z === to.z) { const out = []; for (let t = c; prev.get(K(t.x, t.z)); t = prev.get(K(t.x, t.z))) out.unshift(t); return out; }
+      for (const [dx, dz] of DIRS) {
+        const X = c.x + dx, Z = c.z + dz;
+        if (prev.has(K(X, Z)) || !ok(X, Z)) continue;
+        const dh = this.w.height(X, Z) - this.w.height(c.x, c.z);
+        if (dh > 2 || dh < -4) continue;
+        prev.set(K(X, Z), c); q.push({ x: X, z: Z });
+      }
+    }
+    return [{ x: to.x, z: to.z }];
+  }
+  // The fight starts where everyone stands: each of the party walks from their place in the line to the one set out
+  // for them (setOut), the gear still put away, and draws it there, facing the one that saw them.
+  async enter() {
+    this.sel = { mode: 'enter' };
+    const hs = this.units.filter((u) => u.hero), a = this.alerted;
+    const ways = hs.map((u) => {
+      const h = this.home.get(u.hero) || { ...this.origin, rot: u.model.rotation.y };
+      stowGear(u.model, true);
+      u.model.position.set(h.x, this.w.y(h.x, h.z), h.z); u.model.rotation.y = h.rot;
+      return this.wayTo(u, u);
+    });
+    const far = ways.reduce((m, w, i) => (w.length > ways[m].length ? i : m), 0);
+    let drawn = false;
+    await Promise.all(hs.map((u, i) => this.stroll(u, ways[i], i === far).then(() => {
+      stowGear(u.model, false);
+      if (!drawn) { drawn = true; sfx.unsheath(); }
+      this.place(u); this.faceTo(u, a.x, a.zz);
+    })));
+  }
+
   async act(u, sk, tx, tz, opts = {}) {
     this.faceTo(u, tx, tz);
     const held = opts.held || null;                      // a blow held from last turn, landing now: paid for then
@@ -759,7 +819,7 @@ export class Battle {
   drawCall() {
     const c = this.call, e = this.callEl;
     e.innerHTML = '';
-    if (!this.st.auto || this.over || this.sel.mode === 'place') return;
+    if (!this.st.auto || this.over || this.sel.mode === 'place' || this.sel.mode === 'enter') return;
     const btn = (label, fn, cls = '') => { const x = el('button', 'btn ' + cls, label); x.onclick = () => { sfx.ui(); fn(); }; e.append(x); return x; };
     if (c.open) {
       btn('Focus one', () => { c.open = false; c.picking = true; this.drawCall(); });
@@ -1380,17 +1440,31 @@ export class Battle {
     setTimeout(() => this.resultEl.classList.add('show'), hold);
     if (st.auto) setTimeout(done, 2200 + hold);
   }
-  close(how) {
-    this.r.shift = 0;
+  // Unless they were carried off it, the party puts its gear away and walks back to the line as it stood when the dead
+  // saw them (this.home), and the walk goes on from there.
+  async close(how) {
+    this.r.shift = 0; this.camAt = null;
     this.show.clear(); field.clear(this);
     for (const u of this.units) if (u.model.userData.wyrmBase) u.model.scale.setScalar(u.model.userData.wyrmBase);
-    for (const u of this.units) if (u.side === 'party') { sleep(u.model); this.r.units.remove(u.model); }
+    const hs = this.units.filter((u) => u.hero);
+    for (const u of this.units) if (u.side === 'party' && !u.hero) { sleep(u.model); this.r.units.remove(u.model); }   // (what was called up, and a ward)
     enc.cleanup(this);
     this.chron.remove();
     this.hud.remove();
-    const L = this.units.find((u) => u.id === this.st.party[0]);
+    if (how !== 'lose') await this.walkBack(hs);
+    for (const u of hs) { sleep(u.model); this.r.units.remove(u.model); }
     const standing = this.units.filter((u) => u.side === 'foe' && u.alive && u.foe).map((u) => u.id);
-    this.g.endBattle(how, how === 'win' ? { x: L.x, z: L.z } : this.origin, this.slain.map((f) => f.id), { ...this.report, standing });
+    this.g.endBattle(how, this.origin, this.slain.map((f) => f.id), { ...this.report, standing }, how === 'lose' ? null : this.home);
+  }
+  async walkBack(hs) {
+    const down = hs.filter((u) => !u.alive);
+    for (const u of hs) { setRest(u.model, 'idle'); stowGear(u.model, true); if (u.alive) setAnim(u.model, 'idle'); }   // (done cheering)
+    sfx.sheath();
+    if (down.length) { for (const u of down) setAnim(u.model, 'revive'); await this.clipWait(1100); }   // (the fallen are got up first)
+    this.active = hs[0];                                  // (the camera keeps to the leader)
+    const ways = hs.map((u) => { const h = this.home.get(u.hero); return h ? this.wayTo(u, h) : []; });
+    const far = ways.reduce((m, w, i) => (w.length > ways[m].length ? i : m), 0);
+    await Promise.all(hs.map((u, i) => this.stroll(u, ways[i], i === far).then(() => { const h = this.home.get(u.hero); if (h) u.model.rotation.y = h.rot; })));
   }
 
   // ---- HUD ----
@@ -1530,7 +1604,7 @@ export class Battle {
       if (!this.stripT || now - this.stripT > 500) { this.stripT = now; this.stripB = this.hud.querySelector(':scope > .bt-order')?.getBoundingClientRect().bottom || 0; ban.h = ban.b.offsetHeight || 34; }
       ban.b.style.left = p.x + 'px'; ban.b.style.top = Math.max(p.y, this.stripB + (ban.h || 34) + 16) + 'px';
     }
-    if (this.cursor && mode !== 'wait' && mode !== 'over') this.r.setCursor(this.cursor.x, this.cursor.z); else this.r.setCursor(null);
+    if (this.cursor && mode !== 'wait' && mode !== 'over' && mode !== 'enter') this.r.setCursor(this.cursor.x, this.cursor.z); else this.r.setCursor(null);
     if (a && a.alive && mode !== 'place' && mode !== 'over') this.r.setTurnRing(Math.round(a.model.position.x), Math.round(a.model.position.z));
     this.r.updateFade(this.units.filter((u) => u.alive).map((u) => ({ x: u.model.position.x, z: u.model.position.z, y: u.model.position.y })), this.b);
   }
