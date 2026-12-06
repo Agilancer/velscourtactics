@@ -7,12 +7,14 @@ import { CLASSES } from './classes.js';
 import { BUILD, buildsFor, UNIQUES, uniquesAt, ruleText } from './mods.js';
 
 // [name, the level it asks]. The first five keep the multipliers they always had; past them a tier is worth what its
-// level is (scale.js growth), so kit keeps its share of a hero's numbers all the way up.
+// level is (scale.js growth) a little less than in step (growth to the power 0.76): kit is most of a hero's numbers
+// early and about a third of them by 200, where the tree and the level carry the rest (tools/pace.mjs prints it).
 const TIER_LIST = [['Rusted', 1], ['Iron', 3], ['Steel', 5], ['Tempered', 8], ['Mithril', 11], ['Gravesteel', 15], ['Bellbronze', 20],
   ['Cold Iron', 26], ['Wyrmbone', 33], ['Starmetal', 41], ['Ashforged', 50], ['Saltglass', 60], ['Hallowed', 71], ['Oathbound', 83],
   ['Nightsilver', 96], ['Sunsteel', 110], ['Deepforged', 125], ['Stormwrought', 141], ['Kingsgrave', 158], ['Doorwarden', 176], ['Tollwrought', 195]];
 const OLD_MULT = [1, 1.6, 2.3, 3.2, 4.3];
-export const TIERS = TIER_LIST.map(([name, lvl], i) => ({ name, lvl, mult: i < 5 ? OLD_MULT[i] : +(growth(lvl) * 1.9).toFixed(2) }));
+export const TIERS = [];
+for (const [name, lvl] of TIER_LIST) { const i = TIERS.length; TIERS.push({ name, lvl, mult: i < 5 ? OLD_MULT[i] : +Math.max(TIERS[i - 1].mult * 1.1, 1.9 * growth(lvl) ** 0.76).toFixed(2) }); }
 // base: how much more a piece's own numbers are for its rarity. Mythic falls only from elites and lords, far out.
 export const RARITY = [
   { name: 'Common', color: '#e8e8e8', affixes: 0, sockets: 1, base: 1 },

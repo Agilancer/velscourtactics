@@ -127,9 +127,22 @@ export function skinOf(it) {
   return pool[hash(it.uid) % pool.length];
 }
 
-// The picture for an item in the bag, a shop or the party screen; null if it has none (rings, amulets, armour, draughts).
+// What armour and helms show in the bag: bm's robes, jackets and knight's pieces (tools/gear/armoricons.py fitted
+// them to the icons' square), a colour or a metal for each band of tiers, so a find from further out looks it.
+const BAND_COL = ['ash', 'moss', 'crimson', 'night', 'amethyst'], BAND_METAL = ['steel', 'blued', 'gilt', 'black', 'red'];
+const bandOf = (t) => (t < 4 ? 0 : t < 8 ? 1 : t < 12 ? 2 : t < 16 ? 3 : 4);
+function wornIcon(it) {
+  const t = it.tier || 0, b = bandOf(t);
+  if (it.kind === 'cloth') return `robe_${BAND_COL[b]}_${t % 2 ? 'long' : 'coat'}`;
+  if (it.kind === 'leather') return `robe_${BAND_COL[(b + 1) % 5]}_jacket`;
+  if (it.kind === 'plate') return `plate_${BAND_METAL[b]}`;
+  // a helm goes by its name: a cap, a coif, then helms of metal
+  if (it.kind === 'helm') return t % 5 === 0 ? `hat_${BAND_COL[b]}_wide` : t % 5 === 1 ? `hat_${BAND_COL[b]}_hood` : `helm_${BAND_METAL[b]}`;
+  return null;
+}
+// The picture for an item in the bag, a shop or the party screen; null if it has none (rings, amulets, draughts).
 export function iconFor(it) {
   if (!it) return null;
-  const id = gearId(it);
+  const id = it.slot === 'armor' || it.slot === 'helm' ? wornIcon(it) : gearId(it);
   return id && id !== 'flintlock' ? `assets/gear/icons/${id}.webp` : null;
 }

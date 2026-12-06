@@ -3,7 +3,8 @@
 //   - expeditions: whoever is waiting at the inn sent out on the clock for gems, kit, relics or experience: st.exped
 //   - the bench: three gems cut into one of the next grade, kit broken down for dust, dust spent tempering a piece up
 //     a tier: st.dust
-//   - the bestiary: each kind of the dead studied as the kills mount, for harm against it: st.study = { kind: rank }
+//   - the bestiary: each kind of the dead studied as the kills mount (by itself: party.js noteKill), and the one
+//     choice in it the player's: what a kind's studies are for, harm against it or life for everyone (st.studyFor)
 // Pure data and state here (no party.js: it reads this); ui/campui.js draws it and hands out what needs a hero.
 import { ZOMBIES } from '../data/enemies.js';
 import { GEMS, GEM_GRADES, makeItem, tierForLevel, rollRarity, gemGradeFor, dustFor, temperCost, temper, TIERS, itemLevel } from '../data/items.js';
@@ -38,17 +39,30 @@ export const reserveShare = (st) => 0.4 + campLevel(st, 'ledger') * 0.05;
 export const STUDY_AT = [8, 40, 150, 500, 1500];
 export const studyRank = (st, id) => st.study?.[id] || 0;
 export const studyReady = (st, id) => studyRank(st, id) < STUDY_AT.length && (st.kills?.[id] || 0) >= STUDY_AT[studyRank(st, id)];
-export const studyDue = (st) => ZOMBIES.filter((z) => studyReady(st, z.id)).length;
+// (nothing waits on the player here: a kind is written up as soon as enough of it is down)
+export const studyDue = () => 0;
 export function study(st, id) { if (!studyReady(st, id)) return false; (st.study ||= {})[id] = studyRank(st, id) + 1; return true; }
+/** Every study a kill has made due, done. Returns the kinds' new ranks ({ id: rank }) or null. */
+export function studyUp(st, id) {
+  let n = 0;
+  while (study(st, id)) n++;
+  return n ? studyRank(st, id) : 0;
+}
+/** What a kind's studies are for: 'harm' (5% more harm against it a study, the default) or 'life' (1% more life for
+ *  everyone a study, up to STUDY_LIFE_MAX from the whole bestiary). The player's to change at any time. */
+export const studyFor = (st, id) => (st.studyFor?.[id] === 'life' ? 'life' : 'harm');
+export function setStudyFor(st, id, what) { (st.studyFor ||= {})[id] = what; }
+export const STUDY_LIFE_MAX = 25;
 /** Percent more harm against a kind, for what has been learned of it. */
-export const studyBonus = (st, id) => studyRank(st, id) * 4;
+export const studyBonus = (st, id) => (studyFor(st, id) === 'harm' ? studyRank(st, id) * 5 : 0);
+const studyLife = (st) => Math.min(STUDY_LIFE_MAX, Object.keys(st.study || {}).reduce((a, id) => a + (studyFor(st, id) === 'life' ? studyRank(st, id) : 0), 0));
 
 /** What the camp and the bestiary add to every hero's numbers. */
 export function campSum(st) {
   const sum = {};
   for (const id in CAMP) { const n = campLevel(st, id), a = CAMP[id].add; if (n && a) for (const k in a) sum[k] = (sum[k] || 0) + a[k] * n; }
-  const ranks = Object.values(st.study || {}).reduce((a, b) => a + b, 0);
-  if (ranks) sum.hpPct = (sum.hpPct || 0) + ranks * 0.5;
+  const life = studyLife(st);
+  if (life) sum.hpPct = (sum.hpPct || 0) + life;
   return sum;
 }
 
@@ -84,6 +98,14 @@ export function expedSpoils(st, e, r = Math.random) {
 
 // ---- the bench ----
 export const canCombine = (st, id) => (st.gems?.[id] || 0) >= 3 && +id.slice(-1) < GEM_GRADES.length - 1;
+/** The bench cuts as gems come in (party.js restAll, the bench's own page) unless the player has said to keep them
+ *  as they are (st.opts.keepGems): the one choice here. Returns how many cuts were made. */
+export function autoCut(st) {
+  if (st.opts?.keepGems) return 0;
+  let n = 0;
+  for (let guard = 0; guard < 400; guard++) { const k = Object.keys(st.gems || {}).sort().find((x) => canCombine(st, x)); if (!k) break; combine(st, k); n++; }
+  return n;
+}
 export function combine(st, id) {
   if (!canCombine(st, id)) return null;
   const up = id.slice(0, -1) + (+id.slice(-1) + 1);
@@ -108,5 +130,6 @@ export { temperCost, dustFor, itemLevel };
 
 /** Save fields this file keeps, for party.js migrate(). */
 export function campDefaults(st) {
-  st.relics ||= 0; st.dust ||= 0; st.camp ||= {}; st.study ||= {}; st.exped ||= []; st.clock ||= 0;
+  st.relics ||= 0; st.dust ||= 0; st.camp ||= {}; st.study ||= {}; st.studyFor ||= {}; st.exped ||= []; st.clock ||= 0;
+  for (const z of ZOMBIES) studyUp(st, z.id);          // (a save from before studies wrote themselves up)
 }

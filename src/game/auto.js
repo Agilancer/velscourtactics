@@ -4,7 +4,7 @@
 // Teach it anything new you add to the world: a new kind of errand is one more entry in goals().
 import { N, TOWN } from '../world/map.js';
 import { QUESTS } from '../data/enemies.js';
-import { PARTY_MAX, heroStats, partyHeroes, questReady, lead } from './party.js';
+import { PARTY_MAX, heroStats, partyHeroes, questReady, lead, partyPower } from './party.js';
 import { ordersOf, DESTS } from './doctrine.js';
 import { boardOpen } from './quests.js';
 
@@ -12,7 +12,15 @@ export class Auto {
   constructor(g) { this.g = g; this.path = []; this.goal = null; this.holdT = 0; this.failT = 0; this.lost = []; this.apart = { day: 0, ids: new Set() }; }
   reset() { this.path = []; this.goal = null; }
   // A lost fight: where it started, and the leader's level then.
-  noteLoss(x, z) { this.lost.push({ x, z, lvl: lead(this.g.st).lvl, zone: this.g.st.zone }); if (this.lost.length > 8) this.lost.shift(); }
+  // The second loss at a level says so, and what is put off for it.
+  noteLoss(x, z) {
+    const lvl = lead(this.g.st).lvl;
+    this.lost.push({ x, z, lvl, zone: this.g.st.zone }); if (this.lost.length > 8) this.lost.shift();
+    if (this.lost.filter((l) => l.lvl >= lvl).length === 2 && this.g.st.auto) {
+      const o = ordersOf(this.g.st);
+      this.g.ui?.toast(`Two fights lost at this level. Auto-play keeps to easier ground until the party is stronger${o.dest === 'lords' ? ': the lords can wait' : ''}.`);
+    }
+  }
   // A fight where nobody could get at anybody: leave those ones be for the rest of the day, or it starts over.
   noteApart(ids) {
     const day = this.g.st.day;
@@ -48,11 +56,17 @@ export class Auto {
     }
     // A fight takes in everything standing near the one that sees you, so the danger at a spot is the highest level
     // within a pack's reach of it (the crypt's keeper stands among goblins). Where a fight was lost, keep away until
-    // the leader has a level more than they had then. `nerve` is how far above the party's level is still fair; after a
-    // beating it is a level less for each fight lost at this level, so a party that keeps losing goes for easier ones.
-    const lvl = lead(st).lvl, nerve = o.nerve - Math.min(3, this.lost.filter((l) => l.lvl >= lvl).length);
-    const danger = (x, z, r = 7.5) => ex.foes.reduce((m, f) => (Math.hypot(f.x - x, f.zz - z) <= r ? Math.max(m, f.level) : m), 0);
-    const shy = (x, z) => this.lost.some((l) => lvl <= l.lvl && (l.zone || 'hollow') === st.zone && Math.hypot(l.x - x, l.z - z) < 12);
+    // the leader has a level more than they had then. `nerve` is how far above what the party fights like is still
+    // fair: not its level but its strength (party.js partyPower: a party in old kit with its points unspent fights as
+    // one some levels under its own). After a beating it is a level less for each fight lost at this level, and two
+    // more from the second, so a party that keeps losing goes for easier ones. Under a careful or fair nerve a pack of
+    // five is left alone until level 8.
+    const lvl = partyPower(st).eff, lost = this.lost.filter((l) => l.lvl >= lead(st).lvl).length;
+    const nerve = o.nerve - Math.min(5, lost + (lost >= 2 ? 2 : 0));
+    const crowd = (x, z) => ex.foes.filter((f) => Math.hypot(f.x - x, f.zz - z) <= 7.5).length;
+    const big = (x, z) => o.nerve <= 2 && lead(st).lvl < 8 && crowd(x, z) >= 5;
+    const danger = (x, z, r = 7.5) => (big(x, z) ? 999 : ex.foes.reduce((m, f) => (Math.hypot(f.x - x, f.zz - z) <= r ? Math.max(m, f.level) : m), 0));
+    const shy = (x, z) => this.lost.some((l) => lead(st).lvl <= l.lvl && (l.zone || 'hollow') === st.zone && Math.hypot(l.x - x, l.z - z) < 12);
     const apart = (f) => this.apart.day === st.day && this.apart.ids.has(f.id);
     // a score to settle: whichever named one the party is now a match for
     const rivals = ex.foes.filter((f) => f.rival && f.level <= lvl + Math.max(1, nerve - 1) && danger(f.x, f.zz) <= lvl + nerve + 1 && !apart(f));

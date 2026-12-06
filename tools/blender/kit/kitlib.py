@@ -109,9 +109,11 @@ class Piece:
         t = bmesh.new(); t.loops.layers.uv.new('UVMap'); return t
 
     # ---- parts ----
-    def box(self, mat, pos, size, bevel=0.0, r=None, taper=None, grain=None, uvscale=1.0, fit=None, lean=None):
-        """A block standing on pos. taper: the top's (x, y) share of the base. lean: the top pushed (dx, dy)."""
+    def box(self, mat, pos, size, bevel=None, r=None, taper=None, grain=None, uvscale=1.0, fit=None, lean=None):
+        """A block standing on pos. taper: the top's (x, y) share of the base. lean: the top pushed (dx, dy).
+        bevel: its edges' chamfer (None: a small one by its size, so every edge catches the light; 0: none)."""
         t = self._new(); sx, sy, sz = size
+        if bevel is None: bevel = 0.0 if min(size) < 0.07 or mat in ('dark', 'water', 'mirror', 'lava') else min(0.035, min(size) * 0.18)
         bmesh.ops.create_cube(t, size=1.0)
         for v in t.verts:
             v.co = Vector((v.co.x * sx, v.co.y * sy, (v.co.z + 0.5) * sz))
@@ -122,8 +124,9 @@ class Piece:
             bmesh.ops.bevel(t, geom=t.edges[:], offset=min(bevel, min(size) * 0.3), segments=1, affect='EDGES', profile=0.5)
         self._commit(t, mat, _xf(pos, r), grain=grain, uvscale=uvscale, fit=fit, smooth=bevel > 0, sharp=50)
 
-    def lathe(self, mat, pos, prof, n=12, r=None, smooth=True, uvscale=1.0, sharp=40, arc=None, squash=1.0, phase=0.0):
-        """A profile [(radius, height)...] turned about z. Flat rings (lids, floors) take the picture from above."""
+    def lathe(self, mat, pos, prof, n=12, r=None, smooth=True, uvscale=1.0, sharp=40, arc=None, squash=1.0, phase=0.0, flute=None, wobble=0.0):
+        """A profile [(radius, height)...] turned about z. Flat rings (lids, floors) take the picture from above.
+        flute: (count, depth) ripples the radius round the turn (a fluted column, dripstone); wobble: noise on the radius."""
         t = self._new(); layer = t.loops.layers.uv.verify()
         spec = MATS[mat]; tw, th = spec['tile'][0] * uvscale, spec['tile'][1] * uvscale
         R = max(p[0] for p in prof); reps = max(1, round(TAU * R / tw))
@@ -131,7 +134,14 @@ class Piece:
         rings = []
         for (rad, z) in prof:
             if rad <= 1e-6: rings.append([t.verts.new((0, 0, z))])
-            else: rings.append([t.verts.new((rad * math.cos(phase + span * i / n), rad * math.sin(phase + span * i / n) * squash, z)) for i in range(cols)])
+            else:
+                ring = []
+                for i in range(cols):
+                    a = phase + span * i / n; rr = rad
+                    if flute: rr *= 1 - flute[1] * 0.5 * (1 + math.cos(flute[0] * a))
+                    if wobble: rr *= 1 + wobble * noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, z * 1.3 + phase)))
+                    ring.append(t.verts.new((rr * math.cos(a), rr * math.sin(a) * squash, z)))
+                rings.append(ring)
         ou = self.rng.random(); ov = self.rng.random(); run = 0.0
         for k in range(len(prof) - 1):
             a, b = rings[k], rings[k + 1]
@@ -197,6 +207,24 @@ class Piece:
                 c += d
             v.co = c
         self._commit(t, mat, _xf(pos, r), uvscale=uvscale, smooth=False)
+
+    def field(self, mat, pos, w, d, fn, nx=16, ny=12, r=None, uvscale=1.0, floor=0.004):
+        """Ground with a shape: a grid w by d whose height at (u, v) in -1..1 is fn(u, v); what lies flat on the floor
+        is left out, so it never fights the ground it stands on."""
+        t = self._new(); g = []
+        for j in range(ny + 1):
+            row = []
+            for i in range(nx + 1):
+                u, v = i / nx * 2 - 1, j / ny * 2 - 1
+                row.append(t.verts.new((u * w / 2, v * d / 2, max(0.0, fn(u, v)))))
+            g.append(row)
+        for j in range(ny):
+            for i in range(nx):
+                q = [g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]]
+                if max(v.co.z for v in q) > floor: t.faces.new(q)
+        loose = [v for v in t.verts if not v.link_faces]
+        bmesh.ops.delete(t, geom=loose, context='VERTS')
+        self._commit(t, mat, _xf(pos, r), uvscale=uvscale, smooth=True, sharp=70)
 
     def arch(self, mat, pos, w, h, th, ow, oh, seg=8, pointed=False, r=None, uvscale=1.0):
         """A wall w wide, h high and th thick with an arched way through it, ow wide and oh high at its crown."""

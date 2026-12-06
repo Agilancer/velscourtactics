@@ -6,7 +6,7 @@ import { CLASSES } from '../data/classes.js';
 import { ZOMBIES } from '../data/enemies.js';
 import { RARITY, TIERS, GEM_GRADES, gemInfo, itemName, itemLines, dustFor, temperCost } from '../data/items.js';
 import { gainXp, addToBag, setBoons, SLOTS, lead } from '../game/party.js';
-import { CAMP, campLevel, campCost, buyCamp, STUDY_AT, studyRank, studyReady, studyDue, study, studyBonus, EXPEDS, expedSlots, expedOf, sendOut, expedDone, expedsDue, expedSpoils, canCombine, combine, salvage, canTemper, temperItem } from '../game/camp.js';
+import { CAMP, campLevel, campCost, buyCamp, STUDY_AT, studyRank, studyReady, studyDue, studyBonus, studyFor, setStudyFor, STUDY_LIFE_MAX, autoCut, EXPEDS, expedSlots, expedOf, sendOut, expedDone, expedsDue, expedSpoils, canCombine, combine, salvage, canTemper, temperItem } from '../game/camp.js';
 import { note } from '../game/chronicle.js';
 import { sfx } from '../core/audio.js';
 import { itemPic, gemPic, goodsPic, roleIcons, ic } from './art.js';
@@ -14,7 +14,7 @@ import { itemPic, gemPic, goodsPic, roleIcons, ic } from './art.js';
 const dot = (n) => (n ? `<i class="dot">${n > 1 ? n : ''}</i>` : '');
 const first = (h) => h.name.split(' ')[0];
 const clock = (secs) => { const m = Math.max(0, Math.ceil(secs / 60)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
-/** What is waiting on the player here: expeditions back, kinds ready to be written up. */
+/** What is waiting on the player here: expeditions back (the bestiary writes itself up). */
 export const campDots = (st) => expedsDue(st) + studyDue(st);
 
 export function drawCamp(ui, b) {
@@ -86,8 +86,10 @@ function expedTab(ui, b) {
 
 function benchTab(ui, b) {
   const st = ui.g.st, lvl = lead(st).lvl;
+  const cut = autoCut(st);
+  if (cut) ui.toast(`${cut} cut${cut > 1 ? 's' : ''} made at the bench.`);
   b.append(el('h4', '', 'Cut gems'));
-  b.append(el('div', 'note', 'Three of a grade make one of the next. A gem set in a piece comes back when the piece is broken down.'));
+  b.append(el('div', 'note', `Three of a grade make one of the next. ${st.opts.keepGems ? 'The bench is keeping them as they come: tap three of a kind to cut them yourself.' : 'The bench cuts them as they come in, up to the best it can.'} A gem set in a piece comes back when the piece is broken down.`));
   const gems = Object.keys(st.gems).filter((k) => st.gems[k] > 0).sort();
   const grid = el('div', 'baggrid satchel');
   for (const k of gems) {
@@ -98,8 +100,8 @@ function benchTab(ui, b) {
     grid.append(c);
   }
   if (gems.length) b.append(grid); else b.append(el('div', 'note', 'No gems yet.'));
-  const all = el('button', 'btn sm' + (gems.some((k) => canCombine(st, k)) ? ' go' : ' off'), 'Cut everything that can be cut');
-  all.onclick = () => { let n = 0; for (let guard = 0; guard < 200; guard++) { const k = Object.keys(st.gems).find((x) => canCombine(st, x)); if (!k) break; combine(st, k); n++; } if (n) { sfx.forge(true); ui.toast(`${n} cut${n > 1 ? 's' : ''} made.`); } ui.draw(); };
+  const all = el('button', 'btn sm' + (st.opts.keepGems ? '' : ' go'), st.opts.keepGems ? 'Keeping them as they come (cut as they come instead)' : 'Cutting as they come (keep them as they are instead)');
+  all.onclick = () => { st.opts.keepGems = !st.opts.keepGems; sfx.ui(); ui.draw(); };
   b.append(all);
 
   b.append(el('h4', '', `Temper <small>${st.dust || 0} dust</small>`));
@@ -117,14 +119,15 @@ function benchTab(ui, b) {
 
 function beastTab(ui, b) {
   const st = ui.g.st;
-  b.append(el('div', 'note', 'Put enough of one kind down and it can be written up: each study is 4% more harm against that kind, for everyone, and a little life besides. Auto-play does the killing; the writing up is yours.'));
+  b.append(el('div', 'note', `Put enough of one kind down and it is written up. What a kind’s studies are for is yours: harm (each study 5% more harm against that kind, for everyone) or life (each study 1% more life for everyone, up to ${STUDY_LIFE_MAX}% from the whole book). Change it whenever you like.`));
   const seen = ZOMBIES.filter((z) => (st.kills?.[z.id] || 0) > 0).sort((a, c) => studyReady(st, c.id) - studyReady(st, a.id) || (st.kills[c.id] || 0) - (st.kills[a.id] || 0));
   if (!seen.length) b.append(el('div', 'note', 'Nothing put down yet.'));
   for (const z of seen) {
     const n = st.kills[z.id] || 0, rank = studyRank(st, z.id), max = rank >= STUDY_AT.length, need = STUDY_AT[rank], ready = studyReady(st, z.id);
-    const row = ui.row(`<b>${esc(z.name)}</b><small>${n} put down · study ${rank} of ${STUDY_AT.length}${rank ? ` · +${studyBonus(st, z.id)}% harm` : ''}</small><span>${esc(z.blurb)}${z.weak?.length ? ` Weak to ${z.weak.join(', ')}.` : ''}${z.resist?.length ? ` Resists ${z.resist.join(', ')}.` : ''}</span>${max ? '' : `<i class="qbar${ready ? ' ready' : ''}"><u style="width:${Math.min(100, 100 * n / need)}%"></u></i>`}`,
-      [[max ? 'Known through' : ready ? 'Write it up' : `${n}/${need}`, () => { if (study(st, z.id)) { setBoons(st); ui.g.fixAll(); sfx.chime?.(); note(st, 'quest', `Wrote up the ${z.name}: study ${rank + 1}.`); } }, !ready]], goodsPic(ic('journal')));
-    if (ready) row.classList.add('new');
+    const forWhat = studyFor(st, z.id);
+    const row = ui.row(`<b>${esc(z.name)}</b><small>${n} put down · study ${rank} of ${STUDY_AT.length}${rank ? (forWhat === 'harm' ? ` · +${studyBonus(st, z.id)}% harm` : ` · +${rank}% life for everyone`) : ''}</small><span>${esc(z.blurb)}${z.weak?.length ? ` Weak to ${z.weak.join(', ')}.` : ''}${z.resist?.length ? ` Resists ${z.resist.join(', ')}.` : ''}</span>${max ? '' : `<i class="qbar${ready ? ' ready' : ''}"><u style="width:${Math.min(100, 100 * n / need)}%"></u></i>`}`,
+      [[forWhat === 'harm' ? 'For harm' : 'For life', () => { setStudyFor(st, z.id, forWhat === 'harm' ? 'life' : 'harm'); setBoons(st); ui.g.fixAll(); sfx.ui(); }]], goodsPic(ic('journal')));
+    if (!max) row.title = `${n} of ${need} for the next study`;
     b.append(row);
   }
 }

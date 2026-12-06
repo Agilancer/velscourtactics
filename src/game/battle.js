@@ -705,10 +705,16 @@ export class Battle {
     const fx = u.x, fz = u.z, fy = u.model.position.y, ty = this.w.y(x, z);
     sfx.jump(ground(this.w, u.x, u.z), this.clinks(u));
     let n = 0;
-    await this.g.tween(0.55, (k) => { u.model.position.set(fx + (x - fx) * k, fy + (ty - fy) * k + Math.sin(Math.PI * k) * 4.5, fz + (z - fz) * k); if (n++ % 2 === 0) this.show.streak(u); });
+    await this.g.tween(0.55, (k) => {
+      const gx = fx + (x - fx) * k, gz = fz + (z - fz) * k;
+      u.model.position.set(gx, fy + (ty - fy) * k + Math.sin(Math.PI * k) * 4.5, gz);
+      if (n++ % 2 === 0) this.show.streak(u);
+      this.show.spell('leapShadow', { g: { x: gx, y: this.w.y(Math.round(gx), Math.round(gz)), z: gz }, k });   // its shadow runs along the ground under it
+    });
     u.x = x; u.z = z; this.place(u);
     sfx.land(ground(this.w, x, z), this.clinks(u));
     this.show.land2(u, L); this.r.fx.shake(0.3);
+    this.show.spell('leapLand', { g: { x, y: ty, z }, el: L?.el || 'earth', s: 1 + (L?.big || 0) * 0.25 });
   }
   // everyone of theirs near the aimed tile dragged in toward it, nearest first
   async drawIn(u, sk, tx, tz) {

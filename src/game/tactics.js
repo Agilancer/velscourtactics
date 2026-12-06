@@ -22,7 +22,10 @@ const first = (u) => u.name.split(' ')[0];
  * Lanchester fashion: (their harm x their life) / (ours x ours). Under one the party should win, with about
  * sqrt(1 - r) of its life left. A mender gives back part of what the party takes, a reach of three or more gets in first.
  * heroes and foes: units (b.units) or bare stats; THREAT_AT below are fitted to tools/pace.mjs outcomes. */
-export const THREAT_AT = [0.18, 0.42, 0.72, 1.05];          // the lines between the five words (see the report on it)
+// the lines between the five words, fitted to 56 fights from level 5 to 160 (even packs, packs of five two levels up,
+// lords, half a tree, kit at level): under 0.35 they all won with four fifths of their life; 0.35-0.8 all won, with
+// about three quarters; 0.8-1.5 lost one in six; 1.5-6 ("Ugly") lost two in five; over 6 lost three in four
+export const THREAT_AT = [0.35, 0.8, 1.5, 6];
 export function threat(heroes, foes) {
   const S = (x) => x.s || x, life = (x) => x.hp || 0;
   const avg = (list, k) => list.reduce((a, x) => a + (S(x)[k] || 0), 0) / Math.max(1, list.length);
@@ -45,12 +48,16 @@ export function threat(heroes, foes) {
   };
   const side = (list, nOpp, def, res) => list.reduce((a, x) => { const s = S(x); return a + turn(x, nOpp, def, res) * (s.spd || 6) * (1 + (s.crit || 0) / 200); }, 0);
   let us = side(heroes, foes.length, avg(foes, 'def'), avg(foes, 'res')), them = side(foes, heroes.length, avg(heroes, 'def'), avg(heroes, 'res'));
+  const perTurn = (list, nOpp, def, res) => list.reduce((a2, x) => a2 + turn(x, nOpp, def, res), 0) / Math.max(1, list.length);
+  const usTurn = perTurn(heroes, foes.length, avg(foes, 'def'), avg(foes, 'res')), themTurn = perTurn(foes, heroes.length, avg(heroes, 'def'), avg(heroes, 'res'));
   // a mender gives back part of what the party takes
   const menders = heroes.filter((x) => x.skills?.some((k) => k.kind === 'heal')).length;
   them *= Math.max(0.65, 1 - 0.07 * menders);
-  const r = (them * foes.reduce((a, x) => a + life(x), 0)) / Math.max(1, us * heroes.reduce((a, x) => a + life(x), 0));
+  // (a lord or a keeper is more than its numbers: its court, its ground, its great blow)
+  const lordly = foes.some((x) => x.lord || x.boss || x.zdef?.lord || x.zdef?.boss || x.kit);
+  const r = (lordly ? 1.6 : 1) * (them * foes.reduce((a, x) => a + life(x), 0)) / Math.max(1, us * heroes.reduce((a, x) => a + life(x), 0));
   const i = THREAT_AT.findIndex((t) => r < t), k = i < 0 ? 4 : i;
-  return { ratio: r, i: k, left: r < 1 ? Math.sqrt(1 - r) : 0, word: ['A formality', 'In hand', 'Even', 'Ugly', 'Grave'][k] };
+  return { ratio: r, i: k, left: r < 1 ? Math.sqrt(1 - r) : 0, word: ['A formality', 'In hand', 'Even', 'Ugly', 'Grave'][k], usTurn, themTurn };
 }
 
 // The weights this unit fights by: its stance under auto-play, bent by the player's call if one stands.

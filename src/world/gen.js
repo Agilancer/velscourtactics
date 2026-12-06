@@ -150,9 +150,13 @@ export function populate(c, o = {}) {
   }
   const want = Math.round((o.packs || 18) * (mod === 'crowded' ? 1.4 : 1)), gap = o.gap || 11, spots = [];
   const ok = o.where || (() => true);
+  // (in a zone of rooms the dead keep to the rooms marked for a fight, a pack or two to each, so the quiet rooms
+  // and the loot between stay quiet)
+  const roomAt = o.rooms ? new Int16Array(N * N).fill(-1) : null, inRoom = new Map();
+  if (roomAt) o.rooms.forEach((R, k) => { if (R.fight) for (const i of R.tiles) roomAt[i] = k; });
   for (let zz = c.z0 + 2; zz <= c.z1 - 2; zz++) for (let x = c.x0 + 2; x <= c.x1 - 2; x++) {
     const i = c.I(x, zz);
-    if (!c.reach[i] || c.block[i] || c.dist[i] < (o.clear || 16) || c.noStand?.has(i) || !ok(x, zz, i)) continue;
+    if (!c.reach[i] || c.block[i] || c.dist[i] < (o.clear || 16) || c.noStand?.has(i) || !ok(x, zz, i) || (roomAt && roomAt[i] < 0)) continue;
     if (c.arena && Math.hypot(x - c.arena.x, zz - c.arena.z) < (c.arena.r || 6) + 7) continue;
     if (c.exits.some((e) => Math.hypot(x - e.x, zz - e.z) < 9) || (c.waystone && Math.hypot(x - c.waystone.x, zz - c.waystone.z) < 8)) continue;
     spots.push([r(), x, zz]);
@@ -162,7 +166,9 @@ export function populate(c, o = {}) {
   for (const [, x, zz] of spots) {
     if (n >= want) break;
     if (c.packs.some((p) => Math.hypot(p.x - x, p.z - zz) < gap)) continue;
-    const i = c.I(x, zz), base = lvlAt(i), main = foes[n % foes.length], swarm = false;
+    const i = c.I(x, zz);
+    if (roomAt) { const k = roomAt[i], R = o.rooms[k]; if ((inRoom.get(k) || 0) >= (R.packs ?? (R.area > 220 ? 2 : 1))) continue; inRoom.set(k, (inRoom.get(k) || 0) + 1); }
+    const base = lvlAt(i), main = foes[n % foes.length], swarm = false;
     const withElite = n % 3 === 2 || mod === 'elite';
     const m = members(x, zz, 2 + Math.floor(r() * 3) + (swarm ? 2 : 0), () => ({ kind: r() < 0.3 ? c.pick(foes) : main, level: Math.max(lo, Math.min(hi, base + (r() < 0.3 ? 1 : 0))) }));
     if (withElite && m.length) { m[0].kind = elite; m[0].level = Math.min(hi, base + 1); m[0].elite = true; }
@@ -214,12 +220,27 @@ export function seal(c) {
     packs: c.packs, props: c.props, places: c.places, start: c.start, lisandraSpot: c.start, crypt: null,
     zone, inst: instOf(zone), look, enclosed: ENCLOSED.has(zone.kind) || !!look.dark, wall: c.wall, wallKind: c.wallKind || null, kit: c.kit, lights: c.lights, exits: c.exits, waystone: c.waystone || null, pois,
     arena: c.arena || null, warps: c.warps, dist: c.dist, far: c.far, bounds: { x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1 },
+    // the layout, for whoever dresses it (world/structures.js, gen_sets.js): the plan's name, its rooms (with what each
+    // is for), doorways and stairs, the spots left along a road for a landmark, a keep's towers and gates, the hidden
+    // rooms, and for every tile of rock how far it is from the nearest floor (wallD: 0 floor, 255 far)
+    plan: c.plan || null, rooms: c.roomList || [], doors: c.doors || [], stairs: c.stairs || [], spots: c.spots || [], towers: c.towers || [], gates: c.gates || [], hidden: c.hidden || [], wallD: wallDist(c),
     I, inMap, inTown: () => false,
     regionAt() { return land; },
     walkable(x, z) { return inMap(x, z) && !block[I(x, z)]; },
     height(x, z) { return inMap(x, z) ? h[I(x, z)] : 0; },
     y(x, z) { return (inMap(x, z) ? h[I(x, z)] : 0) * STEP; },
   };
+}
+// how far each tile of rock is from the nearest floor, in tiles (0 for floor itself, 255 for the far dark)
+function wallDist(c) {
+  const d = new Uint8Array(N * N).fill(255), q = [];
+  for (let z = c.z0; z <= c.z1; z++) for (let x = c.x0; x <= c.x1; x++) { const i = c.I(x, z); if (c.type[i] !== T.VOID && !c.wall[i]) { d[i] = 0; q.push(i); } }
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k], x = i % N, z = (i / N) | 0;
+    if (d[i] >= 254) continue;
+    for (const [dx, dz] of D8) { const X = x + dx, Z = z + dz, j = c.I(X, Z); if (c.inMap(X, Z) && d[j] === 255) { d[j] = d[i] + 1; q.push(j); } }
+  }
+  return d;
 }
 /** A way out: its trigger tiles, where you stand having come in by it, and the thing that marks it. */
 export function addExit(c, def, tiles, spawn, face) {

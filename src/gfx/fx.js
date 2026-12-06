@@ -521,6 +521,8 @@ export class FX {
   // Art painted on the floor (src/gfx/floor.js PAINTERS). el gives a glyph its colours. Returns a handle with end().
   floor(name, at, radius, dur = 2, o = {}) {
     if (o.el && !o.col) { const P = palOf(o.el), h = (n) => '#' + n.toString(16).padStart(6, '0'); o = { ...o, col: h(P.mid), dk: h(P.edge), core: h(P.core) }; }
+    // a sigil lights what is round it as it opens (a warning doesn't)
+    if (name !== 'telegraph' && o.col) this.light(at, parseInt(o.col.slice(1), 16), 2.2, Math.min(isFinite(dur) ? dur : 1.5, 2), 4.5);
     return this.painter.show(name, at, radius, dur, o);
   }
   // A solid mesh, thrown (src/gfx/meshes.js spawnMesh).
@@ -591,8 +593,9 @@ export class FX {
   }
 
   // ---- particles ----
-  glow(o) { return this.add.add(o); }
-  smoke(o) { return this.mix.add(o); }
+  // (pscale: a size for everything spawned while it is set, so what a status gives off reads at the game's camera)
+  glow(o) { if (this.pscale > 1) { o.size = (o.size ?? 0.1) * this.pscale; if (o.size1 != null) o.size1 *= this.pscale; } return this.add.add(o); }
+  smoke(o) { if (this.pscale > 1) { o.size = (o.size ?? 0.1) * this.pscale; if (o.size1 != null) o.size1 *= this.pscale; } return this.mix.add(o); }
   // n particles thrown out from a point
   spray(at, n, o) {
     n = Math.max(n >= 1 ? 1 : 0, Math.round(n * this.budget));

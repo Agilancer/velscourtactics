@@ -295,11 +295,15 @@ export const SPELLS = {
     return hd;
   },
   // a ward: a ball of six-sided panes round them, a band of light climbing it. hit() flares it; end() breaks it.
-  dome(fx, { target, h = 1.5, el = 'arcane', s = 1 }) {
+  // It is a little under a tile across (a ward on each of two neighbours doesn't make one wall of light), bright as it
+  // goes up and faint after (a quarter), flaring again when it is struck. r: its radius, for one round several (show.js).
+  dome(fx, { target, h = 1.5, el = 'arcane', s = 1, r }) {
     let hit = 0;
+    const R = r ?? Math.max(0.42, h * 0.31) * s;
     const hd = fx.attach(target, (dt, q) => {
       hit = Math.max(0, hit - dt * 3);
-      fx.shape('dome', el, { x: q.pos.x, y: q.pos.y + h * 0.5, z: q.pos.z }, h * 0.72 * s * (0.9 + 0.1 * Math.min(1, q.t / 0.25)), { alpha: (0.55 + 0.35 * hit) * q.a, extra: hit, seed: 2 });
+      const flash = q.t < 0.6 ? 1 - q.t / 0.6 : 0;
+      fx.shape('dome', el, { x: q.pos.x, y: q.pos.y + Math.max(R * 0.95, h * 0.45), z: q.pos.z }, R * (0.9 + 0.1 * Math.min(1, q.t / 0.25)), { alpha: (0.25 + 0.55 * flash + 0.45 * hit) * q.a, extra: hit, seed: 2 });
     });
     hd.hit = () => { hit = 1; };
     return hd;
@@ -386,12 +390,14 @@ export const SPELLS = {
   dissolve(fx, { at, g, h = 1.5, el = 'bone', big = false }) {
     const P = palOf(el), base = g || v3(at, -h * 0.5);
     fx.shapeBurst('disc', 'ash', base, 0.4, 0.75 * (big ? 1.5 : 1), 4, { fade: 'late', ease: 2, alpha: 0.8 });
-    fx.timed(0.9, (k, dt, e) => {
+    // (slower and thicker than it was: a burning line, flakes the size of leaves, embers you can see from the camera)
+    fx.timed(1.2, (k, dt, e) => {
       // from the head down: the line it is coming apart at sinks through the body
       const y = base.y + h * (1 - k);
-      fx.every(e, 'ash', 60, dt, () => fx.smoke({ x: base.x + rnd(-0.28, 0.28), y: y + rnd(-0.12, 0.12), z: base.z + rnd(-0.28, 0.28), vx: rnd(-0.3, 0.3) + 0.35, vy: rnd(0.5, 1.5), vz: rnd(-0.3, 0.3), drag: 0.6, life: rnd(0.7, 1.3), size: rnd(0.05, 0.11), size1: 0.02, color: 0x1a1618, alpha: 0.9, cell: CELL.stone, spin: rnd(-6, 6) }));
-      fx.every(e, 'em', 26, dt, () => fx.glow({ x: base.x + rnd(-0.26, 0.26), y: y + rnd(-0.08, 0.08), z: base.z + rnd(-0.26, 0.26), vx: 0.3, vy: rnd(0.6, 1.3), vz: rnd(-0.2, 0.2), life: rnd(0.5, 0.9), size: 0.07, size1: 0.01, color: P.core, color1: P.edge, cell: CELL.glow, flicker: 0.5 }));
-      fx.shape('halo', el, { x: base.x, y, z: base.z }, 0.5, { alpha: 0.5 * (1 - k), extra: 0.4 });
+      fx.every(e, 'ash', 80, dt, () => fx.smoke({ x: base.x + rnd(-0.3, 0.3), y: y + rnd(-0.12, 0.12), z: base.z + rnd(-0.3, 0.3), vx: rnd(-0.3, 0.3) + 0.35, vy: rnd(0.5, 1.5), vz: rnd(-0.3, 0.3), drag: 0.6, life: rnd(0.9, 1.6), size: rnd(0.09, 0.18), size1: 0.03, color: 0x1a1618, alpha: 0.95, cell: CELL.stone, spin: rnd(-6, 6) }));
+      fx.every(e, 'em', 40, dt, () => fx.glow({ x: base.x + rnd(-0.28, 0.28), y: y + rnd(-0.08, 0.08), z: base.z + rnd(-0.28, 0.28), vx: 0.3, vy: rnd(0.6, 1.3), vz: rnd(-0.2, 0.2), life: rnd(0.6, 1.1), size: 0.14, size1: 0.02, color: P.core, color1: P.edge, cell: CELL.glow, flicker: 0.5 }));
+      fx.shape('halo', el, { x: base.x, y, z: base.z }, 0.75, { alpha: 0.9 * (1 - k * 0.7), extra: 0.6 });
+      fx.shape('ring', el, { x: base.x, y, z: base.z }, 0.42, { alpha: 0.8 * (1 - k * 0.6) });
     });
     for (let i = 0; i < fx.n(3); i++) fx.shapeBurst('puff', 'ash', v3(base, h * rnd(0.2, 0.7)), 0.35, 1, rnd(1, 1.5), { extra: 1, fade: 'inout', alpha: 0.6, delay: i * 0.12, vel: { x: 0.25, y: 0.5, z: 0 } });
     later(fx, 0.25, () => SPELLS.soulWisps(fx, { at: v3(base, h * 0.55), n: big ? 4 : 2, el, h }));
@@ -448,6 +454,24 @@ export const SPELLS = {
     fx.light(B, P.mid, 4 * s, dur);
   },
   // a leap: the arc they go through the air on, and what the ground makes of them landing
+  // a leap's shadow on the ground under it, small and dark as it rises, broad as it comes down (call every frame)
+  leapShadow(fx, { g, k }) { const a = Math.sin(Math.PI * k); fx.shape('disc', 'ash', { x: g.x, y: g.y + 0.03, z: g.z }, 0.55 - a * 0.25, { alpha: 0.75 - a * 0.4, style: 3 }); },
+  // where it lands: a ring of dust thrown out, a crack under it
+  leapLand(fx, { g, el = 'earth', s = 1 }) {
+    fx.shapeBurst('ring', el === 'phys' ? 'earth' : el, v3(g, 0.05), 0.2, 1.5 * s, 0.45, { alpha: 0.9 });
+    fx.shapeBurst('crack', 'earth', v3(g, 0.03), 0.4, 0.9 * s, 1.4, { fade: 'late', alpha: 0.8 });
+    fx.dust(v3(g), 14, 1.2 * s);
+  },
+  // a blow being held for its turn: a light that grows on whoever holds it (k: how far it has grown, 0..1)
+  gathering(fx, { target, h = 1.5, el = 'fire' }) {
+    const P = palOf(el), t0 = { t: 0 };
+    return fx.attach(target, (dt, q) => {
+      t0.t += dt; const k = Math.min(1, t0.t / 1.6), at = { x: q.pos.x, y: q.pos.y + h * 0.6, z: q.pos.z };
+      fx.shape('halo', el, at, 0.4 + 0.5 * k + 0.06 * Math.sin(t0.t * 7), { alpha: 0.45 + 0.35 * k });
+      fx.shape('ring', el, { x: q.pos.x, y: q.pos.y + 0.04, z: q.pos.z }, 0.45 + 0.2 * k, { alpha: 0.6 + 0.3 * k });
+      fx.every(q, 'g', 10 + 14 * k, dt, () => { const a = rnd(0, TAU), d = rnd(0.7, 1.1); fx.glow({ x: at.x + Math.cos(a) * d, y: at.y + rnd(-0.6, 0.6), z: at.z + Math.sin(a) * d, home: { x: at.x, y: at.y, z: at.z, swirl: 0.4 }, life: rnd(0.4, 0.6), size: 0.12, size1: 0.03, color: P.core, cell: CELL.glint, fade: 0.2 }); });
+    });
+  },
   leap(fx, { from, to, el = 'phys', s = 1, dur = 0.35 }) {
     const P = palOf(el), A = v3(from), B = v3(to), rib = fx.trail({ color: P.core, color1: P.edge, width: 0.45, life: 0.3, alpha: 0.7 }), p = new THREE.Vector3(), up = Math.max(1.2, A.distanceTo(B) * 0.45);
     fx.dust(A, 6, 0.8); fx.shapeBurst('ring', el, A, 0.2, 0.9, 0.3);

@@ -13,7 +13,7 @@
 // a `mark` is a warning under them, `pullAll` drags, `beam` is a beam, `leap` an arc, `charge` a longer gathering,
 // `echo` a second ring, `execute` a blade from above, `drain` a thread back to whoever drank.
 import * as THREE from 'three';
-import { el, esc } from '../core/util.js';
+import { el, esc, manhattan } from '../core/util.js';
 import { palOf, PAL, CELL } from '../gfx/fx.js';
 import { SPELLS } from '../gfx/spells.js';
 import { STATUS } from '../data/classes.js';
@@ -571,7 +571,8 @@ export class Show {
     if (sk.execute && (d.kill || t.hp <= 0 || frac > 0.5)) this.spell('execute', { at: p, g: this.feet(t), el: L.el === 'phys' ? 'blood' : L.el, s: 1 });
     if (sk.drain && u !== t) this.spell('siphon', { from: p, to: this.at(u), el: L.el === 'phys' ? 'blood' : L.el, dur: 0.7 });
     if (sk.echo && !sk.aoe) this.b.later(() => this.spell('echo', { at: p, el: L.el, s: 0.8 }), 220);
-    if (sk.mark) this.spell('curse', { g: this.feet(t), r: 0.8, el: 'hostile', sigil: 'eye', h: this.height(t), dur: 1.2 });
+    // a mark the party lays is its own colour and shape (a blue-violet cross-hair), never the dead's orange warning
+    if (sk.mark) this.spell('curse', u.side === 'party' ? { g: this.feet(t), r: 0.8, el: 'arcane', sigil: 'star4', h: this.height(t), dur: 1.2 } : { g: this.feet(t), r: 0.8, el: 'hostile', sigil: 'eye', h: this.height(t), dur: 1.2 });
     fx.shake(0.04 + frac * 0.3 + (d.crit ? 0.12 : 0) + Math.min(2, L.big) * 0.05);
     const melee = L.go === 'melee' || L.go === 'thrust';
     if (d.crit) fx.stop(0.1); else if (frac > 0.35) fx.stop(0.06); else if (melee && (L.w ?? 1) >= 2) fx.stop(0.05); else if (melee && L.w === 1 && h === 0) fx.stop(0.025);
@@ -801,6 +802,21 @@ export class Show {
   keep(dt) {
     const b = this.b, fx = this.fx, want = new Set(), held = this.held;
     const hold = (key, make) => { want.add(key); if (!held.has(key)) { const h = this.safe(make); held.set(key, h || { end() {} }); } return held.get(key); };
+    // neighbours under a shield or a ward share one dome round them all, not one each
+    const domed = new Set(), warded = b.units.filter((u) => u.alive && u.model && u.st.some((q) => q.id === 'shield' || q.id === 'ward'));
+    for (const u of warded) {
+      if (domed.has(u)) continue;
+      const group = [u];
+      for (let i = 0; i < group.length; i++) for (const o of warded) if (!group.includes(o) && o.side === u.side && manhattan(o.x, o.z, group[i].x, group[i].z) === 1) group.push(o);
+      if (group.length < 2) continue;
+      for (const o of group) domed.add(o);
+      const ids = group.map((o) => o.id).sort().join('+'), gold = group.some((o) => o.st.some((q) => q.id === 'shield'));
+      const h = hold('dome:' + ids, () => {
+        const obj = new THREE.Object3D(), d = SPELLS.dome(fx, { target: obj, h: 1.6, el: gold ? 'gold' : 'arcane', r: 0.5 + Math.max(...group.map((o) => Math.hypot(o.x - group.reduce((a, q) => a + q.x, 0) / group.length, o.z - group.reduce((a, q) => a + q.z, 0) / group.length))) });
+        return { obj, end: (f) => d.end(f), hit: d.hit };
+      });
+      if (h.obj) { let x = 0, y = 0, z = 0; for (const o of group) { x += o.model.position.x; y += o.model.position.y; z += o.model.position.z; } h.obj.position.set(x / group.length, y / group.length, z / group.length); }
+    }
     for (const u of b.units) {
       if (!u.alive || !u.model) continue;
       const H = this.height(u), m = u.model;
@@ -811,14 +827,16 @@ export class Show {
           case 'wyrm': hold(key, () => SPELLS.burning(fx, { target: m, h: H * 0.7, el: 'fire' })); break;
           case 'shock': hold(key, () => SPELLS.shocked(fx, { target: m, h: H, el: 'storm' })); break;
           case 'root': hold(key, () => SPELLS.tendrils(fx, { target: m, g: this.feet(u), h: H, el: 'shadow', n: 4 })); break;
-          case 'shield': hold(key, () => SPELLS.dome(fx, { target: m, h: H, el: 'gold', s: 1 })); break;
-          case 'ward': hold(key, () => SPELLS.dome(fx, { target: m, h: H, el: 'arcane', s: 0.9 })); break;
+          case 'shield': if (!domed.has(u)) hold(key, () => SPELLS.dome(fx, { target: m, h: H, el: 'gold', s: 1 })); break;
+          case 'ward': if (!domed.has(u)) hold(key, () => SPELLS.dome(fx, { target: m, h: H, el: 'arcane', s: 0.95 })); break;
           case 'stasis': hold(key, () => SPELLS.stasis(fx, { target: m, g: this.feet(u), h: H, el: 'gold' })); break;
           default:
         }
       }
       // one the party could set off a combo on: a ring at its feet in the combo's school, turning (Battle.drawPips)
       if (m.userData.primed) { const pe = m.userData.primedEl || 'gold'; hold(this.key(u, 'primed') + pe, () => { const g = this.feet(u); return fx.shapeBurst('ring', pe, g.clone().add(UP(0.04)), 0.5, 0.62, 0.5, { hold: true, spin: 0.8, alpha: 0.85, follow: m, dy: 0.04 }); }); }
+      // a blow held for its turn (a charge): a light growing on whoever holds it
+      if (u.held?.sk) hold(this.key(u, 'held') + u.held.sk.id, () => SPELLS.gathering(fx, { target: m, h: H, el: this.look(u, u.held.sk).el || 'fire' }));
       // a lord warded by its court (encounter.js: the shield way): a dome that holds while any of them stands
       if (u.bulwark) hold(this.key(u, 'bulwark'), () => SPELLS.dome(fx, { target: m, h: H, el: 'arcane', s: 1.15, bulwark: true }));
       // a lord drawing breath: the ground it will land on, filling as the blow comes
@@ -835,12 +853,13 @@ export class Show {
       const r = Math.max(0.55, ...z.tiles.map((t) => Math.hypot(t.x - cx, t.z - cz) + 0.5)), el = z.el || (z.heal ? 'light' : 'shadow');
       hold('zone:' + z.owner + ':' + z.id, () => (z.heal ? this.zoneOfGrace(this.ground(cx, cz), r, el) : SPELLS.zone(fx, { g: this.ground(cx, cz), r, el })));
     }
-    // a wall wears its school: fire on the fire wall, rime on the ice
+    // a wall wears what it is: flames over the fire, a glint in the ice, the arch's light, the jelly's bubbles
     for (const w of b.walls || []) {
-      const el = (w.el ||= w.mesh?.material?.emissiveIntensity ? schoolOf(w.mesh.material.color.getHex()) : 'earth'); if (el === 'earth') continue;
-      const g = this.ground(w.x, w.z), k = w.mesh ? w.mesh.scale.y : 1;
-      if (el === 'fire') fx.shape('flame', 'fire', g.clone().add(UP(1.1 * k)), 0.9, { w: 0.42, seed: w.x * 3.1 + w.z * 1.7 });
-      else fx.shape('halo', el, g.clone().add(UP(0.6 * k)), 1.0, { alpha: 0.35 + 0.1 * Math.sin(this.t * 2 + w.x) });
+      const g = this.ground(w.x, w.z), k = w.mesh ? w.mesh.scale.y : 1, kind = w.kind || 'earth', sd = w.x * 3.1 + w.z * 1.7;
+      if (kind === 'fire') { fx.shape('flame', 'fire', g.clone().add(UP(0.55 * k)), 1.1 * k, { w: 0.46, seed: sd }); fx.every(w, 'em', 3, dt, () => fx.glow({ x: w.x + (Math.random() - 0.5) * 0.6, y: g.y + 0.3, z: w.z + (Math.random() - 0.5) * 0.6, vy: 1.6, life: 0.8, size: 0.08, size1: 0.02, color: 0xffc070, cell: CELL.glint })); }
+      else if (kind === 'ice') fx.every(w, 'gl', 1.5, dt, () => fx.glow({ x: w.x + (Math.random() - 0.5) * 0.5, y: g.y + 0.3 + Math.random() * 1.1 * k, z: w.z + (Math.random() - 0.5) * 0.5, life: 0.5, size: 0.14, size1: 0.02, color: 0xe8f8ff, cell: CELL.glint, spin: 3 }));
+      else if (kind === 'threshold') { fx.shape('halo', 'holy', g.clone().add(UP(1.1 * k)), 0.9, { alpha: 0.3 + 0.1 * Math.sin(this.t * 2 + w.x) }); fx.every(w, 'mo', 2, dt, () => fx.glow({ x: w.x + (Math.random() - 0.5) * 0.5, y: g.y + 0.2, z: w.z + (Math.random() - 0.5) * 0.5, vy: 0.7, life: 1.2, size: 0.07, color: 0xfff0b0, cell: CELL.glint })); }
+      else if (kind === 'jelly') fx.every(w, 'bb', 1.6, dt, () => fx.glow({ x: w.x + (Math.random() - 0.5) * 0.4, y: g.y + 0.2, z: w.z + (Math.random() - 0.5) * 0.4, vy: 0.5, life: 1.4, size: 0.07, size1: 0.1, color: 0xc8f4ff, cell: CELL.bubble, fade: 0.3 }));
     }
     // end what no longer has a cause (not every frame: nothing here is in a hurry)
     for (const [key, h] of held) if (!want.has(key)) { this.safe(() => h.end?.(key.includes(':wind') ? 0.15 : 0.4)); held.delete(key); }
@@ -852,7 +871,16 @@ export class Show {
     return { end: (f = 0.4) => { rune.end(f); lp.end(f); } };
   }
   // the look of whatever they are under, a few particles a second each
+  // (twice the size they were drawn at, and a soft glow of the status's colour about them now and then: at the game's
+  // camera the old ones were a pixel or two)
   aura(u, dt) {
+    this.fx.pscale = 1.9;
+    try { this.aura1(u, dt); } finally { this.fx.pscale = 1; }
+    const acc = (u.fxAcc ||= {}), p = u.model.position, H = this.height(u), worst = u.st.find((q) => STATUS[q.id]?.bad) || u.st[0];
+    acc.halo = (acc.halo || 0) + dt * 1.6;
+    if (worst && acc.halo >= 1) { acc.halo = 0; this.fx.glow({ x: p.x, y: p.y + H * 0.55, z: p.z, life: 0.9, size: 0.55, size1: 0.8, color: new THREE.Color(STATUS[worst.id]?.color || '#ffffff').getHex(), cell: CELL.glow, fade: 0.5, alpha: 0.35 }); }
+  }
+  aura1(u, dt) {
     const T = this.t, top = this.at(u, 1.12), mid = this.at(u, 0.55), ft = this.feet(u);
     const fx = this.fx, acc = (u.fxAcc ||= {}), p = u.model.position, H = this.height(u);
     const every = (id, rate, fn) => { acc[id] = (acc[id] || 0) + dt * rate; while (acc[id] >= 1) { acc[id]--; fn(); } };
@@ -881,7 +909,7 @@ export class Show {
         case 'fear': fx.shape('glyph', 'shadow', top.add(UP(0.22 + 0.04 * Math.sin(T * 9))), 0.2, { sign: 'eye', alpha: 0.7 + 0.3 * Math.sin(T * 13) }); every('fear', 5, () => fx.smoke({ x: p.x + rr(0.5), y: p.y + H * 0.8, z: p.z + rr(0.5), vy: 0.7, life: 0.7, size: 0.2, size1: 0.4, color: 0x2a1a3a, alpha: 0.5, cell: CELL.smoke })); break;
         case 'silence': fx.shape('glyph', 'ash', top.add(UP(0.2)), 0.19, { sign: 'sound', alpha: 0.8 }); fx.shape('glyph', 'hostile', top, 0.2, { sign: 'cross', turn: 0.785, alpha: 0.75 }); break;
         case 'blind': fx.shape('puff', 'ash', this.at(u, 0.92), 0.42, { extra: 0.85, seed: 3, alpha: 0.8 }); break;
-        case 'mark': fx.shape('mark', 'hostile', ft, 0.62, { mark: 'ring', fill: 0.5 + 0.5 * Math.sin(T * 3) }); fx.shape('glyph', 'hostile', top.add(UP(0.25)), 0.17, { sign: 'eye' }); break;
+        case 'mark': if (u.side === 'foe') { fx.shape('mark', 'arcane', ft, 0.6, { mark: 'cross', fill: 0.6 + 0.4 * Math.sin(T * 3), dir: T * 0.6 }); fx.shape('glyph', 'arcane', top.add(UP(0.25)), 0.17, { sign: 'star4', turn: T }); } else { fx.shape('mark', 'hostile', ft, 0.62, { mark: 'ring', fill: 0.5 + 0.5 * Math.sin(T * 3) }); fx.shape('glyph', 'hostile', top.add(UP(0.25)), 0.17, { sign: 'eye' }); } break;
         case 'thorns': for (let i = 0; i < 3; i++) { const a = T * 2.2 + i * 2.094; fx.shape('glyph', 'earth', { x: p.x + Math.cos(a) * 0.5, y: p.y + H * 0.55 + Math.sin(a * 1.3) * 0.15, z: p.z + Math.sin(a) * 0.5 }, 0.14, { sign: 'star4', turn: a }); } break;
         case 'berserk': fx.shape('tongue', 'blood', ft, H * 0.8, { w: 0.34, seed: 2, alpha: 0.75 }); fx.shape('ring', 'blood', ft, 0.5 + 0.06 * Math.sin(T * 8), { age: 0.4, alpha: 0.7 }); break;
         case 'stealth': every('stealth', 4, () => fx.smoke({ x: p.x + rr(0.6), y: p.y + Math.random() * H * 0.8, z: p.z + rr(0.6), vy: 0.25, life: 1.1, size: 0.3, size1: 0.6, color: 0x14121c, alpha: 0.4, cell: CELL.smoke })); break;

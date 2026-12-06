@@ -90,9 +90,9 @@ class Game {
 
   tween(dur, fn) { return new Promise((res) => this.tweens.push({ t: 0, dur: dur / (this.st?.auto ? 1.6 : 1), fn, res })); }
 
-  /** How fast a fight's clock runs against the real one: 1 at 2x, 0.5 at 1x, and 1 outside a fight. Every wait,
-   * tween, animation and effect in a fight goes by it (Battle.wait and Battle.later for the timers). */
-  get pace() { return this.battle ? this.fightSpeed / 2 : 1; }
+  /** How fast a fight's clock runs against the real one: 1 at 1x (the speed the fights were built at), 2 at 2x, and 1
+   * outside a fight. Every wait, tween, animation and effect in a fight goes by it (Battle.wait and Battle.later). */
+  get pace() { return this.battle ? this.fightSpeed : 1; }
   toggleSpeed() {
     this.fightSpeed = this.fightSpeed === 2 ? 1 : 2; sfx.ui();
     try { localStorage.setItem('vt.pace', String(this.fightSpeed)); } catch { /* no storage */ }

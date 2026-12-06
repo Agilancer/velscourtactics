@@ -3,12 +3,12 @@ import { CLASSES, SPELLS, TREE_SKILLS, BAR_SIZE, findSkill } from '../data/class
 import { WEAPONS, itemStats, makeItem, tierForLevel, itemLevel, setWearers, starterPiece, starterBuild } from '../data/items.js';
 import { shapeSkill, wornRules, augsFree } from '../data/mods.js';
 import { HEROES } from '../data/cast.js';
-import { QUESTS } from '../data/enemies.js';
-import { growth, xpNeed, MAX_LEVEL } from '../data/scale.js';
-import { treeOf, treeSum, startOf, pointsLeft } from '../data/tree.js';
+import { QUESTS, ZOMBIES } from '../data/enemies.js';
+import { growth, xpNeed, MAX_LEVEL, foeLife, foeHarm } from '../data/scale.js';
+import { treeOf, treeSum, startOf, pointsLeft, autoBuild } from '../data/tree.js';
 import { boonSum, ordersOf } from './doctrine.js';
-import { campSum, campDefaults } from './camp.js';
-import { fresh, skillsOpen } from './chronicle.js';
+import { campSum, campDefaults, studyUp, autoCut } from './camp.js';
+import { fresh, skillsOpen, note } from './chronicle.js';
 
 export const PARTY_MAX = 6;
 export const SLOTS = ['weapon', 'armor', 'helm', 'ring1', 'ring2', 'amulet'];
@@ -117,6 +117,41 @@ export function heroStats(h) {
   if (C.resource === 'rage') s.mp = 100;
   return s;
 }
+
+// ---- how strong a party is, for auto-play's choosing of fights (auto.js): each hero against one of the same class and
+// level kept in order (tree spent, Rare kit of the level), and the level at which the dead are as much stronger or
+// weaker as the party is. A party in old kit with its points unspent fights as one some levels under its own. ----
+const REF = new Map();
+const heft = (s) => Math.sqrt(s.hp * Math.max(s.atk, s.mag));
+function refHeft(cls, lvl) {
+  const k = cls + ':' + lvl;
+  if (!REF.has(k)) {
+    const h = { id: 'ref', cls, lvl, equip: {}, spells: [], tree: [startOf(cls)], pts: 0, bar: [], augs: {} };
+    kitFor(h, lvl, 2); autoBuild(h, CLASSES);
+    REF.set(k, heft(heroStats(h)));
+  }
+  return REF.get(k);
+}
+const foeHeft = (L) => Math.sqrt(foeLife(L) * foeHarm(L));
+let POWER = { key: '', v: null };
+/** { lvl: the leader's, share: the party's strength against a party of its levels kept in order, eff: the level it
+ *  fights like (never more than three over its own, nor twenty-five under) }. From level 10, fewer than four in the
+ *  line counts against it. */
+export function partyPower(st) {
+  const hs = partyHeroes(st).filter(Boolean), lvl = lead(st)?.lvl || 1;
+  const key = hs.map((h) => `${h.cls}${h.lvl}:${(h.tree || []).length}:${Object.values(h.equip || {}).map((i) => (i ? i.uid + i.plus + i.tier : '')).join()}`).join('|') + BOON_KEY();
+  if (POWER.key === key) return POWER.v;
+  let share = hs.reduce((a, h) => a + heft(heroStats(h)) / refHeft(h.cls, h.lvl), 0) / Math.max(1, hs.length);
+  if (hs.length < 4 && lvl >= 10) share *= Math.sqrt(hs.length / 4);          // (the first levels are walked short-handed by design)
+  // the level whose dead stand to this level's as the party stands to one kept in order (no more than three over)
+  const want = foeHeft(lvl) * share;
+  let eff = 1;
+  while (eff < Math.min(MAX_LEVEL, lvl + 3) && foeHeft(eff + 1) <= want) eff++;
+  eff = Math.max(eff, lvl - 25);
+  POWER = { key, v: { lvl, share, eff } };
+  return POWER.v;
+}
+const BOON_KEY = () => JSON.stringify(BOON);
 
 export function canEquip(h, it) {
   const C = CLASSES[h.cls];
@@ -229,6 +264,7 @@ export function recruit(st, heroId) {
 }
 
 export function restAll(st) {
+  autoCut(st);
   for (const h of Object.values(st.heroes)) { const s = heroStats(h); h.hp = s.hp; h.mp = CLASSES[h.cls].resource === 'rage' ? 0 : s.mp; }
 }
 
@@ -244,6 +280,9 @@ export const questNeed = (q) => q.recruit || q.need;
 export const questReady = (st, q) => st.quests[q.id]?.state === 'active' && questProgress(st, q) >= questNeed(q);
 export function noteKill(st, zombieId) {
   st.kills[zombieId] = (st.kills[zombieId] || 0) + 1;
+  // (enough of a kind down and it is written up: camp.js, the bestiary)
+  const rank = studyUp(st, zombieId);
+  if (rank) { setBoons(st); const z = ZOMBIES.find((k) => k.id === zombieId); if (z) note(st, 'quest', `The bestiary has the ${z.name} written up: study ${rank}.`); }
   for (const q of QUESTS) {
     const s = st.quests[q.id];
     if (s && s.state === 'active' && q.kill && (q.kill === 'any' || q.kill === zombieId)) s.n++;

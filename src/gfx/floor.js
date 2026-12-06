@@ -287,6 +287,17 @@ export const PAINTERS = {
 export const PAINTER_NAMES = Object.keys(PAINTERS);
 
 /** The plates the painters draw on. show() gives back a handle: { end(fade), o (its options, live), dead }. */
+// a soft round light, white in the middle and nothing at the edge (tinted per sigil)
+let FALL = null;
+function falloff() {
+  if (FALL) return FALL;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d'), g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.45, 'rgba(255,255,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  FALL = new THREE.CanvasTexture(cv); FALL.colorSpace = THREE.SRGBColorSpace;
+  return FALL;
+}
 export class Floor {
   constructor(group, n = 4, size = 512) {
     this.size = size;
@@ -296,7 +307,13 @@ export class Floor {
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat);
       mesh.visible = false; mesh.renderOrder = 5; group.add(mesh);
-      return { cv, ctx: cv.getContext('2d'), tex, mat, mesh, live: null, acc: 1 };
+      // not flat neon: a soft light pooled under the lines, and the lines again a little above the floor, fainter and
+      // a touch smaller, as if the sigil stood up off the stone
+      const under = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ map: falloff(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      under.visible = false; under.renderOrder = 4; group.add(under);
+      const lift = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      lift.visible = false; lift.renderOrder = 6; group.add(lift);
+      return { cv, ctx: cv.getContext('2d'), tex, mat, mesh, under, lift, live: null, acc: 1 };
     });
   }
   // name: a PAINTERS key; at: the ground under its middle; radius: tiles; dur: seconds (Infinity: until end()).
@@ -307,6 +324,11 @@ export class Floor {
     const h = { name, t: 0, dur, o, born: performance.now(), dead: false, out: -1, outDur: 0.35, end(fade = 0.35) { if (this.out < 0) { this.out = 0; this.outDur = fade; } } };
     s.live = h; s.acc = 1;
     s.mesh.position.set(at.x, at.y + 0.05, at.z); s.mesh.scale.set(radius * 2.5, 1, radius * 2.5); s.mesh.visible = true; s.mat.opacity = 0;
+    const flat = name === 'telegraph';           // (a warning stays on the ground: it is a warning, not a light)
+    s.under.visible = s.lift.visible = !flat; s.under.material.opacity = s.lift.material.opacity = 0;
+    s.under.material.color.set(o.col || (name === 'hellfire' ? '#ff8a2a' : name === 'glacier' ? '#8ad8ff' : '#ffe48a'));
+    s.under.position.copy(s.mesh.position); s.under.position.y -= 0.01; s.under.scale.set(radius * 2.9, 1, radius * 2.9);
+    s.lift.position.copy(s.mesh.position); s.lift.position.y += 0.22; s.lift.scale.set(radius * 2.3, 1, radius * 2.3);
     return h;
   }
   update(dt) {
@@ -316,9 +338,11 @@ export class Floor {
       const hold = !isFinite(h.dur), k = hold ? 0 : Math.min(1, h.t / h.dur);
       let env = Math.min(1, h.t / 0.18) * (hold ? 1 : Math.min(1, (1 - k) / 0.25));
       if (h.out >= 0) { h.out += dt; env *= Math.max(0, 1 - h.out / h.outDur); }
-      if (h.dead || k >= 1 || (h.out >= 0 && h.out >= h.outDur)) { h.dead = true; s.live = null; s.mesh.visible = false; continue; }
+      if (h.dead || k >= 1 || (h.out >= 0 && h.out >= h.outDur)) { h.dead = true; s.live = null; s.mesh.visible = s.under.visible = s.lift.visible = false; continue; }
       s.mat.opacity = env * (h.o.alpha ?? 1);
-      if (h.o.follow) { const p = h.o.follow.position || h.o.follow; s.mesh.position.set(p.x, p.y + 0.05, p.z); }
+      s.under.material.opacity = env * (h.o.alpha ?? 1) * (0.42 + 0.08 * Math.sin(h.t * 3));
+      s.lift.material.opacity = env * (h.o.alpha ?? 1) * 0.3;
+      if (h.o.follow) { const p = h.o.follow.position || h.o.follow; s.mesh.position.set(p.x, p.y + 0.05, p.z); s.under.position.set(p.x, p.y + 0.04, p.z); s.lift.position.set(p.x, p.y + 0.27, p.z); }
       s.acc += dt;
       if (s.acc < 1 / 30) continue;      // thirty redraws a second is plenty for something that turns slowly
       s.acc = 0;
@@ -329,5 +353,5 @@ export class Floor {
       s.tex.needsUpdate = true;
     }
   }
-  clear() { for (const s of this.slots) { if (s.live) s.live.dead = true; s.live = null; s.mesh.visible = false; } }
+  clear() { for (const s of this.slots) { if (s.live) s.live.dead = true; s.live = null; s.mesh.visible = s.under.visible = s.lift.visible = false; } }
 }

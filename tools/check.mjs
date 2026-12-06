@@ -27,7 +27,7 @@ console.log('kinds in the woods', ZOMBIES.map((z, k) => `${z.id} ${woods.reduce(
 ZOMBIES.slice(0, HOLLOW_KINDS).forEach((z, k) => ok(z.boss ? !woodKinds.has(k) : woodKinds.has(k), z.boss ? `${z.id} keeps to the crypt` : `${z.id} is in the woods`));
 for (const z of ZOMBIES) {
   for (const s of z.skills) {
-    ok(['phys', 'magic', 'debuff', 'heal', 'buff', 'summon'].includes(s.kind) && (s.kind !== 'debuff' || s.st), `${z.id} ${s.id} is something Battle knows how to do`);
+    ok(['phys', 'magic', 'debuff', 'heal', 'buff', 'summon', 'wall'].includes(s.kind) && (s.kind !== 'debuff' || s.st || s.mark) && (s.kind !== 'wall' || (s.at === 'tile' && s.wall?.n >= 1 && s.wall.turns >= 1)), `${z.id} ${s.id} is something Battle knows how to do`);
     for (const st of [s.st, s.st2]) if (st) ok(STATUS[st[0]], `${z.id} ${s.id} status ${st[0]}`);
     if (s.kind === 'summon') ok(KIND[s.call] != null && !ZOMBIES[KIND[s.call]].lord && !ZOMBIES[KIND[s.call]].boss && s.lvl, `${z.id} ${s.id} calls up one of the dead`);
     if (s.kind === 'heal') ok(s.pow > 0 || s.healPct > 0, `${z.id} ${s.id} mends something`);

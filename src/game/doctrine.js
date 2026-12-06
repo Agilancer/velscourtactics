@@ -50,7 +50,7 @@ export const PURSES = [
 ];
 // How far above the party's level a fight may be before auto-play walks round it. The bolder, the more elites come
 // out to meet you (encounter.js), and the more they leave.
-export const NERVES = [{ id: 0, name: 'Careful', desc: 'Nothing above the party’s level. Few elites.', elite: 0.6 }, { id: 2, name: 'Fair', desc: 'Up to two levels above.', elite: 1 },
+export const NERVES = [{ id: 0, name: 'Careful', desc: 'Nothing above what the party is a match for (its strength, not only its level). Few elites, and no packs of five before level 8.', elite: 0.6 }, { id: 2, name: 'Fair', desc: 'Up to two levels above what the party is a match for. No packs of five before level 8.', elite: 1 },
   { id: 4, name: 'Bold', desc: 'Up to four. It will lose some. More elites, and more relics off them.', elite: 1.4 }, { id: 7, name: 'Reckless', desc: 'Up to seven above. Only for a party kept in good order.', elite: 1.8 }];
 export const RETREATS = [{ id: 0.3, name: 'On their knees', desc: 'Rests under a third of their life.' }, { id: 0.5, name: 'Half spent', desc: 'Rests under half.' }, { id: 0.7, name: 'Scratched', desc: 'Rests under seven tenths. Slow, and nobody dies.' }];
 // What is picked up: anything plainer is broken down for dust where it falls (the camp's bench spends dust).
@@ -101,7 +101,7 @@ export const BOONS = [
   { id: 'keen', name: 'Keen', desc: 'A tenth more Attack and Magic.', add: { atkPct: 10, magPct: 10 } },
   { id: 'fleet', name: 'Fleet', desc: 'Two more Speed: turns come round sooner.', add: { spd: 2 } },
   { id: 'lucky', name: 'Lucky', desc: 'Eight more Crit, for everyone.', add: { crit: 8 } },
-  { id: 'thick', name: 'Thick-skinned', desc: 'Four more Armor and Ward.', add: { def: 4, res: 4 } },
+  { id: 'thick', name: 'Thick-skinned', desc: 'More Armor and Ward: four at level 1, and it grows with every level, as the rest of them do.', add: { def: 4, res: 4 } },
   { id: 'deep', name: 'Deep wells', desc: 'A fifth more mana.', add: { mpPct: 20 } },
   { id: 'thirst', name: 'Red thirst', desc: 'Every blow gives back a twentieth of what it takes.', add: { leech: 5 } },
   { id: 'purse', name: 'A lord’s purse', desc: 'A lord’s purse of gold, now.', gold: 600 },
