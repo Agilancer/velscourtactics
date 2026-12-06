@@ -329,12 +329,12 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
   {
     // glass: dark and smoky, a sheen of the sky running across it in long bands, the light caught in streaks and
     // the crazing of old cracks
-    float gS = texture2D(uNoise, vGP * vec2(0.021, 0.034) + uTime * 0.002).b;
-    float gStreak = smoothstep(0.55, 0.9, texture2D(uNoise, vec2((vGP.x - vGP.y) * 0.05, (vGP.x + vGP.y) * 0.006)).r);
-    float gCraze = 1.0 - smoothstep(0.0, 0.03, abs(texture2D(uNoise, vGP * 0.31 + 0.4).g - 0.5));
-    gC = mix(gC, vec3(dot(gC, vec3(0.33))) * vec3(0.55, 0.62, 0.6), 0.55) * 0.55;
-    totalEmissiveRadiance += vColor.r * (GLASS_SKY * (0.08 + 0.22 * gS) + GLASS_SUN * (gStreak * 0.5 + 0.9 * pow(max(texture2D(uNoise, vGP * 0.9 + uTime * 0.01).a - 0.7, 0.0) * 3.3, 3.0)));
-    gC += vec3(0.05, 0.06, 0.06) * gCraze;
+    float gS = texture2D(uNoise, vGP * 0.017 + uTime * 0.0015).b * 0.7 + texture2D(uNoise, vGP * 0.05).r * 0.3;
+    float gSheen = smoothstep(0.45, 0.85, gS);
+    float gCraze = 1.0 - smoothstep(0.0, 0.025, abs(texture2D(uNoise, vGP * 0.27 + 0.4).g - 0.5));
+    float gGlint = pow(max(texture2D(uNoise, vGP * 1.7 + uTime * 0.004).a * texture2D(uNoise, vGP * 2.3 - uTime * 0.003).r - 0.42, 0.0) * 4.0, 3.0);
+    gC *= 0.6;
+    totalEmissiveRadiance += vColor.r * (GLASS_SKY * (0.03 + 0.2 * gSheen) + GLASS_SUN * (0.6 * gGlint + 0.06 * gCraze));
   }
   #endif
   diffuseColor.rgb *= gC;
@@ -551,7 +551,7 @@ export function buildGround(r, shared) {
   const glass = look.glass != null ? [look.glassSky ?? 0x7890a8, look.glassSun ?? 0xfff0d0] : null;
   const matFor = (key, t, span, mode, extra = {}) => {
     if (mats[key]) return mats[key];
-    const path = typeof t === 'string' ? t : texOf(t);
+    const path = typeof t === 'string' ? t : (mode === 4 && look.sideTex?.[t]) || texOf(t);
     extra.join = JOIN; extra.bg = look.fog ? look.fog[0] : look.sky ?? 0x07060a;
     if (glass && t === look.glass && mode <= 0) extra.glass = glass;
     if (look.dune && look.dune.includes(t) && mode <= 0) extra.dune = look.duneK || 0.5;
