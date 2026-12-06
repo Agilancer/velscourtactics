@@ -430,7 +430,14 @@ export const SPELLS = {
     return hd;
   },
   // a mark that goes off in some turns: a warning in their school, filling as its turns run. set(k), strike(), end()
-  mark(fx, { g, r = 1, el = 'fire', shape = 'circle' }) { return SPELLS.windup(fx, { g, r, el, shape }); },
+  // a mark the party lays on one of them: a turning cross in the arcane blue under it and a small star over its head,
+  // never the orange disc of a wind-up or a landing (those say: something is coming here)
+  mark(fx, { g, r = 1, el = 'arcane', h = 1.5 }) {
+    const m = fx.shapeBurst('mark', el, g, r * 0.6, r * 0.6, 1, { hold: true, mark: 'cross', fill: 0.7 });
+    const s = fx.shapeBurst('glyph', el, v3(g, h + 0.3), 0.17, 0.17, 1, { hold: true, sign: 'star4' });
+    const hd = fx.loop((dt, q) => { if (m.shapeOpts) { m.shapeOpts.fill = 0.6 + 0.4 * Math.sin(q.t * 3); m.shapeOpts.dir = q.t * 0.6; } if (s.shapeOpts) s.shapeOpts.turn = q.t; }, () => { m.end(0.3); s.end(0.3); });
+    return { end(fade) { hd.end(fade); } };
+  },
   // everything round a point dragged to it
   pull(fx, { g, r = 2, el = 'shadow', dur = 0.9 }) {
     const P = palOf(el), c = v3(g, 0.7);

@@ -24,6 +24,10 @@ const WHITE = new THREE.Color(0xffffff);
 // ---- the prop kit ----
 let catalog = null;
 const kitCache = new Map();
+// The kit's pieces carry their pictures inside each file (557 of them, 71 different): one texture per picture name,
+// however many pieces bring it (backdrop.js does the same for its own).
+const kitMaps = new Map();
+const oneMap = (t) => { if (!t?.name) return t; const k = kitMaps.get(t.name); if (k && k !== t) { t.dispose(); t.image?.close?.(); return k; } kitMaps.set(t.name, t); return t; };
 function loadCatalog() {
   return (catalog ||= fetch('assets/props/kit/catalog.json').then((r) => (r.ok ? r.json() : [])).then((list) => new Map(list.map((e) => [e.key, e]))).catch(() => new Map()));
 }
@@ -39,8 +43,8 @@ function loadKit(key) {
     if (!geo.groups.length) geo.addGroup(0, (geo.index || geo.attributes.position).count, 0);
     geo.computeBoundingBox(); geo.computeBoundingSphere(); geo.userData.keep = true;
     const mats = parts.map((o) => {
-      const glow = /glow/.test(o.material.name || '');
-      const m = glow ? new THREE.MeshBasicMaterial({ map: o.material.map, name: o.material.name, fog: false }) : new THREE.MeshLambertMaterial({ map: o.material.map, name: o.material.name, vertexColors: col });
+      const glow = /glow/.test(o.material.name || ''), map = oneMap(o.material.map);
+      const m = glow ? new THREE.MeshBasicMaterial({ map, name: o.material.name, fog: false }) : new THREE.MeshLambertMaterial({ map, name: o.material.name, vertexColors: col });
       m.userData.keep = true; m.userData.glow = glow;
       return m;
     });
@@ -96,9 +100,9 @@ void main() {
   float a = texture2D(uNoise, p + vec2(uTime * 0.005, uTime * 0.003)).r, b = texture2D(uNoise, p * 2.1 - vec2(uTime * 0.008, -uTime * 0.002)).g;
   float c = texture2D(uNoise, p * 0.37 + 0.3 + vec2(0.0, uTime * 0.002)).b, d = texture2D(uNoise, p * 4.7 + vec2(uTime * 0.012, 0.0)).r;
   // the crust: plates where the noise is high, the melt in the seams between them
-  float plate = smoothstep(0.42, 0.62, a * 0.7 + c * 0.45 + d * 0.15), seam = 1.0 - smoothstep(0.0, 0.11, abs(b - 0.5) + plate * 0.08);
-  float heat = clamp((1.0 - plate) * 0.85 + seam * 0.7, 0.0, 1.0);
-  vec3 crust = mix(vec3(0.05, 0.025, 0.02), vec3(0.16, 0.06, 0.035), d);
+  float plate = smoothstep(0.5, 0.7, a * 0.7 + c * 0.4 + d * 0.15), seam = 1.0 - smoothstep(0.0, 0.13, abs(b - 0.5) + plate * 0.06);
+  float heat = clamp((1.0 - plate) * 0.85 + seam * 0.75 + 0.12 * smoothstep(0.55, 0.8, d), 0.0, 1.0);
+  vec3 crust = mix(vec3(0.09, 0.035, 0.022), vec3(0.22, 0.085, 0.04), d);
   vec3 melt = mix(vec3(0.55, 0.09, 0.02), vec3(0.92, 0.38, 0.07), heat * heat);
   vec3 col = mix(crust, melt, heat) * (0.92 + 0.08 * sin(uTime * 1.1 + vP.x * 0.5 + vP.y * 0.35));
   gl_FragColor = vec4(min(col, vec3(0.94, 0.55, 0.22)), 1.0);
@@ -113,13 +117,47 @@ if (aCut.z > -50.0) {
   vec2 d = aCut.xy - uFocus.xz;
   float along = (d.x + d.y) * 0.5, side = abs(d.x - d.y) * 0.5;
   float hide = step(-0.75, along) * step(along, uFocus.w) * step(side, 3.2 + along * 0.25);
+  CAP
   transformed.y = mix(transformed.y, min(transformed.y, aCut.z), hide);
 }`;
-function cutMat(mat, focus) {
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uFocus = focus; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CUT_VERT); };
-  mat.customProgramCacheKey = () => 'wallcut1';
+// (what is cut away leaves its top face up: a cap lit from above, not the sides folded flat; lit materials only)
+const CAP = /* glsl */`
+  #ifndef FLAT_SHADED
+  if (hide > 0.5 && transformed.y > aCut.z + 0.001) vNormal = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+  #endif
+  #ifdef USE_COLOR
+  if (hide > 0.5 && transformed.y > aCut.z + 0.001) vColor.xyz = vec3(0.62, 0.6, 0.58);
+  #endif`;
+// A piece that is not a wall's own mass (a house over its ground storey, a roof, a crenel, a door or chains on the
+// wall's face) is not folded flat when cut: what stands above its cut is simply not drawn (a house loses its roof and
+// upper storeys whole, a roof or a crenel goes), so nothing squashed is left lying on the wall's top.
+// (a house is judged by the nearest point of its plot, aBox its half extents, not by its middle: a deep house is as
+// much in the way at its near end)
+const SHELL_VERT = /* glsl */`
+vCutOff = -1.0;
+if (aCut.z > -50.0) {
+  vec2 d = clamp(uFocus.xz, aCut.xy - aBox, aCut.xy + aBox) - uFocus.xz;
+  float along = (d.x + d.y) * 0.5, side = abs(d.x - d.y) * 0.5;
+  float cy = aCut.z > 2.0 && along < 3.5 ? 0.75 : aCut.z;
+  if (step(-0.75, along) * step(along, uFocus.w) * step(side, 3.2 + along * 0.25) > 0.5) vCutOff = transformed.y - cy;
+}`;
+function cutMat(mat, focus, shell = false) {
+  const lit = !!(mat.isMeshLambertMaterial || mat.isMeshStandardMaterial || mat.isMeshPhongMaterial);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFocus = focus;
+    if (shell) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD + ' attribute vec2 aBox; varying float vCutOff;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SHELL_VERT);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCutOff;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCutOff > 0.0) discard;');
+    } else sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CUT_VERT.replace('CAP', lit ? CAP : ''));
+  };
+  mat.customProgramCacheKey = () => 'wallcut2' + (lit ? 'l' : 'b') + (shell ? 's' : '');
   return mat;
 }
+// (the keys that are a wall's own mass, folded down to a capped stump when cut; the rest are cut as shells)
+const MASS = /^(keep_wall_(straight|corner|end|arrowslit|broken)|keep_tower_(round|square)|crypt_wall_(long|block)|crypt_(niche|ossuary)_wall|fort_wall|cave_)/;
+// (a house's ground storey, in its own frame: what is left of it when it is cut; one close in front of the party is
+// cut to its footings, 0.75, so it hides nobody: any cut over 2 is a storey, read so by SHELL_VERT)
+const STOREY = { city_house_front_a: 2.41, city_house_front_b: 2.55, city_house_front_c: 2.53 };
 // The rock of a cave, painted from three sides by its own slope (no stretched picture on a cliff), banded with
 // strata, and darker the higher it stands over the floor.
 function rockMat(mat) {
@@ -201,7 +239,7 @@ export function buildStructures(r, shared) {
     const skip = new Uint8Array(N * N);       // 1: the kit stands on this tile, nothing of its own is built; 2: only its ground
     const hsh = (x, z, s = 0) => { const v = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
     const cutOf = (i, base, sy) => (dyn ? (lowY[i] - base) / sy : -99);
-    const push = (key, x, y, z, rot, sx, sy, sz, i) => mods.push({ key, x, y, z, rot, sx, sy, sz, cut: dyn && i != null ? [x, z, cutOf(i, y, sy)] : null });
+    const push = (key, x, y, z, rot, sx, sy, sz, i) => mods.push({ key, x, y, z, rot, sx, sy, sz, cut: dyn && i != null ? [x, z, STOREY[key] ?? cutOf(i, y, sy)] : null });
     const SET = under ? (fam === 'fire' ? { key: 'fort_wall', W: 2, H: 3.75, D: 1, pier: ['fort_wall', 0.5], alts: [], arcade: 'fort_colonnade', gear: 'fort_gear' }
       : { key: 'crypt_wall_long', W: 2, H: 2.5, D: 1, pier: ['crypt_wall_block', 1], alts: look.bones || w.zone.biome === 'crypt' ? ['crypt_niche_wall', 'crypt_ossuary_wall'] : ['crypt_niche_wall'], doors: ['crypt_door_wood', 'crypt_door_iron', 'crypt_door_barred'] })
       : { key: 'keep_wall_straight', W: 2, H: 3, D: 0.96, pier: ['keep_wall_corner', 1], alts: ['keep_wall_arrowslit'], crenel: 'keep_wall_crenel', end: 'keep_wall_end' };
@@ -329,6 +367,7 @@ export function buildStructures(r, shared) {
             const cx = alongX ? along : mid, cz = alongX ? mid : along, rot = alongX ? (sgn > 0 ? 0 : Math.PI) : (sgn > 0 ? Math.PI / 2 : -Math.PI / 2);
             const ii = I(Math.round(cx), Math.round(cz));
             push(key, cx, base, cz, rot, hw / nw * 1.04, plot * (0.9 + 0.2 * hsh(along, mid, 13)), d / nd * 1.02, w.inMap(Math.round(cx), Math.round(cz)) ? ii : i0);
+            mods[mods.length - 1].box = alongX ? [hw / 2, d / 2] : [d / 2, hw / 2];
           }
           off++;
         }
@@ -376,17 +415,19 @@ export function buildStructures(r, shared) {
       const side = k === 2 ? 'w' : k >= 3 ? 'k' : 'w';
       const cap = skip[i] === 2 ? 'g' : mass ? 'r' : k >= 3 ? 'kc' : 'c';
       const dk = under && wd ? Math.max(0.16, 1 - Math.max(0, wd[i] - 1) / 7.5) : 1;
-      const ts = (k === 2 ? 0.55 + 0.25 * vnoise(x * 0.8, z * 0.8, 3) : skip[i] === 2 ? 0.35 : tall ? 0.74 : 0.85) * dk;
+      // (under the ground a wall cut low is dark on top, like the rock it stands in, so it is never taken for floor)
+      const ts = (k === 2 ? 0.55 + 0.25 * vnoise(x * 0.8, z * 0.8, 3) : skip[i] === 2 ? 0.35 : tall ? 0.74 : under ? 0.5 : 0.85) * dk;
       const r = mass ? [rough(x0, z0), rough(x0, z1), rough(x1, z1), rough(x1, z0)] : [0, 0, 0, 0], s4 = [0, 1, 2, 3].map((q) => ts * (0.85 + r[q] * 0.5 + (mass ? 0 : 0.15)));
       quad(cap, [[x0, H + r[0], z0], [x0, H + r[1], z1], [x1, H + r[2], z1], [x1, H + r[3], z0]], [[x0 / S, z0 / S], [x0 / S, z1 / S], [x1 / S, z1 / S], [x1 / S, z0 / S]], s4, [0, 1, 0], top4);
       if (skip[i] === 2) continue;
-      // (a low wall's top is edged in pale stone, a coping, so a room's shape reads in the dark)
+      // (a low wall's top is edged in its own stone, a coping, lit like the rest, so a room's shape reads in the dark)
       if (cut && !tall) {
         const E = k === 2 ? 0.06 : 0.12, Y = H + 0.004, open = k === 2 ? (X, Z) => floorAt(X, Z) : (X, Z) => !built[I(X, Z)] || floorAt(X, Z);
-        if (open(x, z - 1)) quad('e', [[x0, Y, z0], [x0, Y, z0 + E], [x1, Y, z0 + E], [x1, Y, z0]], ZUV, [0.75, 0.75, 0.75, 0.75], [0, 1, 0]);
-        if (open(x, z + 1)) quad('e', [[x0, Y, z1 - E], [x0, Y, z1], [x1, Y, z1], [x1, Y, z1 - E]], ZUV, [1, 1, 1, 1], [0, 1, 0]);
-        if (open(x - 1, z)) quad('e', [[x0, Y, z0], [x0, Y, z1], [x0 + E, Y, z1], [x0 + E, Y, z0]], ZUV, [0.75, 0.75, 0.75, 0.75], [0, 1, 0]);
-        if (open(x + 1, z)) quad('e', [[x1 - E, Y, z0], [x1 - E, Y, z1], [x1, Y, z1], [x1, Y, z0]], ZUV, [0.9, 0.9, 0.9, 0.9], [0, 1, 0]);
+        const edge = (pts, s) => quad('e', pts, pts.map((p) => [p[0] / S, p[2] / S]), [s, s, s, s], [0, 1, 0]);
+        if (open(x, z - 1)) edge([[x0, Y, z0], [x0, Y, z0 + E], [x1, Y, z0 + E], [x1, Y, z0]], 0.75);
+        if (open(x, z + 1)) edge([[x0, Y, z1 - E], [x0, Y, z1], [x1, Y, z1], [x1, Y, z1 - E]], 1);
+        if (open(x - 1, z)) edge([[x0, Y, z0], [x0, Y, z1], [x0 + E, Y, z1], [x0 + E, Y, z0]], 0.75);
+        if (open(x + 1, z)) edge([[x1 - E, Y, z0], [x1 - E, Y, z1], [x1, Y, z1], [x1, Y, z0]], 0.9);
       }
       // (a wall's outer face, toward rock that is not built, is the dark side of it: drawn down to its foot, dim)
       // (and where the walls are cut as the party passes, a wall beside one that may drop has its face down to that)
@@ -397,13 +438,16 @@ export function buildStructures(r, shared) {
       if (ex < H - 0.01) { const f = ex < y0 - 1 ? 0.05 : 0.62; quad(side, [[x1, H + r[2], z1], [x1, ex, z1], [x1, ex, z0], [x1, H + r[3], z0]], [[z1 / vs, H / vs], [z1 / vs, ex / vs], [z0 / vs, ex / vs], [z0 / vs, H / vs]], [0.72 * dx * fs, 0.72 * f * dx * fs, 0.72 * f * dx * fs, 0.72 * dx * fs], [1, 0, 0], topF); }
       if (ez < H - 0.01) { const f = ez < y0 - 1 ? 0.05 : 0.62; quad(side, [[x0, H + r[1], z1], [x0, ez, z1], [x1, ez, z1], [x1, H + r[2], z1]], [[x0 / vs, H / vs], [x0 / vs, ez / vs], [x1 / vs, ez / vs], [x1 / vs, H / vs]], [dz * fs, f * dz * fs, f * dz * fs, dz * fs], [0, 0, 1], topF); }
     }
-    const texFor = (key) => (key === 'w' ? wl.tex : key === 'c' ? wl.cap || wl.tex : key === 'r' ? wl.cap || wl.tex : key === 'k' ? cu.tex : key === 'kc' ? cu.cap || cu.tex : key === 'g' ? 'tex/dirt_3_c.webp' : wl.tex);
+    // (the rock between the rooms is rock, not the wall's coursed blocks laid flat: where the look gives no cap of its
+    // own, a fortress's tops are basalt)
+    const capTex = wl.cap || (under && fam === 'fire' ? 'tex/basalt_1_c.webp' : wl.tex);
+    const texFor = (key) => (key === 'w' ? wl.tex : key === 'c' || key === 'e' || key === 'r' ? capTex : key === 'k' ? cu.tex : key === 'kc' ? cu.cap || cu.tex : key === 'g' ? 'tex/dirt_3_c.webp' : wl.tex);
     for (const key in heaps) {
       const h = heaps[key], g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(h.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(h.u, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(h.c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(h.n, 3));
       const tint = key === 'w' || key === 'c' || key === 'r' ? wl.tint : key[0] === 'k' ? cu.tint : null;
-      const mat = key === 'e' ? new THREE.MeshBasicMaterial({ vertexColors: true, color: wl.edge ?? 0x58534a })
+      const mat = key === 'e' ? new THREE.MeshLambertMaterial({ map: r.tex(texFor(key)), vertexColors: true, color: new THREE.Color(wl.tint ?? 0xffffff).multiplyScalar(1.15) })
         : new THREE.MeshLambertMaterial({ map: r.tex(texFor(key)), vertexColors: true, color: key === 'r' ? new THREE.Color(tint ?? 0xffffff).multiplyScalar(0.8) : tint ?? 0xffffff });
       if (dyn) { g.setAttribute('aCut', new THREE.Float32BufferAttribute(h.k, 3)); cutMat(mat, out.focus); }
       const m = new THREE.Mesh(g, mat);
@@ -411,14 +455,16 @@ export function buildStructures(r, shared) {
     }
     // the roofs over the cathedral: a ridge along x, its slopes in roof tiles, the gable ends in the wall's stone
     if (roofs.length) {
-      const P = [], U = [], C = [];
+      const P = [], U = [], C = [], K = [], B = [];
       for (const R of roofs) {
         const zm = (R.z0 + R.z1) / 2, a = [[R.x0, R.y0, R.z0], [R.x1, R.y0, R.z0], [R.x1, R.y1, zm], [R.x0, R.y1, zm]], c2 = [[R.x0, R.y0, R.z1], [R.x0, R.y1, zm], [R.x1, R.y1, zm], [R.x1, R.y0, R.z1]];
-        for (const [q, sh] of [[a, 0.62], [c2, 1]]) for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...q[k]); U.push(q[k][0] / 2, (q[k][1] + q[k][2]) / 2); C.push(sh, sh, sh); }
+        // (a roof goes whole when the walls under it are cut for the camera)
+        for (const [q, sh] of [[a, 0.62], [c2, 1]]) for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...q[k]); U.push(q[k][0] / 2, (q[k][1] + q[k][2]) / 2); C.push(sh, sh, sh); K.push((R.x0 + R.x1) / 2, zm, dyn ? -10 : -99); B.push(0, 0); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: r.tex('tex/roof_1_c.webp'), vertexColors: true, side: THREE.DoubleSide }));
-      land.add(m);
+      g.setAttribute('aCut', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('aBox', new THREE.Float32BufferAttribute(B, 2));
+      const m = new THREE.Mesh(g, cutMat(new THREE.MeshLambertMaterial({ map: r.tex('tex/roof_1_c.webp'), vertexColors: true, side: THREE.DoubleSide }), out.focus, true));
+      m.frustumCulled = false; land.add(m);
     }
     out.wallH = Hh;
     out.wallTint = (key) => { const t = /^keep_tower|^keep_wall|crenel|keep_buttress/.test(key) ? cu.tint ?? toneOf(cu.tex) : /^(crypt|fort)_/.test(key) ? wl.tint ?? toneOf(wl.tex) : null; return t; };
@@ -562,7 +608,7 @@ export function buildStructures(r, shared) {
         const [sx, , sz] = scaleOf(p, pick[1], null);
         shade.push([p.x, p.z, yAt(p.x, p.z), e.size[0] * sx * 1.25 + 0.3, e.size[2] * sz * 1.25 + 0.3, rotOf(p, pick[1])]);
       }
-      const solo = pick[1].own || p.bell || p.hung || p.brought;
+      const solo = pick[1].own || p.own || p.bell || p.hung || p.brought;
       const gk = pick[0] + '|' + JSON.stringify(pick[1]) + (solo ? '|' + groups.size : '');
       if (!groups.has(gk)) groups.set(gk, { key: pick[0], o: pick[1], list: [], solo });
       groups.get(gk).list.push(p);
@@ -588,16 +634,17 @@ export function buildStructures(r, shared) {
     for (const p of mods) { if (!by.has(p.key)) by.set(p.key, []); by.get(p.key).push(p); }
     for (const [key, list] of by) loadKit(key).then((m) => {
       if (!ok() || !m) return;
-      const g = shareGeo(m.geo), ac = new Float32Array(list.length * 3);
+      const g = shareGeo(m.geo), ac = new Float32Array(list.length * 3), ab = new Float32Array(list.length * 2);
       const im = new THREE.InstancedMesh(g, null, list.length);
       list.forEach((p, n) => {
         q.setFromAxisAngle(Y, p.rot);
         im.setMatrixAt(n, m4.compose(at.set(p.x, p.y, p.z), q, sc.set(p.sx, p.sy, p.sz)));
         ac[n * 3] = p.cut ? p.cut[0] : 0; ac[n * 3 + 1] = p.cut ? p.cut[1] : 0; ac[n * 3 + 2] = p.cut ? p.cut[2] : -99;
+        if (p.box) { ab[n * 2] = p.box[0]; ab[n * 2 + 1] = p.box[1]; }
       });
-      g.setAttribute('aCut', new THREE.InstancedBufferAttribute(ac, 3));
-      const tint = out.wallTint?.(key);
-      im.material = m.mats.map((x) => { const c = x.clone(); if (!x.userData.glow) { if (tint != null) c.color.set(tint).lerp(WHITE, 0.3); c.color.multiplyScalar(1.25); } return cutMat(c, out.focus); });
+      g.setAttribute('aCut', new THREE.InstancedBufferAttribute(ac, 3)); g.setAttribute('aBox', new THREE.InstancedBufferAttribute(ab, 2));
+      const tint = out.wallTint?.(key), shell = !MASS.test(key);
+      im.material = m.mats.map((x) => { const c = x.clone(); if (!x.userData.glow) { if (tint != null) c.color.set(tint).lerp(WHITE, 0.3); c.color.multiplyScalar(1.25); } return cutMat(c, out.focus, shell); });
       r.cells.put(cellInstances(im));
     });
   }

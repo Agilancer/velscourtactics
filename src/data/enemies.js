@@ -598,9 +598,14 @@ export function zombieStats(kind, level, d = DIFFS[1]) {
   const z = ZOMBIES[kind], H = foeLife(level), A = foeHarm(level), big = z.lord || z.boss ? 3 : 1;
   // the dead differ by less than their weights say (a giant has more life than a goblin, not six times as much), so
   // that one land's packs are not twice another's at the same level; lords and keepers keep more of theirs
-  // (and past level 100 a lord or keeper takes a quarter longer to put down by 200, as the party's kit runs away)
-  const late = big > 1 ? 1 + 0.25 * Math.max(0, Math.min(1, (level - 100) / 100)) : 1;
-  const k = (v) => v ** (big > 1 ? 0.7 : 0.6), hp = k(z.hp) * late, atk = k(z.atk), def = k(z.def);
+  // and more of their life than of their harm: its court, its ground and its great blow are the rest of its threat
+  // (and from level 80 a lord or keeper takes longer to put down and hits harder, by 200 three fifths
+  // and a third again, as the party's tree and kit run away: without it a kept party walked through the last lords at four fifths
+  // of its life)
+  // (and under level 70 one hits softer, as the party under it is young and its great blow would take half of them)
+  const lateK = Math.max(0, Math.min(1, (level - 80) / 120)), late = big > 1 ? 1 + 0.6 * lateK : 1, lateA = big > 1 ? 1 + 0.3 * lateK : 1;
+  const young = big > 1 ? 0.6 + 0.4 * Math.min(1, (level - 1) / 69) : 1;
+  const k = (v, e = big > 1 ? 0.7 : 0.6) => v ** e, hpW = k(z.hp) * late, hp = hpW * Math.sqrt(young), atk = k(z.atk, big > 1 ? 0.55 : 0.6) * young * lateA, def = k(z.def);
   const rs = {};
   for (const e of z.weak || []) rs[e] = -30;
   for (const e of z.resist || []) rs[e] = 30;
@@ -609,7 +614,7 @@ export function zombieStats(kind, level, d = DIFFS[1]) {
     atk: Math.round(13 * atk * A * d.atk), mag: Math.round(13 * atk * A * d.atk),
     def: Math.round(3.2 * def * H), res: Math.round(1.9 * def * H),
     spd: foeSpeed(z.spd, level), move: z.move, jump: z.jump, crit: 3 + Math.min(12, Math.floor(level / 15)), rs,
-    xp: Math.round(killXp(level) * (0.6 + hp * 0.4) * big * d.xp),
+    xp: Math.round(killXp(level) * (0.6 + hpW * 0.4) * big * d.xp),
   };
 }
 

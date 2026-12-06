@@ -22,10 +22,12 @@ const first = (u) => u.name.split(' ')[0];
  * Lanchester fashion: (their harm x their life) / (ours x ours). Under one the party should win, with about
  * sqrt(1 - r) of its life left. A mender gives back part of what the party takes, a reach of three or more gets in first.
  * heroes and foes: units (b.units) or bare stats; THREAT_AT below are fitted to tools/pace.mjs outcomes. */
-// the lines between the five words, fitted to 56 fights from level 5 to 160 (even packs, packs of five two levels up,
-// lords, half a tree, kit at level): under 0.35 they all won with four fifths of their life; 0.35-0.8 all won, with
-// about three quarters; 0.8-1.5 lost one in six; 1.5-6 ("Ugly") lost two in five; over 6 lost three in four
-export const THREAT_AT = [0.35, 0.8, 1.5, 6];
+// the lines between the five words, fitted again to 186 pace.mjs --match fights from level 1 to 200 on the retuned
+// numbers (even packs and lords for every way of keeping a party, kit thirty levels behind, the untended party at the
+// level auto-play picks for it): under 0.45 they all won; 0.45-0.85 won nineteen in twenty; 0.85-1.45 lost one in
+// five; 1.45-2 ("Ugly") lost two in five; over 2 nearly all lost. (Life left says little: a won fight ends with about
+// seven tenths whatever the word.)
+export const THREAT_AT = [0.45, 0.85, 1.45, 2];
 export function threat(heroes, foes) {
   const S = (x) => x.s || x, life = (x) => x.hp || 0;
   const avg = (list, k) => list.reduce((a, x) => a + (S(x)[k] || 0), 0) / Math.max(1, list.length);

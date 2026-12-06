@@ -161,7 +161,7 @@ export const CLASSES = {
       S('falling_star', 'Falling Star', 8, 13, [2, 6], 1, 'enemy', 'magic', 1.4, { spend: true, el: 'arcane', anim: 'meteor' }, 'She points. It falls. Spends all Alignment: a quarter harder for each point.'),
       S('gravity_well', 'Gravity Well', 12, 14, [2, 5], 2, 'enemy', 'magic', 0.9, { el: 'arcane', pull: 1, st: ['slow', 2, 1], anim: 'wave' }, 'A small heaviness. Everyone round it is drawn in a step, and finds it hard to leave.'),
       S('black_hole', 'Black Hole', 17, 22, [2, 5], 2, 'enemy', 'magic', 1.5, { el: 'arcane', st: ['root', 2, 1], anim: 'wave' }, 'A hole in the night that will not let go.'),
-      S('supernova', 'Supernova', 24, 28, [0, 0], 2, 'self', 'magic', 1.7, { spend: true, el: 'arcane', anim: 'meteor' }, 'A star dies where the Astronomer stands. The Astronomer does not. Spends all Alignment: a quarter harder for each point.'),
+      S('supernova', 'A Star’s Ending', 24, 28, [0, 0], 2, 'self', 'magic', 1.7, { spend: true, el: 'arcane', anim: 'meteor' }, 'A star dies where the Astronomer stands. The Astronomer does not. Spends all Alignment: a quarter harder for each point.'),
     ],
   },
   carrion_witch: {
@@ -391,9 +391,9 @@ const MORE = {
     S('pulsar', 'Pulsar', 55, 20, [1, 7], 0, 'enemy', 'magic', 1.6, { el: 'arcane', shape: 'line', beam: true, anim: 'bolt' }, 'A beam through everything in its line, to the edge of the field.'),
     S('eclipse', 'Eclipse', 70, 20, [1, 5], 2, 'enemy', 'debuff', 0, { st: ['blind', 2, 0.9], st2: ['curse', 2, 0.6], anim: 'wave' }, 'The light goes out over a wide circle. Those in it miss half their blows, and their guard may fail.'),
     S('comet', 'Comet', 88, 26, [2, 7], 1, 'enemy', 'magic', 1.5, { el: 'arcane', charge: 2.2, anim: 'meteor' }, 'Called this turn, it lands the next for more than twice the harm.'),
-    S('singularity', 'Singularity', 108, 30, [2, 5], 1, 'enemy', 'magic', 1.3, { el: 'arcane', pullAll: 3, st: ['root', 1, 1], anim: 'wave' }, 'Everything within three tiles is drawn in to the aimed spot, struck, and held there a turn.'),
-    S('neutron_star', 'Neutron Star', 132, 34, [1, 5], 2, 'enemy', 'magic', 1, { el: 'arcane', zone: { el: 'arcane', turns: 3, r: 2, pow: 0.8, st: ['slow', 2, 1] }, anim: 'meteor' }, 'A small star set over the field for three turns. Whoever starts a turn under it is burned and slowed.'),
-    S('big_bang', 'Big Bang', 160, 50, [0, 0], 3, 'self', 'magic', 2.4, { el: 'arcane', push: 2, cd: 6, anim: 'meteor' }, 'Everything within three tiles is struck and thrown two tiles back.'),
+    S('singularity', 'The Drawing Dark', 108, 30, [2, 5], 1, 'enemy', 'magic', 1.3, { el: 'arcane', pullAll: 3, st: ['root', 1, 1], anim: 'wave' }, 'Everything within three tiles is drawn in to the aimed spot, struck, and held there a turn.'),
+    S('neutron_star', 'The Heavy Star', 132, 34, [1, 5], 2, 'enemy', 'magic', 1, { el: 'arcane', zone: { el: 'arcane', turns: 3, r: 2, pow: 0.8, st: ['slow', 2, 1] }, anim: 'meteor' }, 'A small star set over the field for three turns. Whoever starts a turn under it is burned and slowed.'),
+    S('big_bang', 'First Light', 160, 50, [0, 0], 3, 'self', 'magic', 2.4, { el: 'arcane', push: 2, cd: 6, anim: 'meteor' }, 'Everything within three tiles is struck and thrown two tiles back.'),
   ],
   carrion_witch: [
     S('locust_swarm', 'Locusts', 32, 14, [1, 5], 1, 'enemy', 'magic', 0.8, { el: 'poison', zone: { el: 'poison', turns: 3, r: 1, pow: 0.6, st: ['poison', 3, 1] }, anim: 'wave' }, 'Locusts settle on a patch of ground for three turns. Whoever starts a turn among them is bitten and poisoned.'),

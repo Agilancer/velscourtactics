@@ -47,7 +47,7 @@ class Game {
     this.quests = new Quests(this);   // (the story: game/quests.js, its words data/story.js)
     this.banter = new Banter(this);
     this.hudT = 0;
-    // the fight's speed button: 2x is the pace the fights were built at, 1x half that (remembered, like Sound)
+    // the fight's speed button: 1x is the pace the fights were built at, 2x and 3x quicker (remembered, like Sound)
     this.fightSpeed = 1;
     try { const v = +localStorage.getItem('vt.pace'); if (v === 2 || v === 3) this.fightSpeed = v; } catch { /* no storage: 1x */ }
     // a slow look round the Hollow behind the title

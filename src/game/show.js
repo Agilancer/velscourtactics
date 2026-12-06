@@ -787,9 +787,9 @@ export class Show {
     if (f.word && placed) {
       if (!f.w || this.t - f.born < 0.6) f.w = f.e.firstElementChild?.offsetWidth || f.w || 90;   // (measured while the face may still be loading)
       for (let i = 0; i < 5; i++) {
-        const q = placed.find((o) => Math.abs(o.born - f.born) < 0.5 && Math.abs(o.x - x) < (o.w + f.w) / 2 + 6 && Math.abs(o.y - y) < 22);
+        const q = placed.find((o) => Math.abs(o.born - f.born) < 0.5 && Math.abs(o.x - x) < (o.w + f.w) / 2 + 10 && Math.abs(o.y - y) < 22);
         if (!q) break;
-        if (q.y - 24 >= top) y = q.y - 24; else x = q.x + (x >= q.x ? 1 : -1) * ((q.w + f.w) / 2 + 8);
+        if (q.y - 24 >= top) y = q.y - 24; else x = q.x + (x >= q.x ? 1 : -1) * ((q.w + f.w) / 2 + 12);
       }
       placed.push({ x, y, w: f.w, born: f.born });
     }

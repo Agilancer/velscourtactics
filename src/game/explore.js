@@ -10,6 +10,7 @@ import { lookFor, shieldFor, foeGear } from '../data/gear.js';
 import { CLASSES } from '../data/classes.js';
 import { FOLK, HEROES, LISANDRA_CHAT } from '../data/cast.js';
 import { ZOMBIES, KIND, zombieStats } from '../data/enemies.js';
+import { kindOf } from '../world/zones.js';
 import { heroStats, heroSkills, basicAttack, partyHeroes } from './party.js';
 import { threat } from './tactics.js';
 import { sfx } from '../core/audio.js';
@@ -171,11 +172,21 @@ export class Explore {
     // Hollow's dread is the Hollow's)
     const away = world.inst && world.inst !== 'hollow', pre = away ? world.inst + ':' : '';
     const bold = away ? 0 : Math.floor((st.dread || 0) / 25);
-    world.packs.forEach((p, pi) => p.members.forEach((m, mi) => {
-      const id = `${pre}p${pi}m${mi}`;
-      if (st.slain[id] != null && st.day <= st.slain[id]) return;
-      this.addFoe(id, m.kind, m.level + (p.lord || p.crypt ? 0 : bold), m.x, m.z, pi * 3 + mi, m);
-    }));
+    // (a zone's pack put down and back after a night is not the same pack: its rank and file are drawn again from the
+    // zone's kinds, and about one in five comes back a level or two up; a lord, a boss or the crypt's own do not change)
+    const pool = away ? (world.zone?.foes || []).map(kindOf).filter((k) => ZOMBIES[k]) : [], eliteK = world.zone?.elite ? kindOf(world.zone.elite) : null;
+    const roll = (a, b) => { let h = 2166136261; for (const c of `${a}|${b}|${st.day}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0); };
+    world.packs.forEach((p, pi) => {
+      const back = pool.length && !p.lord && !p.boss && !p.crypt && p.members.some((m, mi) => st.slain[`${pre}p${pi}m${mi}`] != null);
+      const rise = back && roll(world.inst, pi) % 5 === 0 ? 1 + (roll(pi, world.inst) % 2) : 0;
+      p.members.forEach((m, mi) => {
+        const id = `${pre}p${pi}m${mi}`;
+        if (st.slain[id] != null && st.day <= st.slain[id]) return;
+        const elite = m.kind === eliteK;
+        const kind = back && !elite ? pool[roll(id, 'k') % pool.length] : m.kind;
+        this.addFoe(id, kind, m.level + rise + (p.lord || p.crypt ? 0 : bold), m.x, m.z, pi * 3 + mi, kind === m.kind ? m : { ...m, kind });
+      });
+    });
   }
   // One of the dead, standing in the world. One with a score to settle (st.rivals) has its name over its head and
   // the level it has earned.
@@ -188,7 +199,14 @@ export class Explore {
     setSide(model, 'foe');
     model.position.set(x, world.y(x, zz), zz);
     model.rotation.y = Math.random() * 6.28;
+    // (a boss stands half as tall again as the tallest of its zone's dead, a dragon, the crab or the last king twice;
+    // a boss the zone names as a giant is as big as it says)
     if (m?.giant) model.scale.multiplyScalar(m.giant);
+    else if (m?.boss) {
+      const tall = Math.max(1, ...(world.zone?.foes || []).map((k) => ZOMBIES[KIND[k] ?? k]?.scale || 1));
+      const big = /dragon|crab|hydra/.test(z.id) || world.zone?.id === 'seat' ? 2 : 1.5;
+      model.scale.multiplyScalar(Math.max(1, Math.min(2.6, tall * big / (z.scale || 1))));
+    }
     model.add(shadowDisc(0.34 * z.scale));
     if (z.ambush && !rival) setAnim(model, 'dead');             // lurkers lie in the needles
     if (rival) {

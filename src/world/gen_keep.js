@@ -198,6 +198,21 @@ function hold(c, K, X) {
   }
   // (a widening at each turn, where whoever climbs it can stand and look back)
   for (const [x, z] of [[xA, zA], [xB, zB]]) { const hh = c.h[I(x, z)]; rect(x - 5, z - 4, x + 5, z + 4, (X2, Z2) => { const i = I(X2, Z2); if (c.inside(X2, Z2, 1) && !c.wall[i] && !K.isFloor(X2, Z2)) floor(c, X2, Z2, X.ground(X2, Z2), hh); }); }
+  // (the mountain's shoulders between the legs stand only a little over the road beside them, so that whoever
+  // climbs sees the next leg and the gate above, not a cliff)
+  {
+    const dd = new Int16Array(N * N).fill(-1), top = new Int8Array(N * N), q = [], zt = L.z1 + 3;
+    rect(c.x0, zt, c.x1, c.z1, (x, z) => { const i = I(x, z); if (!c.block[i] && !c.wall[i]) { dd[i] = 0; top[i] = c.h[i]; q.push(i); } });
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], x = i % N, z = (i / N) | 0;
+      for (const [dx, dz] of D4) {
+        const X2 = x + dx, Z2 = z + dz, j = I(X2, Z2);
+        if (!c.inside(X2, Z2) || Z2 < zt || c.wall[j]) continue;
+        if (dd[j] < 0) { dd[j] = dd[i] + 1; top[j] = top[i]; q.push(j); } else if (dd[j] === dd[i] + 1) top[j] = Math.max(top[j], top[i]);
+      }
+    }
+    rect(c.x0, zt, c.x1, c.z1, (x, z) => { const i = I(x, z); if (dd[i] > 0 && c.block[i] && c.type[i] === rock) c.h[i] = Math.min(c.h[i], top[i] + 3 + Math.round(dd[i] * 0.7)); });
+  }
   const gate = K.gate(gx0, L.z1 + 1, L.z1 + 2, L.h, { name: 'gate' });
   c.pois.gate = { x: gate.x, z: L.z1 - 2 };
   // a gate and a ramp up from each court to the next
@@ -317,8 +332,8 @@ function island(c, K, X) {
   // a tower with a room in it, reached by a gap in the ring without a door
   const tw = c.towers.filter((t) => t.z < iz).sort((a, b) => a.x - b.x)[c.r() < 0.5 ? 0 : 1];
   if (tw) { const dx = Math.sign(ix - tw.x), dz = Math.sign(iz - tw.z); floor(c, tw.x, tw.z, T.FLOOR, 1); for (let k = 1; k <= 4; k++) { const x = tw.x + dx * k, z = tw.z + (k > 2 ? dz : 0) * (k - 2); if (c.wall[I(x, z)]) floor(c, x, z, T.FLOOR, 1); } c.hidden.push({ x: tw.x, z: tw.z }); c.hiddenAt = { x: tw.x, z: tw.z }; }
-  K.room(W2, 'ward', { packs: 7 });
-  K.room({ x0: c.x0, z0: c.z1 - 22, x1: c.x1, z1: c.z1 }, 'shore', { packs: 3 });
+  K.room(W2, 'ward', { packs: 9 });
+  K.room({ x0: c.x0, z0: c.z1 - 22, x1: c.x1, z1: c.z1 }, 'shore', { packs: 4 });
   c.waystone = { x: ix + 4, z: gz - 4 };
   X.inAt = { x: sx + c.int(-4, 4), z: c.z1, h: 1 }; X.under = under; X.road = { x: sx, z: sz };
 }
@@ -339,7 +354,8 @@ function mesa(c, K, X) {
     const x0 = sd === 0 ? c.cx - (w >> 1) + c.int(-3, 3) : sd > 0 ? c.x1 - 6 - w - c.int(0, 3) : c.x0 + 6 + c.int(0, 3), ledgeD = k === 2 ? c.int(17, 19) : c.int(10, 12), bandD = k === 2 ? 0 : c.int(11, 13);
     const ledge = { x0, x1: x0 + w - 1, z1: zTop, z0: zTop - ledgeD + 1, h: hs[k] };
     const band = { x0, x1: x0 + w - 1, z1: ledge.z0 - 1, z0: ledge.z0 - bandD, h: hs[k] };
-    K.flat(ledge.x0, ledge.z0, ledge.x1, ledge.z1, (x, z) => (vnoise(x * 0.2, z * 0.2, c.seed + 7) > 0.5 ? T.FLAGS : X.ground(x, z)), ledge.h);
+    // (a ledge is worked ground: paving, broken paving, and the mesa's own dust drifted over it)
+    K.flat(ledge.x0, ledge.z0, ledge.x1, ledge.z1, (x, z) => { const v = vnoise(x * 0.2, z * 0.2, c.seed + 7); return v > 0.66 ? X.ground(x, z) : v > 0.4 ? T.FLAGS : T.RUIN; }, ledge.h);
     lv.push({ ledge, band, h: hs[k], end: k % 2 ? -s0 : s0 });
     zTop = band.z0 - 1;
   }
@@ -613,6 +629,6 @@ export function genKeep(zone, seed) {
     return { ...R, tiles, area: tiles.length };
   });
   c.roomList = rooms.map((R) => ({ role: R.role, x0: R.x0, z0: R.z0, x1: R.x1, z1: R.z1, h: R.h ?? null, tiles: R.tiles, area: R.area, fight: !!R.fight, packs: R.packs, door: R.door || null }));
-  populate(c, { packs: zone.packs || 22, gap: 9, clear: 14, rooms: c.roomList.filter((R) => R.tiles.length), where: (x, z, i) => !c.road[i] });
+  populate(c, { packs: zone.packs || 22, gap: 9, clear: 14, atLeast: 19, rooms: c.roomList.filter((R) => R.tiles.length), where: (x, z, i) => !c.road[i] });
   return seal(c);
 }

@@ -161,13 +161,17 @@ export function populate(c, o = {}) {
     if (c.exits.some((e) => Math.hypot(x - e.x, zz - e.z) < 9) || (c.waystone && Math.hypot(x - c.waystone.x, zz - c.waystone.z) < 8)) continue;
     spots.push([r(), x, zz]);
   }
+  // (a place the generator wants minded, a valley's chests, gets the nearest pack first)
+  for (const g of o.guard || []) { let b = null, bd = 8; for (const sp of spots) { const d = Math.hypot(sp[1] - g.x, sp[2] - g.z); if (d < bd) { bd = d; b = sp; } } if (b) b[0] = -1; }
   spots.sort((a, b) => a[0] - b[0]);
+  // (in a zone of rooms, if the rooms' own share leaves the zone short of `atLeast`, the fight rooms take one more
+  // each, then another, so a small zone is not a quiet one)
   let n = 0;
-  for (const [, x, zz] of spots) {
-    if (n >= want) break;
+  for (let extra = 0; extra < (roomAt ? 3 : 1); extra++) for (const [, x, zz] of spots) {
+    if (n >= (extra ? Math.min(want, o.atLeast || 0) : want)) break;
     if (c.packs.some((p) => Math.hypot(p.x - x, p.z - zz) < gap)) continue;
     const i = c.I(x, zz);
-    if (roomAt) { const k = roomAt[i], R = o.rooms[k]; if ((inRoom.get(k) || 0) >= (R.packs ?? (R.area > 220 ? 2 : 1))) continue; inRoom.set(k, (inRoom.get(k) || 0) + 1); }
+    if (roomAt) { const k = roomAt[i], R = o.rooms[k]; if ((inRoom.get(k) || 0) >= (R.packs ?? (R.area > 220 ? 2 : 1)) + extra) continue; inRoom.set(k, (inRoom.get(k) || 0) + 1); }
     const base = lvlAt(i), main = foes[n % foes.length], swarm = false;
     const withElite = n % 3 === 2 || mod === 'elite';
     const m = members(x, zz, 2 + Math.floor(r() * 3) + (swarm ? 2 : 0), () => ({ kind: r() < 0.3 ? c.pick(foes) : main, level: Math.max(lo, Math.min(hi, base + (r() < 0.3 ? 1 : 0))) }));
@@ -188,10 +192,16 @@ export function outland(c, M = 24) {
     const d = Math.max(c.x0 - x, x - c.x1, c.z0 - z, z - c.z1);
     c.block[i] = 1; c.keep[i] = 1; c.type[i] = t; c.h[i] = c.h[j]; c.region[i] = c.region[j];
     if (t === T.WATER || t === T.LAVA || c.road[j]) continue;
-    // (the rock heaves a little higher the further it goes, and the grass by a pass gives way to it)
-    const bump = Math.round(vnoise(x * 0.13, z * 0.13, c.seed + 77) * 5 * Math.min(1, d / 5));
-    if (!c.block[j] && d > 3 + vnoise(x * 0.3, z * 0.3, c.seed + 78) * 4) { c.type[i] = c.outRock ?? t; c.h[i] = c.h[j] + 4 + bump; }
-    else c.h[i] = c.h[j] + (c.block[j] ? bump : 0);
+    // (the land rises away from the edge, in a slope and not a wall, heaving a little higher the further it goes, and
+    // the grass by a pass gives way to rock as it climbs; world/ground.js draws ground outside the edge as one slope)
+    // Past the far edges (north, west) it climbs; past the near ones it falls away, so it never stands between the
+    // camera and the ground that is walked. (world/ground.js fades it into the haze as it goes.)
+    const bump = vnoise(x * 0.13, z * 0.13, c.seed + 77) * 5 * Math.min(1, d / 5);
+    const d0 = 1 + vnoise(x * 0.3, z * 0.3, c.seed + 78) * 3, up = Math.min(1, Math.max(0, (d - d0) / 7)), s = up * up * (3 - 2 * up);
+    const far = Math.max(c.x0 - x, c.z0 - z) >= Math.max(x - c.x1, z - c.z1);
+    const rise = far ? Math.round((c.block[j] ? bump : 4 + bump) * s) : -Math.min(c.h[j], Math.round((2 + bump * 0.6) * s));
+    c.h[i] = c.h[j] + rise;
+    if (!c.block[j] && rise >= 3) c.type[i] = c.outRock ?? t;
   }
 }
 
@@ -222,8 +232,9 @@ export function seal(c) {
     arena: c.arena || null, warps: c.warps, dist: c.dist, far: c.far, bounds: { x0: c.x0, z0: c.z0, x1: c.x1, z1: c.z1 },
     // the layout, for whoever dresses it (world/structures.js, gen_sets.js): the plan's name, its rooms (with what each
     // is for), doorways and stairs, the spots left along a road for a landmark, a keep's towers and gates, the hidden
-    // rooms, marks for what the plan wants along a wall (a niche, a hand), and for every tile of rock how far it is from the nearest floor (wallD: 0 floor, 255 far)
-    plan: c.plan || null, rooms: c.roomList || [], doors: c.doors || [], stairs: c.stairs || [], spots: c.spots || [], towers: c.towers || [], gates: c.gates || [], hidden: c.hidden || [], marks: c.marks || [], wallD: wallDist(c),
+    // rooms, marks for what the plan wants along a wall (a niche, a hand), and for every tile of rock how far it is from the nearest floor (wallD: 0 floor, 255 far);
+    // a plane's or palace's bridges ({ a, b: ends with heights, mid, w, broken }), and a desert's unrounded dune heights (soft: half-steps a tile, NaN where the ground is hard)
+    plan: c.plan || null, rooms: c.roomList || [], doors: c.doors || [], stairs: c.stairs || [], spots: c.spots || [], bridges: c.bridges || [], soft: c.soft || null, towers: c.towers || [], gates: c.gates || [], hidden: c.hidden || [], marks: c.marks || [], wallD: wallDist(c),
     I, inMap, inTown: () => false,
     regionAt() { return land; },
     walkable(x, z) { return inMap(x, z) && !block[I(x, z)]; },

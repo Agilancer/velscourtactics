@@ -9,7 +9,7 @@
 //
 // Auto-play's share is errands() below: Auto.goals hands it what it has found and it adds the world's errands.
 import { N, REGIONS } from '../world/map.js';
-import { ZONES, ZONE, zoneOf, canEnter, whyShut, instFor } from '../world/zones.js';
+import { ZONES, ZONE, zoneOf, canEnter, whyShut, instFor, settleLevels, enterChain } from '../world/zones.js';
 import { buildZone } from '../world/build.js';
 import { Explore } from './explore.js';
 import { sleep } from '../gfx/models.js';
@@ -17,6 +17,7 @@ import { save } from './party.js';
 import { note } from './chronicle.js';
 import { ordersOf } from './doctrine.js';
 import { sfx } from '../core/audio.js';
+import { music } from '../core/music.js';
 
 const levels = (z) => `Levels ${z.level[0]} to ${z.level[1]}`;
 
@@ -31,6 +32,7 @@ export class Travel {
   begin(st) {
     st.zone ||= 'hollow'; st.zones ||= {};
     this.zs('hollow').seen = true; this.zs('hollow').way = true;
+    settleLevels(st);                                       // (the four roads' levels, by the order they were taken)
     try { if (/[?&]open\b/.test(location.search)) st.flags.openAll = true; } catch { /* no address: no flag */ }
     if (st.zone !== (this.g.world.inst || 'hollow')) this.swap(st.zone, { pos: st.pos });
     else { this.g.explore = new Explore(this.g); this.mark(); }
@@ -41,6 +43,7 @@ export class Travel {
   swap(inst, at = {}) {
     const g = this.g, st = g.st, old = g.explore;
     if (old) for (const list of [old.actors, old.npcs, old.foes]) for (const o of list) { sleep(o.model); g.r.units.remove(o.model); }
+    enterChain(st, inst);                                   // (before it is built: its dead take the road's levels)
     const w = buildZone(inst);
     g.world = w; g.r.setWorld(w);
     st.zone = w.inst;
@@ -101,6 +104,8 @@ export class Travel {
     await g.warmUp(8);                                    // (its shaders and pictures got ready behind the veil)
     const z = g.world.zone;
     g.ui.banner(z.name, z.sub);
+    // the first step into a new act: a piece of its song (core/music.js ACTS)
+    if (first && this.away && !ZONES.some((o) => o.id !== z.id && (o.act || 1) >= (z.act || 1) && st.zones[o.id]?.seen)) music.stinger('act', z.act);
     if (first && this.away) { note(st, 'find', `Came to ${z.name}. ${levels(z)}.`); g.ui.chat.line('system', '', `${z.name}. ${levels(z)}.`); }
     save(st);
     await this.fade(0);
@@ -173,6 +178,7 @@ export class Travel {
     if (fit.some((z) => z.id === here)) return here;
     // (the hardest that fits, and of two alike the one this road leads on to)
     const on = ZONE[here]?.next;
+    if (on && fit.some((z) => z.id === on)) return on;      // (a road is walked to its end before another is begun)
     if (fit.length) return fit.reduce((a, z) => (z.level[0] > a.level[0] || (z.level[0] === a.level[0] && z.id === on) ? z : a)).id;
     const under = open.filter((z) => z.level[0] <= lvl || z.id === 'hollow');
     return under.length ? under.reduce((a, z) => (z.level[0] > a.level[0] ? z : a)).id : here;

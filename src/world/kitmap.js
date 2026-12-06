@@ -95,7 +95,7 @@ export function wallKeys(w) {
   }
   if (keep || has.has(3) || has.has(4)) keys.add('keep_wall_straight').add('keep_wall_corner').add('keep_wall_crenel').add('keep_wall_arrowslit').add('keep_wall_end').add('keep_buttress');
   if (has.has(4)) keys.add('keep_tower_round').add('keep_tower_square').add('keep_tower_roof').add('keep_tower_roof_square');
-  if (has.has(5)) keys.add('city_house_front_a').add('city_house_front_b').add('city_house_front_c').add('city_house_ruin_a').add('city_house_ruin_b').add('city_house_ruin_c').add('plane_rose_gable').add('keep_wall_broken');
+  if (has.has(5)) keys.add('city_house_front_a').add('city_house_front_b').add('city_house_front_c').add('plane_rose_gable').add('keep_wall_broken');
   if (has.has(2)) keys.add('cave_stalactite_a').add('cave_stalactite_b');
   return [...keys];
 }
