@@ -118,6 +118,9 @@ if (aCut.z > -50.0) {
 const CAP = /* glsl */`
   #ifndef FLAT_SHADED
   if (hide > 0.5 && transformed.y > aCut.z + 0.001) vNormal = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+  #endif
+  #ifdef USE_COLOR
+  if (hide > 0.5 && transformed.y > aCut.z + 0.001) vColor.xyz = vec3(0.62, 0.6, 0.58);
   #endif`;
 function cutMat(mat, focus) {
   const lit = !!(mat.isMeshLambertMaterial || mat.isMeshStandardMaterial || mat.isMeshPhongMaterial);

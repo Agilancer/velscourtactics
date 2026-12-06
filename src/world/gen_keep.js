@@ -354,7 +354,8 @@ function mesa(c, K, X) {
     const x0 = sd === 0 ? c.cx - (w >> 1) + c.int(-3, 3) : sd > 0 ? c.x1 - 6 - w - c.int(0, 3) : c.x0 + 6 + c.int(0, 3), ledgeD = k === 2 ? c.int(17, 19) : c.int(10, 12), bandD = k === 2 ? 0 : c.int(11, 13);
     const ledge = { x0, x1: x0 + w - 1, z1: zTop, z0: zTop - ledgeD + 1, h: hs[k] };
     const band = { x0, x1: x0 + w - 1, z1: ledge.z0 - 1, z0: ledge.z0 - bandD, h: hs[k] };
-    K.flat(ledge.x0, ledge.z0, ledge.x1, ledge.z1, (x, z) => (vnoise(x * 0.2, z * 0.2, c.seed + 7) > 0.5 ? T.FLAGS : X.ground(x, z)), ledge.h);
+    // (a ledge is worked ground: paving, broken paving, and the mesa's own dust drifted over it)
+    K.flat(ledge.x0, ledge.z0, ledge.x1, ledge.z1, (x, z) => { const v = vnoise(x * 0.2, z * 0.2, c.seed + 7); return v > 0.66 ? X.ground(x, z) : v > 0.4 ? T.FLAGS : T.RUIN; }, ledge.h);
     lv.push({ ledge, band, h: hs[k], end: k % 2 ? -s0 : s0 });
     zTop = band.z0 - 1;
   }

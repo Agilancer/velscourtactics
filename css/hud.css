@@ -339,7 +339,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .mlist { display: flex; align-items: center; gap: 3px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: thin; }
 .mlink { flex: 0 0 auto; color: var(--gold-dk); font-style: normal; }
 .mz { flex: 0 0 auto; position: relative; width: 118px; padding: 4px 7px 5px; border: 1px solid #4a3418; border-radius: 4px; background: rgba(24, 16, 10, .75); color: var(--text); text-align: left; cursor: pointer; }
-.mz b { display: block; font: 700 .74rem var(--font-head); color: var(--gold-lt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mz b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.3em; font: 700 .72rem/1.15 var(--font-head); color: var(--gold-lt); overflow: hidden; }
 .mz small { font-size: .66rem; opacity: .75; }
 .mz .mzi { position: absolute; right: 5px; bottom: 3px; display: flex; gap: 3px; font-size: .72rem; }
 .mz .mzi i { font-style: normal; }
@@ -356,7 +356,7 @@ button { -webkit-tap-highlight-color: transparent; }
 #way.hide { display: block; opacity: 0; }
 #way .wa { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: rgba(12, 9, 7, .78); box-shadow: 0 0 0 1.5px #9fd0ff, 0 0 10px rgba(120, 190, 255, .5); }
 #way .wa::after { content: ''; position: absolute; left: 9px; top: 7px; border: 6px solid transparent; border-right: 0; border-left: 10px solid #9fd0ff; }
-#way span { position: absolute; left: -90px; top: 16px; width: 180px; text-align: center; font: 700 .7rem var(--font-head); color: #cfe6ff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#way span { position: absolute; left: -90px; top: 16px; max-width: 180px; text-align: center; font: 700 .7rem var(--font-head); color: #cfe6ff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #way.quest .wa { box-shadow: 0 0 0 1.5px var(--gold), 0 0 10px rgba(255, 210, 90, .55); } #way.quest .wa::after { border-left-color: var(--gold-lt); } #way.quest span { color: var(--gold-lt); }
 #way.on .wa { top: -34px; } #way.on span { top: -6px; }
 #hud.fight #way, #hud.hide #way { display: none; }

@@ -406,7 +406,8 @@ function genOpen1(zone, seed) {
   // switchbacks, the lake, the valley; each { x, z on the road, at: the patch, kind, side, along } ----
   c.spots = [];
   const near = (x, z, list, d) => list.some((q) => Math.hypot(q.x - x, q.z - z) < d);
-  const patch = (cx, cz, h0) => {
+  const patch = (cx, cz) => {
+    const h0 = c.h[I(cx, cz)];                                           // (level ground: a ledge above the road will do)
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
       const x = cx + dx, z = cz + dz, i = I(x, z);
       if (!c.inside(x, z, 6) || c.block[i] || c.road[i] || c.keep[i] || c.type[i] === T.WATER || c.type[i] === T.LAVA || Math.abs(c.h[i] - h0) > 1) return false;
@@ -417,10 +418,10 @@ function genOpen1(zone, seed) {
   for (const path of [main, ...(arm ? [arm] : [])]) for (let k = 10, n = 0, step = 4; k < path.length - 8; k += step) {
     const [x, z] = path[k], [xa, za] = path[Math.max(0, k - 3)], [xb, zb] = path[Math.min(path.length - 1, k + 3)];
     step = 4;
-    if (near(x, z, avoid, 12) || near(x, z, c.spots, 15)) continue;
+    if (near(x, z, avoid, 11) || near(x, z, c.spots, 15)) continue;
     const L = Math.hypot(xb - xa, zb - za) || 1, px = -(zb - za) / L, pz = (xb - xa) / L;
     let got = null;
-    for (const sd of n % 2 ? [1, -1] : [-1, 1]) { for (const d of [6, 7, 8, 5, 9, 10, 4]) { const cx = Math.round(x + px * sd * d), cz = Math.round(z + pz * sd * d); if (patch(cx, cz, c.h[I(x, z)])) { got = { cx, cz, sd }; break; } } if (got) break; }
+    for (const sd of n % 2 ? [1, -1] : [-1, 1]) { for (const d of [6, 7, 8, 5, 9, 10, 4, 11, 12]) { const cx = Math.round(x + px * sd * d), cz = Math.round(z + pz * sd * d); if (patch(cx, cz)) { got = { cx, cz, sd }; break; } } if (got) break; }
     if (!got) continue;
     disc(got.cx, got.cz, 3, (x2, z2) => { const i = I(x2, z2); if (!c.keep[i] && !c.road[i]) c.keep[i] = 6; });
     c.spots.push({ x, z, at: { x: got.cx, z: got.cz }, kind: n % 2 ? 'cluster' : 'landmark', side: got.sd, along: +along(x, z).toFixed(2) });

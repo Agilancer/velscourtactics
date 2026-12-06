@@ -708,7 +708,7 @@ export class Renderer {
           : (p, s) => { const t = 0.92 * (0.55 + 0.45 * clamp((p.h - 1.2) / 2.4, 0, 1)) / side; s.set(t, p.h / z.y, t); });
       });
     }
-    for (const p of w.places) { const l = label(p.name, { size: 40, color: '#ffe2a0' }); l.position.set(p.cx, 4.6, p.cz); land.add(l); }
+    for (const p of w.places) { const l = label(p.name, { size: 40, color: '#ffe2a0' }); l.position.set(p.cx, w.y(Math.round(p.cx), Math.round(p.cz)) + 3.4, p.cz); land.add(l); }
   }
 
   // ---- the old crypt: catacomb stone and bone from bm, built in simple shapes ----

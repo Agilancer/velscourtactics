@@ -167,6 +167,11 @@ const TALL = new Set(['coast_lighthouse_ruin', 'coast_ship_wreck', 'coast_belfry
   'desert_arch', 'desert_statue_feet', 'plane_rose_gable', 'plane_cathedral_arch', 'city_house_front_a', 'city_house_ruin_b', 'fort_crucible', 'volc_charred_frame']);
 function finish(S) {
   const { w, I } = S, walled = ['under', 'built'].includes(placeOf(w)) && w.zone.kind !== 'cave';
+  // (each way out looks like what it is: a gate is a gate, unless the place's own gatehouse stands over it)
+  for (const e of w.exits) {
+    const near = w.kit.filter((p) => Math.hypot(p.x - e.x, p.z - e.z) < 5);
+    for (const p of near) if (/^exit_/.test(p.k) && p.k !== 'exit_' + e.via) { if (near.some((q) => q.k === 'portcullis')) p.hide = true; else { if (p.solid !== false) S.free(Math.round(p.x), Math.round(p.z)); Object.assign(p, { k: 'exit_' + e.via, x: e.x, z: e.z, solid: false, turn: undefined, ...(e.face ? { face: e.face } : {}) }); } }
+  }
   for (const p of w.kit) {
     if (TALL.has(p.k)) p.own = 1;
     if (!walled || (p.k !== 'torch' && p.k !== 'lamp') || p.face || p.wall) continue;
@@ -558,6 +563,7 @@ const SETS = {
     if (!e) return;
     const [fx, fz] = e.face || [0, 1], px = Math.abs(fz), pz = Math.abs(fx), rot = Math.atan2(fx, fz);
     P.x = Math.round(e.x - fx * 3); P.z = Math.round(e.z - fz * 3);
+    for (const pl of S.w.places || []) if (pl.name === P.name) { pl.cx = P.x; pl.cz = P.z; }
     S.w.kit.push({ k: 'desert_arch', x: e.x + fx * 0.6, z: e.z + fz * 0.6, rot: rot + Math.PI, s: 1.35, solid: false, own: 1 });
     for (const s of [-1, 1]) {
       S.put('desert_column_buried', e.x - fx * 2 + px * s * 4.2, e.z - fz * 2 + pz * s * 4.2, { rot: rot + s * 0.4, soft: true });

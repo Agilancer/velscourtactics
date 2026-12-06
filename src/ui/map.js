@@ -85,7 +85,11 @@ export class Wayfinder {
     const g = this.ui.g, st = g.st, L = g.explore?.leader;
     const show = !!st && !!L && !g.battle && g.mode === 'explore' && !this.ui.isOpen() && !st.opts?.noWay;
     if (L && st && (this.seeT -= dt) <= 0) { this.seeT = 0.5; seeAround(st, g.world, L.x, L.z); }
-    if ((this.t -= dt) <= 0) { this.t = 0.3; this.goal = show ? wanted(g) : null; }
+    if ((this.t -= dt) <= 0) {
+      this.t = 0.3; this.goal = show ? wanted(g) : null;
+      // the d-pad and the buttons in the corners: the arrow keeps off them
+      this.keep = ['#pad', '#btns'].map((q) => document.querySelector(q)?.getBoundingClientRect()).filter((r) => r && r.width > 0);
+    }
     const p = this.goal;
     if (!show || !p) { this.box.classList.add('hide'); return; }
     const r = g.r, a = r.project(L.x, g.world.y(L.x, L.z) + 1, L.z), b = r.project(p.x, g.world.y(Math.round(p.x), Math.round(p.z)) + 0.5, p.z);
@@ -101,12 +105,15 @@ export class Wayfinder {
       const k = Math.min(dx > 0 ? (W - m - a.x) / dx : dx < 0 ? (m - a.x) / dx : 1e9, dy > 0 ? (H - bot - a.y) / dy : dy < 0 ? (top - a.y) / dy : 1e9);
       x = a.x + dx * k; y = a.y + dy * k;
     }
+    for (const R of this.keep || []) if (x > R.left - 24 && x < R.right + 24 && y > R.top - 24 && y < R.bottom + 24) y = R.top - 30;
     this.box.classList.remove('hide');
     this.box.classList.toggle('quest', !!p.quest); this.box.classList.toggle('on', on);
     this.box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     this.box.firstChild.style.transform = `rotate(${on ? 90 : ang * 180 / Math.PI}deg)`;
     const label = (p.way ? 'To ' : '') + p.name;
-    if (label !== this.label) { this.label = label; this.box.lastChild.textContent = label; }
+    const sp = this.box.lastChild;
+    if (label !== this.label) { this.label = label; sp.textContent = label; this.lw = sp.offsetWidth || 120; }
+    sp.style.left = Math.round(Math.min(Math.max(-this.lw / 2, 6 - x), W - 6 - x - this.lw)) + 'px';
   }
 }
 
@@ -189,7 +196,7 @@ function drawZone(g, cv, wrap) {
     if (t === T.VOID && !w.wall?.[i]) continue;
     let [r, gg, bb] = w.wall?.[i] ? [40, 38, 42] : hex(t);
     const k = (0.78 + Math.min(w.h[i], 12) * 0.035) * (w.block[i] && !w.reach?.[i] ? 0.72 : 1) * (w.road?.[i] ? 1.08 : 1);
-    if (!seen(f, x, z)) { r = 18; gg = 16; bb = 20; }
+    if (!seen(f, x, z)) { img.data.set([20, 18, 22, 255], o); continue; }   // only the shape of the land where nobody has been
     img.data[o] = Math.min(255, r * k); img.data[o + 1] = Math.min(255, gg * k); img.data[o + 2] = Math.min(255, bb * k); img.data[o + 3] = 255;
   }
   sx.putImageData(img, 0, 0);

@@ -2,7 +2,8 @@
 //
 // Beds, everywhere about you, mixed by where you are: in the Hollow a calm wind and its birds; in the
 // pines the wind in the trees and fewer birds; far out where the pines go black the wind and the
-// night's insects, and no birds at all. A fight hushes them a little.
+// night's insects, and no birds at all. Out on the roads each look has its own (the coast's surf, a
+// keep's rooms at night, the vaults' drowned rain, the wind on the peaks). A fight hushes them a little.
 //
 // And sounds from a place, heard from where they are (louder near, to the side they're on on screen):
 // the Proud Anvil's forge, the Last Toll's hearth, Moss Cottage's chimney, the lantern by the bounty
@@ -21,16 +22,43 @@ const BEDS = {
   hollow: [['wind_calm', 0.4], ['birds', 0.55], ['wind_forest', 0.12]],
   pines: [['wind_forest', 0.7], ['birds', 0.42], ['wind_calm', 0.12]],
   deep: [['wind_forest', 0.8], ['night', 0.7], ['wind_calm', 0.2]],
-  // the zones' (world/looks.js `bed`)
-  heights: [['wind_calm', 0.85], ['wind_forest', 0.25]],
-  waste: [['wind_calm', 0.7], ['cicadas', 0.2]],
-  fire: [['wind_calm', 0.4], ['fire_big', 0.3]],
-  sea: [['sea', 0.75], ['wind_calm', 0.4], ['rain_calm', 0.3]],
-  cave: [['cave_dark', 0.7], ['cave_drips', 0.35]],
-  drips: [['cave_drips', 0.65], ['grotto_stream', 0.35], ['cave_dark', 0.3]],
+  // the zones', one for each look (world/looks.js `bed`, the look's own name)
+  temperate: [['forest_day', 0.6], ['wind_calm', 0.3], ['birds', 0.15]],                 // the King's Road
+  alpine: [['wind_calm', 0.85], ['wind_forest', 0.3]],                                   // Frostgate
+  peak: [['wind_forest', 0.75], ['wind_calm', 0.7]],                                     // the Skyreach: the wind up high
+  highland: [['wind_calm', 0.7], ['stream', 0.22], ['birds', 0.12]],
+  caldera: [['fire_big', 0.45], ['cave_deep', 0.35], ['wind_calm', 0.35]],               // the mountain's fire under you
+  volcanic: [['wind_calm', 0.55], ['fire_big', 0.3], ['cave_deep', 0.15]],
+  dunes: [['wind_calm', 0.75], ['cicadas', 0.15]],                                       // the Glass Sea
+  coast: [['beach', 0.7], ['sea', 0.35], ['wind_calm', 0.35]],                           // the Tidewrack
+  deadwood: [['forest_night', 0.65], ['wind_forest', 0.3]],                              // the Greywood
+  downs: [['wind_calm', 0.7], ['night', 0.4]],
+  blasted: [['wind_calm', 0.8], ['fire_medium', 0.15], ['rain_calm', 0.15]],              // the Marches
+  warren: [['cave', 0.6], ['cave_drips', 0.3]],
+  icecave: [['cave_drips', 0.6], ['cave_dark', 0.4], ['waterfall_calm', 0.15]],          // the Deeps, the frozen falls
+  fungal: [['cave_drips', 0.5], ['grotto_stream', 0.35], ['cave', 0.3]],
+  sandcrypt: [['cave_deep', 0.6], ['wind_calm', 0.25], ['torch', 0.15]],
+  vault: [['cave_rain', 0.55], ['cave_drips', 0.35], ['grotto_stream', 0.2]],             // the Drowned Vaults
+  sewer: [['stream', 0.5], ['cave_drips', 0.45], ['cave_deep', 0.3]],
   crypt: [['cave_deep', 0.65], ['torch', 0.2]],
+  playhouse: [['inside_night', 0.55], ['cave_deep', 0.25]],
+  lastdoor: [['cave_deep', 0.6], ['cave_dark', 0.35]],
+  fort: [['wind_calm', 0.5], ['torch', 0.3], ['inside_night', 0.2]],
   forge: [['fire_big', 0.5], ['cave_deep', 0.45]],
-  void: [['cave_deep', 0.5], ['wind_calm', 0.3]],
+  underfort: [['cave', 0.5], ['torch', 0.25], ['cave_drips', 0.2]],
+  keep_cold: [['wind_calm', 0.7], ['inside_night', 0.25], ['torch', 0.15]],
+  keep_fen: [['rain_calm', 0.45], ['night', 0.45], ['wind_forest', 0.2]],
+  keep_salt: [['wind_calm', 0.7], ['cicadas', 0.12], ['torch', 0.2]],
+  redcourt: [['inside_night_storm', 0.5], ['fire_medium', 0.25]],
+  seat: [['inside_night_storm', 0.35], ['cave_deep', 0.45]],
+  city: [['wind_calm', 0.5], ['inside_night', 0.3], ['rain_calm', 0.2]],                 // Carrowmere, its doors open
+  threshold: [['cave_deep', 0.5], ['wind_calm', 0.3]],
+  rift: [['sea_storm', 0.4], ['cave_deep', 0.35]],                                       // the Mourning Rift
+  ashen: [['wind_calm', 0.6], ['fire_big', 0.3]],
+  mirror: [['cave_drips', 0.4], ['grotto_stream', 0.3], ['wind_calm', 0.2]],             // the Still Water
+  star: [['cave_deep', 0.5], ['wind_calm', 0.35], ['night', 0.15]],                      // the Hollow Star
+  winter: [['wind_forest', 0.8], ['wind_calm', 0.6]],                                    // the Long Winter
+  delve: [['cave_dark', 0.6], ['cave_deep', 0.5], ['cave_drips', 0.2]],                  // the Long Dark
 };
 // the fires about the Hollow: [loop, level, how far it's heard (tiles)], by building (or 'board')
 const FIRES = { forge: ['fire_big', 0.85, 13], inn: ['fire_medium', 0.8, 10], cottage: ['fire_small', 0.7, 8], board: ['torch', 0.55, 7] };

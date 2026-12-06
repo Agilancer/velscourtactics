@@ -9,8 +9,13 @@
 //    the deep pines where the brutes are (the dark ones), a track at a time with a quiet between,
 //    crossfading when you go somewhere else. A fight brings in the action tracks over it (the place's
 //    own track waits, and picks up where it left off when the fight is done).
+//  - Out on the roads, a set for each act and kind of place (a look's `set`, world/looks.js): the four
+//    roads' open ground, their keeps and forts, the ground under them, the Middle Kingdoms' fields, its
+//    city, the planes, the last door and the Seat, the Long Dark. The pack has twenty tracks; four more
+//    (the stone rooms, the hymn, the empty school) came from Velscour's, brought down to the pack's level.
 //  - Stingers (the pack's Fx): someone joins you (found), a fight lost (fell), a fight won or a bounty
-//    paid (triumph).
+//    paid (triumph). And crossing into a new act (travel.js, the first time): a piece of a song that
+//    belongs to it, faded out after a few bars.
 //
 // The tracks stream through <audio> players into the music's line (none is decoded whole); only the
 // title's song is decoded, for its timing, and let go once the game has begun.
@@ -21,14 +26,33 @@ export const TITLE_SONG = DIR + 'title_frozen_hearts.mp3';
 export const INTRO_SONG = DIR + 'intro_cursed_citadel.mp3';
 const T = (k, n) => Array.from({ length: n }, (_, i) => `${k}_${i + 1}`);
 // where each of the pack's tracks plays
+const odd = (k, n) => T(k, n).filter((_, i) => i % 2 === 0), even = (k, n) => T(k, n).filter((_, i) => i % 2 === 1);
+const STONE = ['stone_room_reverberation', 'stone_room_reverberation_2'];
 export const SETS = {
   hollow: T('light', 5),        // Herrington Hollow
   pines: T('ambient', 10),      // the pines round it
   deep: T('dark', 5),           // far out, where the pines go black
+  // the roads (a look's `set`)
+  roads: [...odd('ambient', 10), 'dark_2'],                    // act 2's open ground: the passes, the glass, the coast, the ember road
+  hold: ['dark_1', 'dark_3', 'dark_5', STONE[1]],              // keeps and forts, wherever they stand
+  under: [STONE[0], 'dark_2', 'dark_4'],                       // caves, crypts, vaults, sewers: the ground under the roads
+  kingdoms: even('ambient', 10),                               // act 3's fields, woods and downs
+  city: ['empty_school', 'ambient_4', 'dark_3'],               // Carrowmere
+  planes: ['hymn_of_the_abyss', 'dark_5', 'ambient_9', 'dark_3'],   // act 4, through the door
+  end: ['hymn_of_the_abyss', STONE[1], 'dark_1'],              // act 5: the last door, the Seat
+  longdark: [...STONE, 'dark_4'],                              // act 6, the floors without end
 };
 const COMBAT = T('action', 5);
 export const STINGERS = { found: 'fx_1', fell: 'fx_2', triumph: 'fx_3' };
 const STING_LEN = { found: 11, fell: 3.5, triumph: 7 };
+// crossing into a new act: [track, from (s), how long (s), level], faded out over its last few seconds
+const ACTS = {
+  2: ['intro_cursed_citadel', 0, 14, 0.85],      // the opening's song again, as the Hollow is left
+  3: ['title_frozen_hearts', 10, 15, 0.6],       // the title's, as the Middle Kingdoms open
+  4: ['hymn_of_the_abyss', 6, 16, 1],
+  5: ['hymn_of_the_abyss', 118, 16, 1],
+  6: [STONE[0], 2, 14, 1],
+};
 const LEVEL = { title: 0.62, intro: 0.85, track: 1, combat: 0.9, stinger: 0.9 };
 const GAP = [6, 16];            // the quiet between one track and the next (s)
 
@@ -100,13 +124,14 @@ class Music {
   }
 
   /** Start `url` on player s, fading up to vol over `fade` s. */
-  begin(s, url, use, { loop = false, vol = 1, fade = 2 } = {}) {
+  begin(s, url, use, { loop = false, vol = 1, fade = 2, at = 0 } = {}) {
     if (!s) return null;
     clearTimeout(s.stopT);
     s.use = use; s.ended = false; s.fadeAt = 0; s.vol = vol;
     s.el.loop = loop;
     if (s.url !== url) { s.el.src = url; s.url = url; }
-    try { s.el.currentTime = 0; } catch { /* not seekable yet */ }
+    try { s.el.currentTime = at; } catch { /* not seekable yet */ }
+    if (at && s.el.readyState < 1) s.el.addEventListener('loadedmetadata', () => { try { s.el.currentTime = at; } catch { /* let it play from the top */ } }, { once: true });
     const g = s.g.gain, n = this.now;
     g.cancelScheduledValues(n); g.setValueAtTime(fade > 0 ? 0 : vol, n);
     if (fade > 0) g.linearRampToValueAtTime(vol, n + fade);
@@ -247,15 +272,19 @@ class Music {
     } else { this.area = null; this.gapUntil = this.now + 5; }
   }
 
-  /** A stinger over the music (which drops under it): found, fell or triumph. */
-  stinger(kind) {
-    const f = STINGERS[kind], s = this.player(4);
+  /** A stinger over the music (which drops under it): found, fell or triumph; or 'act' with the act
+   * crossed into (a piece of that act's song). */
+  stinger(kind, act = 0) {
+    const A = kind === 'act' ? ACTS[act] : null, f = A ? A[0] : STINGERS[kind], s = this.player(4);
     if (!f || !s || !this.on) return false;
+    const len = A ? A[2] : STING_LEN[kind];
     // (the same one again while it still plays, a bounty paid on the heels of a fight won: let it be)
-    if (this.sting?.kind === kind && this.now - this.sting.t < STING_LEN[kind] * 0.7) return true;
+    if (this.sting?.kind === kind && this.now - this.sting.t < len * 0.7) return true;
     this.sting = { kind, t: this.now };
-    this.begin(s, DIR + f + '.mp3', 'stinger', { vol: LEVEL.stinger, fade: 0.05 });
-    const bus = this.bus.gain, n = this.now, dur = STING_LEN[kind];
+    const vol = A ? A[3] : LEVEL.stinger;
+    this.begin(s, DIR + f + '.mp3', 'stinger', { vol, fade: A ? 1.2 : 0.05, at: A ? A[1] : 0 });
+    if (A) { const g = s.g.gain, t = this.now + len; g.setValueAtTime(vol, t - 4); g.linearRampToValueAtTime(0, t); setTimeout(() => { if (s.use === 'stinger') s.el.pause(); }, len * 1000 + 100); }
+    const bus = this.bus.gain, n = this.now, dur = len;
     this.duckK = 0.3;
     bus.cancelScheduledValues(n); bus.setTargetAtTime(this.duckK, n, 0.2);
     clearTimeout(this.duckT);

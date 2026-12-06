@@ -17,6 +17,7 @@ import { save } from './party.js';
 import { note } from './chronicle.js';
 import { ordersOf } from './doctrine.js';
 import { sfx } from '../core/audio.js';
+import { music } from '../core/music.js';
 
 const levels = (z) => `Levels ${z.level[0]} to ${z.level[1]}`;
 
@@ -100,6 +101,8 @@ export class Travel {
     try { first = this.swap(inst, at); } finally { this.busy = false; }
     const z = g.world.zone;
     g.ui.banner(z.name, z.sub);
+    // the first step into a new act: a piece of its song (core/music.js ACTS)
+    if (first && this.away && !ZONES.some((o) => o.id !== z.id && (o.act || 1) >= (z.act || 1) && st.zones[o.id]?.seen)) music.stinger('act', z.act);
     if (first && this.away) { note(st, 'find', `Came to ${z.name}. ${levels(z)}.`); g.ui.chat.line('system', '', `${z.name}. ${levels(z)}.`); }
     save(st);
     await this.fade(0);
