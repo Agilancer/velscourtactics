@@ -235,6 +235,7 @@ Herrington Hollow is one map (`src/world/map.js`); past it everything is a zone,
 | `src/world/ground.js` | the ground: tile tops and cliff faces, the ragged blends where two kinds of ground meet, grit along the joins, shores, each land's water |
 | `src/world/scatter.js` | stones, grass, reeds, flowers and the rest strewn over the ground, and the soft dark under trees and houses |
 | `src/gfx/ambient.js` | the air of each land: motes, fireflies, leaves, snow, dust, embers, ash and low mist |
+| `src/gfx/cells.js`, `src/gfx/lamps.js` | keeping it quick on a phone: the world cut into cells so only those in view are drawn; every point light a wish, lit by a fixed few real lights near the view |
 | `src/gfx/models.js` | the loader for real models (loaded near the party, freed far from it), and the stand-ins for kinds with none yet |
 | `src/game/explore.js` | walking, the follow chain, townsfolk, the dead spotting you |
 | `src/game/battle.js` | the fight: placement, the turn clock, skills, statuses, the AI |
@@ -275,6 +276,7 @@ off as they come over (`tools/bm/marks`).
 | `assets/models/foes/` | bm's monsters, 39 kinds in 88 looks, slimmed, their own clips in the file | `tools/bm/foes.py`, `tools/bm/slim.py` |
 | `assets/props/`, `assets/tex/crypt/` | the chest with its lid, the crypt's iron doors, the catacomb stone | `src/world/render.js` |
 | `assets/ui/` | bars, buttons, tabs, slots, menu icons, goods, gems, spell pictures | `src/ui/art.js` |
+| `assets/icon/`, `favicon.ico`, `apple-touch-icon*.png`, `manifest.webmanifest` | the tab and home-screen icon (the medallion with a sword in it, no letters) and the 1200×630 card links show | `index.html`'s head |
 
 The plague knight's crosses are painted off as `tools/bm/foes.py` copies it (`PAINT`). `node tools/check.mjs` doesn't
 look at models; `viewer.html` shows any manifest key with what it carries.

@@ -11,6 +11,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { vnoise } from '../core/util.js';
 import { label } from '../gfx/models.js';
+import { lamp } from '../gfx/lamps.js';
+import { cellInstances } from '../gfx/cells.js';
 import { T, STEP } from './map.js';
 import { zoneOf } from './zones.js';
 import { kitPick, familyOf, placeOf } from './kitmap.js';
@@ -574,8 +576,7 @@ export function buildStructures(r, shared) {
       q.setFromAxisAngle(Y, rotOf(p, o));
       im.setMatrixAt(n, m4.compose(at.set(p.x, yOf(p, o), p.z), q, sc.set(sx, sy, sz)));
     });
-    im.frustumCulled = false; land.add(im);
-    return im;
+    r.cells.put(cellInstances(im));                         // (cut by where they stand, so only those in view are drawn)
   };
   // one thing on its own, which goes see-through when somebody stands behind it (a way out, the waystone, a bell)
   const own = (p, geo, mats, o, native) => {
@@ -644,7 +645,7 @@ export function buildStructures(r, shared) {
       g.setAttribute('aCut', new THREE.InstancedBufferAttribute(ac, 3)); g.setAttribute('aBox', new THREE.InstancedBufferAttribute(ab, 2));
       const tint = out.wallTint?.(key), shell = !MASS.test(key);
       im.material = m.mats.map((x) => { const c = x.clone(); if (!x.userData.glow) { if (tint != null) c.color.set(tint).lerp(WHITE, 0.3); c.color.multiplyScalar(1.25); } return cutMat(c, out.focus, shell); });
-      im.frustumCulled = false; land.add(im);
+      r.cells.put(cellInstances(im));
     });
   }
   // ---- the shadows: under each piece, and along the wall's foot ----
@@ -654,7 +655,7 @@ export function buildStructures(r, shared) {
       if (!list.length) return;
       const im = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.55, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }), list.length);
       list.forEach(([x, z, y, sx, sz, rot], n) => { q.setFromAxisAngle(Y, rot); im.setMatrixAt(n, m4.compose(at.set(x, y + 0.03, z), q, sc.set(sx, 1, sz))); });
-      im.frustumCulled = false; im.renderOrder = 1; land.add(im);
+      im.renderOrder = 1; r.cells.put(cellInstances(im));
     };
     decal(shade, blobTexture(), new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
     decal(bands, bandTexture(), new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5));
@@ -683,8 +684,8 @@ export function buildStructures(r, shared) {
       out.lights.push({ ...L, s, ph: (L.x * 3.1 + L.z * 1.7) % 6.28 });
     }
     const nPool = Math.min(dark ? 7 : 4, out.lights.length);
-    for (let k = 0; k < nPool; k++) { const l = new THREE.PointLight(0xffffff, 0, 9, 1.5); land.add(l); out.pool.push({ l, cur: null, k: 0 }); }
-    if (look.lamp) { out.lamp = new THREE.PointLight(0xffd8a8, look.lamp * 4.2, 14, 1.2); land.add(out.lamp); }
+    for (let k = 0; k < nPool; k++) { const l = lamp(0xffffff, 0, 9, 1.5); land.add(l); out.pool.push({ l, cur: null, k: 0 }); }
+    if (look.lamp) { out.lamp = lamp(0xffd8a8, look.lamp * 4.2, 14, 1.2, 3); land.add(out.lamp); }
   }
   out.tick = (dt) => {
     out.t += dt;

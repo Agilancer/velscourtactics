@@ -76,7 +76,8 @@ class Game {
       if (a === 'new') { title.hide(); this.ui.create(); }
       else if (a === 'continue' && load()) { title.hide(); this.continueGame(); }
     };
-    title.ready({ continue: !!load() });
+    // (once the Hollow's shaders are built and its pictures sent, behind the black: then the black lifts)
+    this.warmUp().then(() => title.ready({ continue: !!load() }));
     // back from somewhere else: say how much went on (the chronicle has it all)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden || !this.st) return;
@@ -84,8 +85,20 @@ class Game {
       if (n >= 3) this.ui.chat.line('system', '', `While you were away: ${n} things happened. Tap here to read them.`);
     });
     let last = performance.now();
-    const frame = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; this.update(dt); requestAnimationFrame(frame); };
+    const frame = (now) => {
+      const ms = now - last, dt = Math.min(0.05, ms / 1000); last = now;
+      if (!this.warming) this.r.adapt(ms);         // (the picture's fineness kept to what the device can draw in time)
+      this.update(dt); requestAnimationFrame(frame);
+    };
     requestAnimationFrame(frame);
+  }
+
+  /** The world made ready to be drawn (Renderer.warm), a little each frame, and not drawn till it is: behind the title,
+   * and behind the veil when a zone is put up (game/travel.js). `cap`: give up waiting after that many seconds. */
+  warmUp(cap = 30) {
+    this.r.rewarm(cap);
+    this.warming = true;
+    return new Promise((res) => { this.warmDone = res; });
   }
 
   tween(dur, fn) { return new Promise((res) => this.tweens.push({ t: 0, dur: dur / (this.st?.auto ? 1.6 : 1), fn, res })); }
@@ -112,7 +125,8 @@ class Game {
     this.r.tick(dt);
     this.r.fx.pace = pace;
     this.r.fx.update(real * pace);
-    this.r.fx.shaken(() => this.r.render());
+    if (this.warming) { if (this.r.warm(10)) { this.warming = false; this.warmDone?.(); } }
+    else this.r.fx.shaken(() => this.r.render());
     dt = real;
     const set = this.place(), fight = this.mode === 'battle' || this.mode === 'alert';
     music.update(dt, { set, fight });

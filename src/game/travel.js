@@ -101,6 +101,7 @@ export class Travel {
     await this.fade(1);
     let first = false;
     try { first = this.swap(inst, at); } finally { this.busy = false; }
+    await g.warmUp(8);                                    // (its shaders and pictures got ready behind the veil)
     const z = g.world.zone;
     g.ui.banner(z.name, z.sub);
     // the first step into a new act: a piece of its song (core/music.js ACTS)
