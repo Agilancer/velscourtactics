@@ -245,6 +245,9 @@ export function meshGeo(name) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  // every mesh the same size in the hand (half a tile across at scale 1), whatever its maker's units were
+  g.computeBoundingSphere();
+  const k = 0.5 / Math.max(g.boundingSphere.radius, 1e-4); g.translate(-g.boundingSphere.center.x, -g.boundingSphere.center.y, -g.boundingSphere.center.z); g.scale(k, k, k);
   g.computeBoundingSphere();
   geos.set(name, g);
   return g;

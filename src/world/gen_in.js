@@ -213,7 +213,7 @@ export function genDungeon(zone, seed) {
   if (onOf(zone)) { const m = mid(boss); rect(m.x + 5, boss.z0 - 1, m.x + 7, boss.z0 - 1, (x, z) => floor(c, x, z, T.FLOOR, 1)); northDoor(c, onOf(zone), m.x + 6, boss.z0 - 2, boss.z0 - 2 - (c.z0 + 2)); for (const e of c.exits) if (!e.back) e.spawn = { x: m.x + 6, z: boss.z0 + 1 }; }
   // a drowned place: water lying in the low corners of its plain rooms
   if (look.flood) for (const q of rooms) if (q.role === 'pillars' || q.role === 'stores') rect(q.x0, q.z0, q.x1, q.z1, (x, z) => { const i = I(x, z); if (!c.block[i] && !c.noStand?.has(i) && Math.abs(x - mid(q).x) > 1 && vnoise(x * 0.3, z * 0.3, seed + 7) > 1 - look.flood * 0.7) { c.type[i] = T.WATER; c.block[i] = 1; } });
-  wallUp(c, 1, 3);
+  wallUp(c, 1, 60);
   c.pois.pool = pool ? mid(pool) : mid(rooms[3]); c.pois.treasure = treasure ? mid(treasure) : mid(rooms[4]);
   flood(c, back.spawn);
   populate(c, { packs: zone.packs || 15, gap: 10, clear: 14, where: (x, z) => rooms.some((q) => q.role !== 'entry' && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) });

@@ -559,7 +559,7 @@ export class Show {
     } else if (L.go === 'arrow' || L.go === 'arrows' || L.go === 'bullet' || L.go === 'rang' || L.go === 'rain' || L.go === 'spread' || (L.go === 'pierce' && L.kind === 'arrow')) {
       fx.strike(p, { el: L.el === 'wind' ? 'phys' : L.el, s: 0.8, cut: false, crit: d.crit });
     } else {
-      fx.burst(L.el, p, (sk.aoe ? 0.6 : 0.9) + L.big * 0.3 + (d.crit ? 0.3 : 0));
+      fx.burst(L.el, p, Math.min(1.4, (sk.aoe ? 0.6 : 0.9) + L.big * 0.2 + (d.crit ? 0.3 : 0)) * (L.el === 'storm' || L.el === 'holy' ? 0.75 : 1));
     }
     if (L.el === 'blood' || (sk.kind === 'phys' && t.side !== 'party' && !t.undead && Math.random() < 0.6)) fx.burst('blood', p, 0.5);
     if (sk.execute && (d.kill || t.hp <= 0 || frac > 0.5)) this.spell('execute', { at: p, g: this.feet(t), el: L.el === 'phys' ? 'blood' : L.el, s: 1 });

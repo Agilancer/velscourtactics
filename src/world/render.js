@@ -315,8 +315,10 @@ export class Renderer {
   // a zone's own light, sky and fog
   applyLook(look) {
     const L = look.light || { hemi: [0x8fa0c8, 0x2a2018, 1.15], sun: [0xffe0b0, 1.5], rim: [0x9fb4d4, 0.9] };
-    this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2];
-    this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1];
+    // (under a roof the light is low, but never so low the floor cannot be read: the lamps do the rest)
+    const dk = look.dark ? 1.55 : 1;
+    this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2] * dk;
+    this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1] * dk;
     this.rim.color.setHex(L.rim[0]); this.rim.intensity = L.rim[1];
     this.scene.background.setHex(look.fog ? look.fog[0] : look.sky ?? 0x07060a);
     // fog by how far past the middle of the view a thing lies (the camera stands CAM away from what it looks at)

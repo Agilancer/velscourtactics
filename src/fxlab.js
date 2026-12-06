@@ -149,7 +149,7 @@ const lab = window.lab = {
     }
     if (name === 'meshes') {
       const at = this.grid(MESH_NAMES.length, 6, 3.4, 4);
-      MESH_NAMES.forEach((m, i) => { this.label(at[i], m); const el = ['fire', 'earth', 'cold', 'storm', 'holy', 'shadow'][i % 6], P = palOf(el); fx.mesh({ mesh: m, at: V(at[i].x, 1.1, at[i].z), life: 1e6, scale: 0.9, spin: V(0.4, 1.2, 0), tint: m === 'meteor' ? 0x4a2a1a : 0xffffff, glow: P.mid, fade: 0 }); });
+      MESH_NAMES.forEach((m, i) => { this.label(at[i], m); const el = ['fire', 'earth', 'cold', 'storm', 'holy', 'shadow'][i % 6], P = palOf(el); fx.mesh({ mesh: m, at: V(at[i].x, 1.1, at[i].z), life: 1e6, scale: 0.9, spin: [0.4, 1.2, 0], tint: m === 'meteor' ? 0x4a2a1a : 0xffffff, glow: P.mid, fade: 0 }); });
       return 1;
     }
     if (name === 'floor') {

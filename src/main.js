@@ -1,5 +1,7 @@
 // VELSCOUR TACTICS. Boots the world, then hands over to whichever of walking, talking or fighting is going on.
-import { buildWorld, TOWN } from './world/map.js';
+import { TOWN } from './world/map.js';
+import { buildZone } from './world/build.js';
+import { Travel } from './game/travel.js';
 import { Renderer } from './world/render.js';
 import { FX } from './gfx/fx.js';
 import { Touches } from './core/pinch.js';
@@ -30,7 +32,7 @@ const an = (name) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 
 class Game {
   constructor() {
-    this.world = buildWorld();
+    this.world = buildZone('hollow');   // (the world is zones: world/zones.js; game/travel.js goes between them)
     this.canvas = document.getElementById('view');
     this.r = new Renderer(this.canvas, this.world);
     this.r.fx = new FX(this.r);    // the fight's sparks, flashes and shakes (src/gfx/fx.js)
@@ -40,6 +42,7 @@ class Game {
     this.tweens = [];
     this.st = null; this.explore = null; this.battle = null;
     this.auto = new Auto(this);
+    this.travel = new Travel(this);
     this.banter = new Banter(this);
     this.hudT = 0;
     // the fight's speed button: 2x is the pace the fights were built at, 1x half that (remembered, like Sound)
@@ -111,7 +114,7 @@ class Game {
     dt = real;
     const set = this.place(), fight = this.mode === 'battle' || this.mode === 'alert';
     music.update(dt, { set, fight });
-    ambience.update(dt, { on: !!this.explore && !title.up, set, fight, ear: this.r.target, world: this.world });
+    ambience.update(dt, { on: !!this.explore && !title.up, set: this.travel.bed() || set, fight, ear: this.r.target, world: this.world });
     this.ui.tick(dt);
     if ((this.hudT -= dt) <= 0 && this.st) { this.hudT = 0.25; this.ui.refresh(); }
   }
@@ -121,6 +124,7 @@ class Game {
   place() {
     const L = this.explore?.leader;
     if (!L) return null;
+    if (this.travel.away) return this.world.look?.set || 'deep';
     if (this.world.inTown(L.x, L.z)) return 'hollow';
     const dx = Math.max(TOWN.x0 - L.x, 0, L.x - TOWN.x1), dz = Math.max(TOWN.z0 - L.z, 0, L.z - TOWN.z1);
     return Math.hypot(dx, dz) > 26 ? 'deep' : 'pines';
@@ -131,7 +135,7 @@ class Game {
   continueGame() { this.begin(load()); }
   begin(st) {
     this.st = st; setBoons(st);
-    this.explore = new Explore(this);
+    this.travel.begin(st);                                // (the party where it was left: Explore, in its zone)
     this.mode = 'explore';
     this.r.setChests(st.opened);
     this.ui.showHud(true); this.ui.refresh();
@@ -142,7 +146,7 @@ class Game {
     this.explore.updatePrompt();
     if (!st.flags.opened) this.opening();
     else music.play();
-    if (st.flags.opened) this.ui.banner(this.explore.inTown ? 'Herrington Hollow' : this.world.regionAt(L.x, L.z).name, `Day ${st.day}`);
+    if (st.flags.opened) this.ui.banner(this.explore.inTown ? 'Herrington Hollow' : this.travel.away ? this.world.zone.name : this.world.regionAt(L.x, L.z).name, `Day ${st.day}`);
     this.ui.setAuto(st.auto ? 'Thinking' : null);
     if (st.flags.opened) this.offerBoon();                // a boon still owed when the game was put down
   }
@@ -172,6 +176,8 @@ class Game {
     else { this.ui.land(); this.battle?.drawCall(); }
   }
   autoPause() { if (this.st?.auto) this.auto.hold(); }
+  /** Debug: the party to a zone, whatever its gate says (game.goto('karnhold'), game.goto('longdark@5')). */
+  goto(zone, at) { return this.travel.goto(zone, at); }
   // What is waiting on the player (auto-play does none of it): points for the tree, better kit in the bag, skills not
   // yet on the bar, an expedition back, a kind of the dead ready to be studied. The HUD's badges count them; under
   // auto-play one of the party says so now and then.
@@ -222,7 +228,7 @@ class Game {
     this.ui.banner(`Day ${st.day}`, 'Everyone wakes whole. So does everything in the pines.');
     this.banter.say('rest', { chance: 0.6 });
     save(st);
-    if (st.dread >= 100) this.gateFight();
+    if (st.dread >= 100 && !this.travel.away) this.gateFight();
   }
   // ---- the dead grow bolder (st.dread, 0..100): a little every day for each lord still standing, more for a fight
   // lost; less for a lord put down, a stray brought home, the gate held. It raises the level of the dead in the pines
@@ -326,6 +332,7 @@ class Game {
     const st = this.st;
     sfx.ui();
     if (t.kind === 'board') return this.ui.questPanel();
+    if (t.kind === 'waystone') return this.travel.waystone();
     if (t.kind === 'well') { sfx.well(); return this.ui.dialog([['', pick(WELL_LINES)]]); }
     if (t.kind === 'chest') {
       const c = t.chest;
@@ -419,6 +426,7 @@ class Game {
       st.dread = Math.min(100, st.dread + 5);
       if (report.killer) this.makeRival(report.killer, report.where);
       this.newDay();
+      if (this.travel.away) this.travel.swap('hollow');     // (carried home, wherever it happened)
       const inn = this.world.buildings.find((b) => b.id === 'inn');
       this.explore.spawnFoes();
       this.explore.resume({ x: inn.front.x + 1, z: inn.front.z + 1 }, [], 2);

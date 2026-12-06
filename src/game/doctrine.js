@@ -30,8 +30,10 @@ export const ERRANDS = {
   rival: { name: 'Settle a score', desc: 'Go back for whichever of the dead put you down, once you are a match for it.' },
   chests: { name: 'Go for chests', desc: 'The knolls’ and the ruins’, when what guards them is a fair fight.' },
   hunt: { name: 'Hunt the dead', desc: 'Bounties first, then whatever is nearest.' },
+  waystone: { name: 'Find the waystone', desc: 'In a new place, the waystone first: somewhere to rest, and a way home.' },
+  travel: { name: 'Take the roads', desc: 'On to the next place when this one is beaten or outgrown, back when it is too much, and a camp when nothing is left standing.' },
 };
-export const ERRAND_ORDER = ['rest', 'board', 'recruit', 'shop', 'rival', 'chests', 'hunt'];
+export const ERRAND_ORDER = ['rest', 'waystone', 'board', 'recruit', 'shop', 'rival', 'chests', 'hunt', 'travel'];
 
 // Where the hunt goes.
 export const DESTS = [

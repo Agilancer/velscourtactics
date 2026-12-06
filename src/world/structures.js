@@ -186,11 +186,12 @@ export function buildStructures(r, shared) {
     };
     const lowOf = (i, x, z) => { const k = w.wall[i]; return k === 2 ? (wl.low || 0.5) * (0.7 + 0.7 * vnoise(x * 0.5, z * 0.5, w.seed + 6)) : k === 3 ? cu.low || 0.9 : k === 4 ? (cu.low || 0.9) + 0.5 : k === 5 ? 0.7 : wl.low || 0.45; };
     // does a wall this tall here stand between the camera and any floor behind it?
+    // (its top against the floor's own height: a wall on a ledge over a sunken floor stands the taller for it)
     const hides = (x, z, H) => {
-      const far = Math.ceil((H - 0.7) / RISE * 2);
+      const top = w.h[I(x, z)] * STEP + H, far = Math.ceil((H + 2.2) / RISE) + 1;
       for (let a = 0; a <= far; a++) for (let b = Math.max(0, a - 2); b <= Math.min(far, a + 2); b++) {
         if (!a && !b) continue;
-        if ((a + b) / 2 * RISE < H - 0.7 && floorAt(x - a, z - b)) return true;
+        if (floorAt(x - a, z - b) && (a + b) / 2 * RISE < top - w.h[I(x - a, z - b)] * STEP - 0.7) return true;
       }
       return false;
     };
@@ -211,7 +212,7 @@ export function buildStructures(r, shared) {
       const tall = Hh[i] > 1.4;
       const side = k === 5 ? (v > 250 ? 'k' : 'h' + (v % Math.max(1, houses.length))) : k >= 3 ? 'k' : 'w';
       const cap = k === 5 && tall ? (v > 250 ? 'c' : 'r' + (v % Math.max(1, roofs.length))) : k >= 3 ? 'kc' : 'c';
-      const ts = k === 2 ? 0.55 + 0.25 * vnoise(x * 0.8, z * 0.8, 3) : k === 5 && tall ? 0.95 : tall ? 0.62 : 0.8;
+      const ts = k === 2 ? 0.55 + 0.25 * vnoise(x * 0.8, z * 0.8, 3) : k === 5 && tall ? 0.95 : tall ? 0.74 : 0.85;
       quad(cap, [[x0, H, z0], [x0, H, z1], [x1, H, z1], [x1, H, z0]], [[x0 / S, z0 / S], [x0 / S, z1 / S], [x1 / S, z1 / S], [x1 / S, z0 / S]], [ts, ts, ts, ts], [0, 1, 0]);
       const nb = (X, Z) => { const j = I(X, Z); return !w.inMap(X, Z) ? 0 : w.wall[j] ? w.h[j] * STEP + Hh[j] : w.type[j] === T.VOID ? (w.zone.kind === 'plane' || !w.enclosed ? y0 - 5 : y0) : w.h[j] * STEP; };
       const ex = nb(x + 1, z), ez = nb(x, z + 1), vs = k === 5 ? S * 1.25 : S;
@@ -332,7 +333,7 @@ export function buildStructures(r, shared) {
     }
     const nPool = Math.min(dark ? 7 : 4, out.lights.length);
     for (let k = 0; k < nPool; k++) { const l = new THREE.PointLight(0xffffff, 0, 9, 1.5); land.add(l); out.pool.push({ l, cur: null, k: 0 }); }
-    if (look.lamp) { out.lamp = new THREE.PointLight(0xffd8a8, look.lamp * 3.2, 11, 1.3); land.add(out.lamp); }
+    if (look.lamp) { out.lamp = new THREE.PointLight(0xffd8a8, look.lamp * 4.2, 14, 1.2); land.add(out.lamp); }
   }
   out.tick = (dt) => {
     out.t += dt;

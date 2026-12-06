@@ -246,6 +246,7 @@ export function migrate(st) {
   st.chron ||= []; st.chronN ||= st.chron.length; st.chronSeen ??= st.chronN;
   st.rivals ||= {}; st.boons ||= []; st.dread ||= 0; st.stats ||= { fights: 0, won: 0, lost: 0 };
   st.opts ||= {}; st.opts.diff ||= 'fair';
+  st.zone ||= 'hollow'; st.zones ||= {};                   // (the world's zones: game/travel.js)
   setBoons(st);
   for (const h of Object.values(st.heroes)) {
     h.stance ||= defaultStance(h.cls);

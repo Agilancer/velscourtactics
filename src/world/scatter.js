@@ -22,6 +22,7 @@ const FACE_STONE = { [T.ROCK]: 'granite', [T.SNOWROCK]: 'snowrock', [T.REDROCK]:
 // The kind a tree is drawn as: its own, unless the ground it stands on (as drawn, borders ragged) says otherwise, so
 // no green pine stands in the snow and no snow pine on grass.
 export function treeKind(w, vis, t) {
+  if (w.zone && w.inst !== 'hollow') return t.kind;      // (a zone's maker has said what grows where: world/gen_*.js)
   const fam = FAM[vis[w.I(t.x, t.z)]];
   if (fam === 'snow') return 'snowpine';
   if (t.kind === 'snowpine') return 'pine';

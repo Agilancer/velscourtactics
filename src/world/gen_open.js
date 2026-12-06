@@ -327,6 +327,19 @@ export function genOpen(zone, seed) {
   for (const def of zone.exits) exitAt(def, def.back ? E : X, def.back ? s0 : s1);
   flood(c, start);
   for (const k of lumps) if (c.reach[I(k.x, k.z)] && !c.block[I(k.x, k.z)]) chest(c, k.x, k.z);
+  // a land with no knolls (the mountains) still hides a chest or two: as far off the road as open ground goes
+  if (c.chests.length < 2) {
+    const off = new Int32Array(N * N).fill(-1), q = [];
+    for (let i = 0; i < N * N; i++) if (c.road[i] && c.reach[i]) { off[i] = 0; q.push(i); }
+    for (let k = 0; k < q.length; k++) { const i = q[k], x = i % N, z = (i / N) | 0; for (const [dx, dz] of D4) { const j = I(x + dx, z + dz); if (c.inMap(x + dx, z + dz) && c.reach[j] && off[j] < 0) { off[j] = off[i] + 1; q.push(j); } } }
+    const open = (x, z) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const j = I(x + dx, z + dz); if (!c.reach[j] || c.block[j] || c.h[j] !== c.h[I(x, z)]) return false; } return true; };
+    const put = [];
+    for (let k = q.length - 1; k >= 0 && c.chests.length < 3; k--) {
+      const i = q[k], x = i % N, z = (i / N) | 0;
+      if (off[i] < 8 || !open(x, z) || put.some((p) => Math.hypot(p.x - x, p.z - z) < 30) || c.exits.some((e) => Math.hypot(e.x - x, e.z - z) < 12) || (c.arena && Math.hypot(c.arena.x - x, c.arena.z - z) < (c.arena.r || 6) + 3)) continue;
+      put.push({ x, z }); chest(c, x, z);
+    }
+  }
   populate(c, { packs: zone.packs || 26, gap: 13, clear: 18, where: (x, z, i) => !c.road[i] && !(c.keep[i] === 4) });
   return seal(c);
 }

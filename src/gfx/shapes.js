@@ -480,7 +480,7 @@ vec4 glyph(vec2 uv0, float which, float turn, float age, float seed, float T) {
     float q = uv.y * 0.5 + 0.5;
     float vane = (0.3 * sin(clamp(q, 0.0, 1.0) * 3.14159) + 0.02) * step(-0.75, uv.y) * step(uv.y, 0.95);
     float barb = 0.75 + 0.25 * sin((uv.y + abs(uv.x) * 1.4) * 34.0);
-    m = smoothstep(vane, vane * 0.6, abs(uv.x)) * barb * step(-0.75, uv.y);
+    m = smoothstep(vane, vane * 0.6, abs(uv.x)) * barb * step(-0.75, uv.y) * step(uv.y, 0.95);
     m = max(m, ink(abs(uv.x), 0.035) * step(abs(uv.y), 0.98));
     hot = 0.8; hl = 0.1;
   }

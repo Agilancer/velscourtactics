@@ -15,14 +15,16 @@ let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.error('FAIL', m); }
 const w = buildWorld();
 console.log('trees', w.trees.length, 'packs', w.packs.length, 'foes', w.packs.reduce((a, p) => a + p.members.length, 0), 'chests', w.chests.length, 'start', w.start);
 const kinds = new Set(w.packs.flatMap((p) => p.members.map((m) => m.kind)));
-ok(kinds.size === ZOMBIES.length, 'every kind of the dead is out there: ' + [...kinds].sort((a, b) => a - b));
+// (the Hollow's map holds the kinds it was made with; those added since are out in the zones: checked with them, below)
+const HOLLOW_KINDS = 26;
+ok(kinds.size === HOLLOW_KINDS, 'every kind of the Hollow’s dead is out there: ' + [...kinds].sort((a, b) => a - b));
 ok(w.places.length === 5, 'four ruins and the oasis: ' + w.places.map((p) => p.name));
 for (const p of w.packs) for (const m of p.members) ok(ZOMBIES[m.kind] && w.reach[w.I(m.x, m.z)] && w.walkable(m.x, m.z), `pack member at ${m.x},${m.z} stands where it can be reached`);
 for (const c of w.chests) { let near = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.reach[w.I(c.x + dx, c.z + dz)]) near = true; ok(near || !c.id.startsWith('place'), 'chest can be opened: ' + c.id); }
 const woods = w.packs.filter((p) => !p.crypt);
 const woodKinds = new Set(woods.flatMap((p) => p.members.map((m) => m.kind)));
 console.log('kinds in the woods', ZOMBIES.map((z, k) => `${z.id} ${woods.reduce((a, p) => a + p.members.filter((m) => m.kind === k).length, 0)}`).join(', '));
-ZOMBIES.forEach((z, k) => ok(z.boss ? !woodKinds.has(k) : woodKinds.has(k), z.boss ? `${z.id} keeps to the crypt` : `${z.id} is in the woods`));
+ZOMBIES.slice(0, HOLLOW_KINDS).forEach((z, k) => ok(z.boss ? !woodKinds.has(k) : woodKinds.has(k), z.boss ? `${z.id} keeps to the crypt` : `${z.id} is in the woods`));
 for (const z of ZOMBIES) {
   for (const s of z.skills) {
     ok(['phys', 'magic', 'debuff', 'heal', 'buff', 'summon'].includes(s.kind) && (s.kind !== 'debuff' || s.st), `${z.id} ${s.id} is something Battle knows how to do`);
@@ -196,4 +198,57 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
   cs.camp = { whetstone: 2, cots: 1 }; const sum = campSum(cs); ok(sum.atkPct === 4 && sum.hpPct === 2, 'camp upgrades add up');
   for (const E of EXPEDS) { const sp = expedSpoils(cs, { hero: 'a', id: E.id }); ok(sp.gold > 0 && (sp.gems.length || sp.items.length || sp.xp), 'expedition ' + E.id); }
   for (const id in CAMP) ok(CAMP[id].max >= 1 && CAMP[id].desc(1), 'camp ' + id); }
+// ---- the world's zones (world/zones.js, world/build.js): each one made and walked ----
+{ const { ZONES, ZONE, CHAINS, PENDING, KINGS_MEN, BELLS, canEnter, zoneOf, instFor } = await import('../src/world/zones.js');
+  const { buildZone } = await import('../src/world/build.js');
+  const known = (id) => KIND[id] != null || PENDING[id];
+  const say = console.warn; console.warn = () => {};                   // (kindOf says once which kinds are stand-ins: listed below instead)
+  const pend = new Set(), out = new Set(w.packs.flatMap((p) => p.members.map((m) => m.kind))); let packs = 0;
+  for (const z of ZONES) {
+    ok(!(z.tag && !['v', 't'].includes(z.tag)), `${z.id}: tagged v or t or neither`);
+    for (const id of [...z.foes, z.elite, z.boss?.kind].filter(Boolean)) { ok(known(id), `${z.id}: the kind ${id} exists or is pending`); if (KIND[id] == null) pend.add(id); }
+    if (z.tag === 't') ok(!z.foes.some((f) => KINGS_MEN.includes(f)) && !KINGS_MEN.includes(z.boss?.kind), `${z.id}: none of the king's men where a bell hangs`);
+    for (const e of z.exits) if (e.to !== z.id) ok(ZONE[e.to]?.exits.some((b) => b.to === z.id), `${z.id}: the way to ${e.to} comes back`);
+    ok(z.pois.length >= 2 && z.pois.every((p) => p.id.startsWith(z.id + '.')), `${z.id}: its places are named`);
+  }
+  for (const b of BELLS) ok(ZONE[b]?.tag === 't', `a bell hangs in ${b}`);
+  for (const c in CHAINS) for (let i = 1; i < CHAINS[c].length; i++) { const a = ZONE[CHAINS[c][i - 1].id || CHAINS[c][i - 1]], b = ZONE[CHAINS[c][i].id || CHAINS[c][i]]; ok(b.level[0] >= a.level[0] && b.level[1] >= a.level[1], `levels rise along the ${c} chain: ${a.id} to ${b.id}`); }
+  for (const inst of [...ZONES.map((z) => (z.endless ? 'longdark@1' : z.id)), 'longdark@5', 'longdark@12', 'longdark@40']) {
+    const w = buildZone(inst), z = w.zone, t0 = Date.now();
+    const walk = []; for (let i = 0; i < w.N * w.N; i++) if (!w.block[i] && w.type[i] !== 25 && w.walkable(i % w.N, (i / w.N) | 0)) walk.push(i);
+    if (inst !== 'hollow') ok(walk.every((i) => w.reach[i]), `${inst}: every tile that can be stood on can be reached (${walk.filter((i) => !w.reach[i]).length} cannot)`);
+    ok(w.reach[w.I(w.start.x, w.start.z)], `${inst}: the way in is reached`);
+    for (const e of w.exits) {
+      ok(e.tiles.length && e.tiles.every((t) => w.reach[w.I(t.x, t.z)]) && w.reach[w.I(e.spawn.x, e.spawn.z)], `${inst}: the way to ${e.to} can be walked to`);
+      if (inst !== 'hollow' && !z.endless && e.to !== 'longdark') ok(buildZoneOnce(e.to).exits.some((b) => instFor(b) === inst), `${inst}: ${e.to} has the way back`);
+    }
+    ok(w.exits.length === z.exits.length, `${inst}: an exit for every way out (${w.exits.length} of ${z.exits.length})`);
+    ok(w.packs.every((p) => p.members.every((m) => w.reach[w.I(m.x, m.z)] && ZOMBIES[m.kind] && m.level >= 1)), `${inst}: the dead stand where they can be come at`);
+    if (inst !== 'hollow') {
+      const boss = w.packs.flatMap((p) => p.members).filter((m) => m.boss), landing = !z.endless || z.depth % 5 === 0;
+      if (!landing) ok(!boss.length, `${inst}: no boss between the landings`);
+      else ok(boss.length === 1 && w.arena && Math.hypot(boss[0].x - w.arena.x, boss[0].z - w.arena.z) <= (w.arena.r || 6) + 1, `${inst}: one boss, in its arena`);
+      if (landing) ok(boss[0]?.level === Math.max(...w.packs.flatMap((p) => p.members.map((m) => m.level))), `${inst}: nothing outranks the boss`);
+      // the dead grow with the walk in: the near third against the far third
+      const far = (m) => w.dist[w.I(m.x, m.z)], all = w.packs.slice(1).map((p) => [far(p.members[0]), p.members[0].level]).sort((a, b) => a[0] - b[0]), third = Math.max(1, (all.length / 3) | 0);
+      const mean = (l) => l.reduce((a, v) => a + v[1], 0) / l.length;
+      ok(all.length < 6 || mean(all.slice(-third)) >= mean(all.slice(0, third)), `${inst}: the dead are stronger further in`);
+      ok((w.waystone || !landing) && w.chests.length >= 1 && w.chests.every((c) => c.id.startsWith(inst + ':')), `${inst}: a waystone, and chests of its own`);
+      ok(Object.keys(w.pois).length === z.pois.length || z.endless, `${inst}: its places are on the map`);
+      ok(w.lights.length <= 400, `${inst}: lights (${w.lights.length})`);
+    } else ok(w.waystone && w.exits.length === 6, 'the Hollow has its waystone and six ways out');
+    packs += w.packs.length;
+    for (const p of w.packs) for (const m of p.members) out.add(m.kind);
+    void t0;
+  }
+  function buildZoneOnce(id) { buildZoneOnce.c ||= {}; return (buildZoneOnce.c[id] ||= buildZone(id)); }
+  console.warn = say;
+  ok(ZOMBIES.every((z, k) => out.has(k)), 'every kind of the dead stands somewhere in the world: missing ' + ZOMBIES.filter((z, k) => !out.has(k)).map((z) => z.id));
+  // the gates: nothing past the Hollow at the start; a road opens with its lord down; the debug flag opens all
+  const st0 = { flags: {}, zones: {}, kills: {}, heroes: { a: { lvl: 1 } }, party: ['a'] };
+  ok(ZONES.filter((z) => z.id !== 'hollow').every((z) => !canEnter(z.id, st0)) && canEnter('hollow', st0), 'a new game is kept to the Hollow');
+  ok(canEnter('frostgate', { ...st0, kills: { warden: 1 } }) && !canEnter('karnhold', { ...st0, kills: { warden: 1 } }) && canEnter('karnhold', { ...st0, zones: { frostgate: { boss: true } } }), 'a road opens with its lord, the next zone with the last boss');
+  ok(ZONES.every((z) => canEnter(z.id, { ...st0, flags: { openAll: true } })) && zoneOf('longdark@7').depth === 7, 'the debug flag opens everything');
+  ok(ERRANDS.travel && ERRANDS.waystone, 'auto-play knows the roads');
+  console.log('zones', ZONES.length, 'packs out in the world', packs, 'kinds still stand-ins:', [...pend].join(', ') || 'none'); }
 console.log(bad ? bad + ' FAILED' : 'all good'); process.exit(bad ? 1 : 0);

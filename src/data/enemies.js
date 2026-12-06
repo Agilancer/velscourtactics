@@ -4,7 +4,7 @@
 // REGIONS names which indexes walk where, and WOODS below names the pines' by id: keep the order, add to the end.
 // The stand-in for each is makeZombie in gfx/models.js; the real model's key is 'zombie_' + id (assets/models/manifest.json).
 // living: not one of the dead, so holy work does it no more harm than anyone (Battle).
-import { foeGrowth, killXp, DIFFS } from './scale.js';
+import { foeLife, foeHarm, killXp, DIFFS } from './scale.js';
 const S = (id, name, cost, r, aoe, at, kind, pow, x = {}) => ({ id, name, lvl: 1, cost, r, aoe, at, kind, pow, ...x });
 
 export const ZOMBIES = [
@@ -571,14 +571,14 @@ export const CRYPT_PACK = [['bone_golem', 11], ['necromancer', 10], ['necromance
 /** The numbers one of the dead has at a level: the one place they come from (data/scale.js is the curve under it).
  * `d` is the setting's difficulty (scale.js DIFFS). rs: percent less harm from an element (less than nothing: more). */
 export function zombieStats(kind, level, d = DIFFS[1]) {
-  const z = ZOMBIES[kind], E = foeGrowth(level), big = z.lord || z.boss ? 3 : 1;
+  const z = ZOMBIES[kind], H = foeLife(level), A = foeHarm(level), big = z.lord || z.boss ? 3 : 1;
   const rs = {};
   for (const e of z.weak || []) rs[e] = -30;
   for (const e of z.resist || []) rs[e] = 30;
   return {
-    hp: Math.round(42 * z.hp * E * d.hp), mp: 0,
-    atk: Math.round(13 * z.atk * E * d.atk), mag: Math.round(13 * z.atk * E * d.atk),
-    def: Math.round(3.2 * z.def * E), res: Math.round(1.9 * z.def * E),
+    hp: Math.round(42 * z.hp * H * d.hp), mp: 0,
+    atk: Math.round(13 * z.atk * A * d.atk), mag: Math.round(13 * z.atk * A * d.atk),
+    def: Math.round(3.2 * z.def * H), res: Math.round(1.9 * z.def * H),
     spd: z.spd, move: z.move, jump: z.jump, crit: 3 + Math.min(12, Math.floor(level / 15)), rs,
     xp: Math.round(killXp(level) * (0.6 + z.hp * 0.4) * big * d.xp),
   };

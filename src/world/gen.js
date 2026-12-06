@@ -176,6 +176,17 @@ export function seal(c) {
   // nothing may be stepped onto that cannot be walked back from
   for (let i = 0; i < N * N; i++) if (!block[i] && !reach[i]) block[i] = 1;
   for (const e of c.exits) { e.tiles = e.tiles.filter((t) => reach[I(t.x, t.z)]); if (!e.tiles.length) throw new Error(`${zone.id}: the way to ${e.to} cannot be reached`); }
+  // (and whoever comes in by a way stands on ground that can be walked from, clear of the way itself)
+  for (const e of c.exits) {
+    const taken = (x, z) => c.exits.some((o) => o.tiles.some((t) => t.x === x && t.z === z));
+    let best = null, bd = 1e9;
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+      const x = e.spawn.x + dx, z = e.spawn.z + dz, d = Math.abs(dx) + Math.abs(dz);
+      if (d < bd && inMap(x, z) && reach[I(x, z)] && !block[I(x, z)] && !c.warps.has(I(x, z)) && !taken(x, z)) { bd = d; best = { x, z }; }
+    }
+    if (!best) throw new Error(`${zone.id}: nowhere to stand by the way to ${e.to}`);
+    e.spawn = best;
+  }
   const land = { id: zone.id, name: zone.name, sub: zone.sub };
   const pois = {};
   for (const p of zone.pois || []) { const at = c.pois[p.at] || c.pois[p.id]; if (at) pois[p.id] = { id: p.id, name: p.name, x: at.x, z: at.z }; }

@@ -5,10 +5,14 @@ export const MAX_LEVEL = 200;
 /** What a level is worth against level 1: life, attack, armour and gear all go by it. 1 at level 1, about 60 at 200. */
 export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n + 0.0009 * n * n; };
 
-// The dead grow a little faster than a bare hero does: by about what a tended tree, kept-up kit and a full line add.
-// (FOE_K: [at level 1, more by level 200]; tuned with tools/pace.mjs --match.)
-export const FOE_K = [0.8, 0.5];
-export const foeGrowth = (L) => growth(L) * (FOE_K[0] + FOE_K[1] * Math.min(1.15, (L - 1) / 199));
+// The dead grow faster than a bare hero does: by about what a tended tree, kept-up kit and a full line add (tuned with
+// tools/pace.mjs --match, so that a party kept in order ends an even fight with about two thirds of its life, and one
+// left to itself does not). FOE: [at level 1, more by the level in the third place] for life and armour, and for harm.
+export const FOE = { hp: [1.5, 15, 100], atk: [1.5, 5.5, 100] };
+const ramp = ([a, b, by], L) => a + b * Math.min(1, (L - 1) / by);
+export const foeLife = (L) => growth(L) * ramp(FOE.hp, L);
+export const foeHarm = (L) => growth(L) * ramp(FOE.atk, L);
+export const foeGrowth = foeLife;
 
 /** Experience for putting down one of the dead of level L (before its kind's weight). */
 export const killXp = (L) => Math.round(10 + 6 * L + 0.04 * L * L);

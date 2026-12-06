@@ -181,6 +181,8 @@ export function zoneOf(inst) {
   return ZONE[id] || HOLLOW;
 }
 export const instOf = (z) => z.inst || z.id;
+/** The zone (an instance of one) an exit leads to. */
+export const instFor = (e) => (e.to === 'longdark' ? 'longdark@' + Math.max(1, e.depth || 1) : e.to);
 
 // ---- when a zone may be entered ----
 // The story's quests open zones by setting a flag (st.flags['open_<id>'], or the zone's own `gate` flag: 'bells' for
