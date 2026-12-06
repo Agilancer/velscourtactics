@@ -348,6 +348,47 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
     ok(!(/velscour/i.test(v) && /tessariel/i.test(v)), 'a story line names both V and T: ' + where);
     ok(!/—|\btapestry\b|\btestament to\b|\bechoes of\b|\bwhispers of\b|\bnot just\b|\bbut rather\b/i.test(v), `${where}: a habit the story keeps out: ${v.slice(0, 70)}`);
   }
+  // every line the story says, with the quest it is in and the zone it is said in: [who, text, quest id, zone]
+  const said = [];
+  { const put = (sc, q, z) => { for (const l of sc || []) if (Array.isArray(l)) said.push([l[0], l[1], q, z]); };
+    for (const o of OPENING_CHOICE.options) put(o.scene, 'opening', 'hollow');
+    for (const q of STORY) {
+      for (const k of ['offer', 'intro', 'outro']) put(q[k], q.id, q.zone || null);
+      for (const s of q.steps) { const z = s.zone || q.zone || null; for (const k of ['scene', 'before', 'after', 'then']) put(s[k], q.id, z); for (const o of s.choice?.options || []) put(o.scene, q.id, z); }
+    } }
+  // whose side the story's people are on (STORY_NPCS side): one of the ringers' people ('t') never stands, is sent for
+  // or speaks at a place of the king's ('v'), nor one of his household at one of theirs. (A companion goes everywhere.)
+  { const TITLE = new Set(['The', 'A', 'Dame', 'Sister', 'Master', 'Ser', 'Brother', 'Mother', 'Old', 'Magister', 'Lady', 'Lord']);
+    const sideOf = new Map(), other = (t) => (t === 't' ? 'v' : 't');
+    for (const id in STORY_NPCS) {
+      const n = STORY_NPCS[id];
+      ok(n.side === undefined || n.side === 't' || n.side === 'v', `story npc ${id}: its side is 't' or 'v'`);
+      if (!n.side) continue;
+      ok(ZONE[n.zone]?.tag !== other(n.side), `story npc ${id} (${n.side}) stands in ${n.zone}, a place of the other side`);
+      if (HEROES[id]) continue;
+      const w0 = n.name.split(' ');
+      for (const nm of [n.name, TITLE.has(w0[0]) ? w0[w0.length - 1] : w0[0]]) sideOf.set(nm, n.side);
+    }
+    for (const q of STORY) q.steps.forEach((s, i) => { const z = s.zone || q.zone, n = STORY_NPCS[s.npc]; if (n?.side && ZONE[z]?.tag === other(n.side)) ok(false, `${q.id}#${i}: ${s.npc} (${n.side}) is sent for at ${z}, a place of the other side`); });
+    for (const [who, text, q, z] of said) if (sideOf.has(who) && ZONE[z]?.tag === other(sideOf.get(who))) ok(false, `${q}: ${who} (${sideOf.get(who)}) speaks at ${z}, a place of the other side: ${text.slice(0, 50)}`); }
+  // the voice: numbers (a warning, with the counts) and contractions (a report for whoever is checking the voice pass)
+  { const NUM = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand'];
+    const words = [...said.map((l) => [l[1], l[2]]), ...(function cast(v, out = []) { if (typeof v === 'string') out.push([v, 'cast']); else if (v && typeof v === 'object') for (const k in v) cast(v[k], out); return out; })({ OPENING: CAST.OPENING, HEROES, FOLK, BANTER, STRAYS, LISANDRA_CHAT: CAST.LISANDRA_CHAT, WELL_LINES: CAST.WELL_LINES })];
+    const count = {}, where = {}, kept = { 'forty-three': 0, 'two hundred years': 0 };
+    for (const [t0, q] of words) {
+      let t = t0.toLowerCase();
+      t = t.replace(/forty[- ]three/g, () => { kept['forty-three']++; return ' '; }).replace(/two hundred years/g, () => { kept['two hundred years']++; return ' '; });
+      for (const m of t.matchAll(/\b[a-z]+\b|\b\d[\d,]*\b/g)) { const w = m[0].replace(/,/g, ''); if (!NUM.includes(w) && !/^\d+$/.test(w)) continue; count[w] = (count[w] || 0) + 1; ((where[w] ||= new Set())).add(q); }
+    }
+    const over = Object.entries(count).filter(([, n]) => n > 6).sort((a, b) => b[1] - a[1]);
+    console.log(`numbers in the story and cast (kept apart: forty-three ${kept['forty-three']}, "two hundred years" ${kept['two hundred years']}):`, Object.entries(count).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`).join(', '));
+    for (const [w, n] of over) console.log(`WARN the number ${w} comes up ${n} times (six at most): ${[...where[w]].join(' ')}`);
+    for (const w of ['eleven', 'nineteen']) if (count[w]) console.log(`  ${w} (kept for ${w === 'eleven' ? 'the fen villages and the prince’s days' : 'the train'}) is in: ${[...where[w]].join(' ')}`);
+    const CONTR = /\b(?:[a-z]+n['’]t|i['’]m|(?:i|you|we|they|he|she|it|that|there|who|what|where|here|how)['’](?:ll|ve|re|d)|(?:it|he|she|that|there|what|who|where|here|let|how|nobody|everyone|everybody|somebody|someone|nothing|something)['’]s)\b/i;
+    const TITLED = /^(The|Dame|Sister|Master|Ser|Magister|Brother|Lady|Lord|Mother|Old) /;
+    const by = {};
+    for (const [who, text] of said) { if (!who) continue; const k = TITLED.test(who) ? who : who.split(' ')[0]; const b = (by[k] ||= [0, 0]); b[0]++; if (CONTR.test(text)) b[1]++; }
+    console.log('contractions, by speaker (lines, share with one):', Object.entries(by).filter(([, b]) => b[0] >= 12).sort((a, b) => b[1][0] - a[1][0]).map(([k, b]) => `${k} ${b[0]} ${Math.round(100 * b[1] / b[0])}%`).join(', ')); }
   // the Watch's paper: plain words, and the far lands' papers held back for the party that has been there
   const { boardOpen } = await import('../src/game/quests.js');
   for (const q of QUESTS) ok(!/—|\b[A-Z]{4,}\b/.test(q.text + q.done), `${q.id}: the board's paper is in plain words`);

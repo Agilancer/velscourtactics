@@ -9,7 +9,7 @@ import { setSide } from '../gfx/outline.js';
 import { lookFor, shieldFor, foeGear } from '../data/gear.js';
 import { CLASSES } from '../data/classes.js';
 import { FOLK, HEROES, LISANDRA_CHAT } from '../data/cast.js';
-import { ZOMBIES, zombieStats } from '../data/enemies.js';
+import { ZOMBIES, KIND, zombieStats } from '../data/enemies.js';
 import { heroStats, partyHeroes } from './party.js';
 import { threat } from './tactics.js';
 import { sfx } from '../core/audio.js';
@@ -121,6 +121,29 @@ export class Explore {
       const npc = { f, id: f.id, name, title, x, z, model, shop: f.shop, hero: canJoin ? f.hero : null, lines: who.lines || [hero?.ask], li: 0 };
       this.npcs.push(npc); this.npcAt.set(key(x, z), npc);
     }
+    this.spawnWatch();
+  }
+  // The Frozen Border Fort's garrison, still on what is left of its wall (the story says "There are men on the wall.
+  // None of them turns."): a few of the Waste's dead stood on the tallest stretches, facing out, at rest. They are
+  // not foes and say nothing (in this.npcs so they wake, sleep and go with the rest, but nowhere one can talk to).
+  spawnWatch() {
+    const { world, r, st } = this.g, fort = world.places?.find((p) => p.region === 1 && p.w);
+    if (!fort || !world.props || KIND.rimewalker == null || st.kills?.warden) return;     // (relieved with him)
+    const edge = (p) => p.x === fort.x || p.z === fort.z || p.x === fort.x + fort.w - 1 || p.z === fort.z + fort.d - 1;
+    const walls = world.props.filter((p) => p.kind === 'wall' && p.h >= 1.4 && p.x >= fort.x && p.x < fort.x + fort.w && p.z >= fort.z && p.z < fort.z + fort.d && edge(p)).sort((a, b) => b.h - a.h);
+    const on = [];
+    for (const p of walls) if (on.length < 4 && on.every((o) => Math.abs(o.x - p.x) + Math.abs(o.z - p.z) >= 4)) on.push(p);
+    const z = ZOMBIES[KIND.rimewalker];
+    on.forEach((p, k) => {
+      const model = withOverride(foeKey(z, k + 1), () => makeZombie(z), { asleep: true });
+      setGear(model, foeGear(z.id, k + 1));
+      model.position.set(p.x, world.y(p.x, p.z) + p.h, p.z);
+      model.rotation.y = Math.atan2(p.x - fort.cx, p.z - fort.cz);          // facing out over the wall, every one
+      model.add(shadowDisc(0.34 * z.scale));
+      setAnim(model, 'idle');
+      r.units.add(model);
+      this.npcs.push({ id: 'fortwatch' + k, name: '', title: '', x: p.x, z: p.z, model, still: true, lines: [], li: 0 });
+    });
   }
   // where the recruits of a land stand (world/map.js recruitSpots), worked out once a world
   landSpots(reg, n) {

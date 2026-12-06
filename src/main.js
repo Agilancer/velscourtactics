@@ -162,8 +162,8 @@ class Game {
     if (w.inst === 'hollow' && (w.inTown(ex.leader.x, ex.leader.z, 4) || Math.max(Math.abs(ex.leader.x - w.start.x), Math.abs(ex.leader.z - w.start.z)) > 12)) ex.teleport(w.start.x, w.start.z);
     recruit(st, 'lisandra');
     this.partyChanged(false);
-    const L = ex.leader, gate = { x: w.roads ? w.roads.s(TOWN.z1) : TOWN.cx, z: TOWN.z1 };
-    this.vista = { x: L.x + (gate.x - L.x) * 0.7, z: L.z + (gate.z - L.z) * 0.7, k: 0, to: 1 };
+    // (the view slides up the road to the Hollow's gate and draws out a little, so the party is at its foot, the roofs above)
+    this.vista = { x: w.roads ? w.roads.s(TOWN.z1) : TOWN.cx, z: TOWN.z1, k: 0, to: 1, zoom: this.r.zoom };
     await this.ui.dialog(OPENING);
     music.endIntro(5);
     st.flags.opened = true;
@@ -175,9 +175,11 @@ class Game {
   frameVista(dt) {
     const v = this.vista, L = this.explore?.leader?.model.position;
     if (!v || !L) return;
+    const was = v.k;
     v.k += Math.sign(v.to - v.k) * Math.min(Math.abs(v.to - v.k), dt / 1.8);
     const e = v.k * v.k * (3 - 2 * v.k);
     this.r.follow(L.x + (v.x - L.x) * e, L.y, L.z + (v.z - L.z) * e, 0, true);
+    if (v.k !== was) this.r.setZoom(v.zoom + (Math.max(v.zoom, 13.5) - v.zoom) * e);
     if (!v.to && !v.k) this.vista = null;
   }
 

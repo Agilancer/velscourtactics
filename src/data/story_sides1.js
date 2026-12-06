@@ -13,7 +13,7 @@ export const SIDES1 = [
     ['Kit', 'My da is the one by the split pine. He has the red scarf. Mam made it.'],
     ['Kit', 'Mam says he is not my da now and I am not to wave. But he looks at the wall. He does. Can you make him lie down? Then Mam could stop coming to look when she thinks I am asleep.'],
   ], [
-    { t: 'kill', kind: 'any', n: 3, say: 'Find the man in the red scarf at the tree line and put him down.',
+    { t: 'kill', kind: 'any', n: 3, poi: 'hollow.splitpine', say: 'Find the man in the red scarf at the tree line and put him down.',
       scene: [
         ['', 'He is by the split pine, as the boy said. He does not look at the wall. He looks at nothing. The scarf is knitted in a child’s first uneven rows at one end and a woman’s even ones at the other.'],
         ['', 'You bring the scarf back. Kit holds it a while, and then gives it to his mother without being told to.'],
@@ -26,7 +26,7 @@ export const SIDES1 = [
     ['Dowager Agnes', 'Four sons. Two are in the churchyard and stayed there. Two went into the pines with a woodcutting party in the bad year and came back to the tree line, and they have stood there since. Wat and Colm.'],
     ['Dowager Agnes', 'I am ninety-one. I should like to go knowing they went first. Colm has a clasp knife of his father’s. I want it for the box.'],
   ], [
-    { t: 'kill', kind: 'any', n: 4, say: 'Put down Agnes’s two sons, among the woodcutters at the tree line.',
+    { t: 'kill', kind: 'any', n: 4, poi: 'hollow.woodline', say: 'Put down Agnes’s two sons, among the woodcutters at the tree line.',
       scene: [
         ['', 'They stand together, as brothers will. The knife is on the younger one’s belt. Its blade has worn thin from honing.'],
         ['Dowager Agnes', 'That is it. He never could leave an edge alone.'],

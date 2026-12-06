@@ -14,7 +14,7 @@ export const COMPANIONS = [
         ['', 'He reads the ledger by a candle stub, one finger on the line. Every few entries he looks up at a niche, and nods, or does not.'],
         ['Mortimer', 'Empty. Empty. Still here, God rest him. Empty. Six of mine have gone out of this room that I have not yet seen in the trees. I dressed them. I ought to be the one.'],
       ], note: 'Mortimer keeps a ledger of everyone he has buried, and what he dressed them in.' },
-    { t: 'kill', kind: 'any', n: 6, zone: 'hollow', say: 'Help Mortimer put down six of those he buried.',
+    { t: 'kill', kind: 'any', n: 6, zone: 'hollow', poi: 'hollow.cryptwood', say: 'Help Mortimer put down six of those he buried.',
       scene: [
         ['Mortimer', 'Aldith Crane, in her market shawl. Old Peter, in his brother’s coat, because his own was past wearing. I have struck all six from the book.'],
         ['Mortimer', 'Edda was a fen woman. From Saltlow, on the causeway. I have been a fool. She would not stand about in a pine wood. She would walk home.'],
@@ -41,7 +41,7 @@ export const COMPANIONS = [
     ['Wren', 'I have not been back to Ashgrove. I tell people there is nobody to go home to. That is so. It is also so that there are nine doorsteps there with people standing on them, and I know each of them, and I have left them standing.'],
     ['Wren', 'I do not want help with the bow. I want somebody there, so that I cannot turn round at the first house.'],
   ], [
-    { t: 'kill', kind: 'any', n: 9, zone: 'hollow', say: 'Go with Wren to Ashgrove, on the east track. Nine are standing there.',
+    { t: 'kill', kind: 'any', n: 9, zone: 'hollow', poi: 'hollow.ashgrove', say: 'Go with Wren to Ashgrove, on the east track. Nine are standing there.',
       scene: [
         ['Wren', 'The Cobbs. Old Mother Reave. The Dunnings, both, and the lodger. Hal Tarrow, who taught me to string a bow. That is eight houses.'],
         ['Wren', 'The ninth was ours. There was nobody on the step. I looked inside. My mother’s loom is standing with the work still on it. That is all.'],
