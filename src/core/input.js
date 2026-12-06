@@ -10,10 +10,22 @@ export const DPAD = {
 };
 export const DPAD_HINT = { A: 'Left goes down-left', B: 'Left goes up-left' };
 
+// The letters go by where the key sits (e.code), not what it prints, so WASD and E are under the same fingers on any
+// layout. A walks: on a keyboard the act key is E (or Enter), never A.
 const KEYS = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-  a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down',
+  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
 };
+const dirOf = (e) => KEYS[e.code] || KEYS[e.key];
+
+// Which buttons to name on screen: the touch pad's (A act, B jump) or the keyboard's (E, Space). It follows the last
+// thing used, so a laptop with a touch screen names whichever the player is pressing. <html class="touchy"> shows the
+// pad's names; anything that names a key writes both (keyName) and the style sheet shows one.
+const TOUCH = !!(matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0);
+const touchy = (on) => document.documentElement.classList.toggle('touchy', on);
+touchy(TOUCH);
+export const keyName = (pad, kb) => `<span class="k-pad">${pad}</span><span class="k-kb">${kb}</span>`;
+export const ACT_KEY = keyName('A', 'E'), JUMP_KEY = keyName('B', 'Space');
 
 export class Input {
   constructor() {
@@ -21,18 +33,21 @@ export class Input {
     this.handlers = {};
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') return;
-      const d = KEYS[e.key];
+      touchy(false);
+      const d = dirOf(e);
       if (d) { this.press(d); e.preventDefault(); return; }
       if (e.repeat) return;
+      const c = e.code;
       if (e.key === ' ') { this.emit('jump'); e.preventDefault(); }
-      else if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.emit('act');
+      else if (e.key === 'Enter' || c === 'KeyE' || c === 'NumpadEnter') this.emit('act');
       else if (e.key === 'Escape' || e.key === 'Backspace') this.emit('back');
-      else if (e.key === 'p' || e.key === 'P') this.emit('auto');
-      else if (e.key === 'f' || e.key === 'F') this.emit('speed');
-      else if (e.key === 'c' || e.key === 'C') this.emit('call');
+      else if (c === 'KeyP') this.emit('auto');
+      else if (c === 'KeyF') this.emit('speed');
+      else if (c === 'KeyC') this.emit('call');
       else if (e.key === 'Tab') { this.emit('menu'); e.preventDefault(); }
     });
-    window.addEventListener('keyup', (e) => { const d = KEYS[e.key]; if (d) this.release(d); });
+    window.addEventListener('keyup', (e) => { const d = dirOf(e); if (d) this.release(d); });
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touchy(true); }, true);
     window.addEventListener('blur', () => { this.held.length = 0; });
   }
   on(name, fn) { (this.handlers[name] ||= []).push(fn); }

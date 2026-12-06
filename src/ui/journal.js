@@ -144,5 +144,5 @@ export function drawSettings(ui, b) {
   b.append(row('Fight speed', 'How fast a fight plays out (F).', `${g.fightSpeed}x`, () => g.toggleSpeed(), g.fightSpeed > 1));
   b.append(row('D-pad', `The grid’s four ways are the screen’s four diagonals. ${st.dpad}: ${DPAD_HINT[st.dpad]}.`, `D-pad ${st.dpad}`, () => { st.dpad = st.dpad === 'A' ? 'B' : 'A'; }));
   b.append(el('h4', '', 'Keys'));
-  b.append(el('div', 'keys', [['Arrows / WASD', 'Walk'], ['Space', 'Jump'], ['Enter / E', 'Talk, open, confirm'], ['Tab', 'Party'], ['P', 'Auto-play'], ['F', 'Fight speed'], ['C', 'Call it (in a fight under auto-play)'], ['Esc', 'Back']].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('')));
+  b.append(el('div', 'keys', [['Arrows / WASD', 'Walk'], ['Space', 'Jump'], ['E / Enter', 'Talk, open, confirm'], ['Tab', 'Party'], ['P', 'Auto-play'], ['F', 'Fight speed'], ['C', 'Call it (in a fight under auto-play)'], ['Esc', 'Back']].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('')));
 }
