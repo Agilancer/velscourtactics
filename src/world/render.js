@@ -316,7 +316,7 @@ export class Renderer {
   applyLook(look) {
     const L = look.light || { hemi: [0x8fa0c8, 0x2a2018, 1.15], sun: [0xffe0b0, 1.5], rim: [0x9fb4d4, 0.9] };
     // (under a roof the light is low, but never so low the floor cannot be read: the lamps do the rest)
-    const dk = look.dark ? 1.55 : 1;
+    const dk = look.dark ? 1.9 : 1;
     this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2] * dk;
     this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1] * dk;
     this.rim.color.setHex(L.rim[0]); this.rim.intensity = L.rim[1];

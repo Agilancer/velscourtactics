@@ -118,7 +118,7 @@ export class Auto {
     if (this.holdT > 0 || this.failT > 0) return null;
     if (!this.goal) {
       for (const goal of this.goals()) {
-        const r = this.route(goal.targets, goal.near || 1, goal.wild);
+        const r = this.route(goal.targets, goal.near ?? 1, goal.wild);
         if (!r) continue;
         this.goal = { ...goal, target: r.target }; this.path = r.path;
         break;

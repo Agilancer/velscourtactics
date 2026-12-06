@@ -579,7 +579,7 @@ export function zombieStats(kind, level, d = DIFFS[1]) {
     hp: Math.round(42 * z.hp * H * d.hp), mp: 0,
     atk: Math.round(13 * z.atk * A * d.atk), mag: Math.round(13 * z.atk * A * d.atk),
     def: Math.round(3.2 * z.def * H), res: Math.round(1.9 * z.def * H),
-    spd: z.spd, move: z.move, jump: z.jump, crit: 3 + Math.min(12, Math.floor(level / 15)), rs,
+    spd: z.spd + Math.min(5, Math.floor(level / 35)), move: z.move, jump: z.jump, crit: 3 + Math.min(12, Math.floor(level / 15)), rs,
     xp: Math.round(killXp(level) * (0.6 + z.hp * 0.4) * big * d.xp),
   };
 }

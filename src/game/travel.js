@@ -161,8 +161,8 @@ export class Travel {
   toWay(id) { return this.go(ZONE[id].endless ? 'longdark@' + (this.zs(id).depth || 1) : id, { way: true }); }
 
   // ---- auto-play: the world's errands ----
-  // Where the party ought to be: a land of the Hollow's if the orders name one; else the lowest zone that is open,
-  // not yet beaten and no more than a level over the party; else the highest it is a match for.
+  // Where the party ought to be: a land of the Hollow's if the orders name one; else here, if here is open, not yet
+  // beaten and no more than a level over the party; else the hardest zone that is; else the highest it is a match for.
   objective(lvl) {
     const st = this.g.st, o = ordersOf(st), here = this.g.world.zone?.id || 'hollow';
     if (REGIONS.some((R) => R.id === o.dest)) return 'hollow';
@@ -170,7 +170,9 @@ export class Travel {
     const open = ZONES.filter((z) => canEnter(z.id, st));
     const fit = open.filter((z) => !done(z) && z.level[0] <= lvl + 1);
     if (fit.some((z) => z.id === here)) return here;
-    if (fit.length) return fit.reduce((a, z) => (z.level[0] < a.level[0] ? z : a)).id;
+    // (the hardest that fits, and of two alike the one this road leads on to)
+    const on = ZONE[here]?.next;
+    if (fit.length) return fit.reduce((a, z) => (z.level[0] > a.level[0] || (z.level[0] === a.level[0] && z.id === on) ? z : a)).id;
     const under = open.filter((z) => z.level[0] <= lvl || z.id === 'hollow');
     return under.length ? under.reduce((a, z) => (z.level[0] > a.level[0] ? z : a)).id : here;
   }

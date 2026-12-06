@@ -8,7 +8,7 @@ export const growth = (L) => { const n = Math.max(0, L - 1); return 1 + 0.12 * n
 // The dead grow faster than a bare hero does: by about what a tended tree, kept-up kit and a full line add (tuned with
 // tools/pace.mjs --match, so that a party kept in order ends an even fight with about two thirds of its life, and one
 // left to itself does not). FOE: [at level 1, more by the level in the third place] for life and armour, and for harm.
-export const FOE = { hp: [1.5, 15, 100], atk: [1.5, 5.5, 100] };
+export const FOE = { hp: [1.5, 44, 199], atk: [1.9, 13.5, 199] };
 const ramp = ([a, b, by], L) => a + b * Math.min(1, (L - 1) / by);
 export const foeLife = (L) => growth(L) * ramp(FOE.hp, L);
 export const foeHarm = (L) => growth(L) * ramp(FOE.atk, L);

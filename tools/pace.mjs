@@ -3,7 +3,7 @@
 //   node tools/pace.mjs --match    plays on-level fights in a headless browser with the game's own AI and prints how
 //                                  much life the party has left (needs the game served: python3 tools/serve.py 8417;
 //                                  PORT=... to look elsewhere)
-// The numbers under the table are measured, not guessed: RATE is fights an hour of auto-play at 1x, from --rate.
+// RATE is fights an hour of auto-play at 1x: see the note on it below for what was measured and what was not.
 import { MAX_LEVEL, growth, foeGrowth, killXp, fightsFor, packAt, xpNeed, gapXp } from '../src/data/scale.js';
 import { ZOMBIES, zombieStats } from '../src/data/enemies.js';
 import { CLASSES } from '../src/data/classes.js';
@@ -11,8 +11,11 @@ import { TIERS, tierForLevel } from '../src/data/items.js';
 import { heroStats, kitFor } from '../src/game/party.js';
 import { STARTS, autoBuild } from '../src/data/tree.js';
 
-// Measured with --rate (auto-play at 1x, a party of six, walking between packs, resting when hurt): fights an hour.
-export const RATE = { early: 46, late: 34 };
+// Fights an hour of auto-play at 1x. Early is measured: a fresh party's first fifteen fights took 785 seconds of the
+// game's clock, walking, resting and one loss included (about 24 s of walking and 28 s of fighting each). Late is
+// worked out from it: the same walk, and the 45 s an on-level fight takes from level 80 up (see --match), less 15%
+// for rests, losses and the road to town.
+export const RATE = { early: 66, late: 44 };
 const rateAt = (L) => RATE.early + (RATE.late - RATE.early) * Math.min(1, L / 120);
 const pad = (v, n) => String(v).padStart(n);
 
@@ -27,7 +30,7 @@ function table() {
     fights += f; hours += f / rateAt(L);
   }
   console.log(`${pad(MAX_LEVEL, 5)} ${pad('-', 12)} ${pad('-', 12)} ${pad('-', 13)} ${pad(Math.round(fights), 15)} ${pad(hours.toFixed(1), 14)} ${pad((hours / 24).toFixed(2), 12)} ${pad(foeGrowth(MAX_LEVEL).toFixed(1), 11)}   ${TIERS[tierForLevel(MAX_LEVEL)].name}`);
-  console.log(`\n(at ${RATE.early} fights an hour early and ${RATE.late} late, measured; losses, shopping and the long walks out are in the rate)`);
+  console.log(`\n(at ${RATE.early} fights an hour early and ${RATE.late} from level 120 on; rests, losses and the walk between packs are in the rate)`);
   // the two sides, bare numbers, by level: a tended hero (kit of the level, the tree spent as tree.js autoBuild would)
   // against one of the dead of that level
   console.log('\nLevel   paladin life/atk/arm     wizard life/mag        shambler life/atk     brute life/atk      blows to drop a shambler   its blows to drop the paladin');
