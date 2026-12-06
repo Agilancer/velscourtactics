@@ -191,6 +191,6 @@ export function genCave(zone, seed) {
   c.roomList = rooms;
   c.pois = { arena: { x: arena.x, z: arena.z }, pool: { x: pool.x, z: pool.z }, side: { x: side.x, z: side.z } };
   c.lair.push({ x: side.x, z: side.z });
-  populate(c, { packs: zone.packs || 20, gap: 10, clear: 14, rooms });
+  populate(c, { packs: zone.packs || 20, gap: 10, clear: 14, rooms, atLeast: 18 });
   return seal(c);
 }

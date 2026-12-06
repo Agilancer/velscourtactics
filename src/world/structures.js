@@ -111,15 +111,18 @@ if (aCut.z > -50.0) {
   vec2 d = aCut.xy - uFocus.xz;
   float along = (d.x + d.y) * 0.5, side = abs(d.x - d.y) * 0.5;
   float hide = step(-0.75, along) * step(along, uFocus.w) * step(side, 3.2 + along * 0.25);
-  // (what is cut away leaves its top face up: a cap lit from above, not the sides folded flat)
-  #ifndef FLAT_SHADED
-  if (hide > 0.5 && transformed.y > aCut.z + 0.001) vNormal = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
-  #endif
+  CAP
   transformed.y = mix(transformed.y, min(transformed.y, aCut.z), hide);
 }`;
+// (what is cut away leaves its top face up: a cap lit from above, not the sides folded flat; lit materials only)
+const CAP = /* glsl */`
+  #ifndef FLAT_SHADED
+  if (hide > 0.5 && transformed.y > aCut.z + 0.001) vNormal = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+  #endif`;
 function cutMat(mat, focus) {
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uFocus = focus; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CUT_VERT); };
-  mat.customProgramCacheKey = () => 'wallcut2';
+  const lit = !!(mat.isMeshLambertMaterial || mat.isMeshStandardMaterial || mat.isMeshPhongMaterial);
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uFocus = focus; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CUT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CUT_VERT.replace('CAP', lit ? CAP : '')); };
+  mat.customProgramCacheKey = () => 'wallcut2' + (lit ? 'l' : 'b');
   return mat;
 }
 // The rock of a cave, painted from three sides by its own slope (no stretched picture on a cliff), banded with

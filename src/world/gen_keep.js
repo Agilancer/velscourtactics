@@ -628,6 +628,6 @@ export function genKeep(zone, seed) {
     return { ...R, tiles, area: tiles.length };
   });
   c.roomList = rooms.map((R) => ({ role: R.role, x0: R.x0, z0: R.z0, x1: R.x1, z1: R.z1, h: R.h ?? null, tiles: R.tiles, area: R.area, fight: !!R.fight, packs: R.packs, door: R.door || null }));
-  populate(c, { packs: zone.packs || 22, gap: 9, clear: 14, rooms: c.roomList.filter((R) => R.tiles.length), where: (x, z, i) => !c.road[i] });
+  populate(c, { packs: zone.packs || 22, gap: 9, clear: 14, atLeast: 19, rooms: c.roomList.filter((R) => R.tiles.length), where: (x, z, i) => !c.road[i] });
   return seal(c);
 }

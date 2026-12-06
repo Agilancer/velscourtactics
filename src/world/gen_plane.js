@@ -257,6 +257,6 @@ export function genPlane(zone, seed) {
   for (const S of isles) S.fight = S.role !== 'first' && S.role !== 'lantern' && S.tiles.length > 40;
   c.roomList = isles.map((S) => ({ id: S.id, role: S.role, x0: S.x, z0: S.z, cx: S.x, cz: S.z, h: S.h, tiles: S.tiles, area: S.tiles.length, fight: S.fight, packs: S.tiles.length > 440 ? 3 : S.tiles.length > 260 ? 2 : 1 }));
   void extra;
-  populate(c, { packs: zone.packs || 22, gap: 9, clear: 12, rooms: c.roomList, where: (x, z, i) => !c.road[i] });
+  populate(c, { packs: zone.packs || 22, gap: 9, clear: 12, atLeast: 16, rooms: c.roomList, where: (x, z, i) => !c.road[i] });
   return seal(c);
 }

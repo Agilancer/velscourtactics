@@ -175,7 +175,7 @@ export function delveFloor(depth) {
   const foes = [0, 1, 2].map((k) => base.foes[(mix >>> (4 + k * 3)) % base.foes.length]).filter((v, k, a) => a.indexOf(v) === k);
   const bossFloor = d % 5 === 0;
   return { ...base, inst: 'longdark@' + d, depth: d, kind, biome, mod, name: `The Long Dark, ${d > 60 ? d : NUMERAL(d)}`, sub: ELDER[d] ? 'Something old is awake down here' : bossFloor ? 'A landing. Something keeps it' : base.sub,
-    level: [Math.max(150, lvl - 1), lvl], size: [80 + (mix % 3) * 8, 88 + ((mix >>> 5) % 3) * 8], foes,
+    level: [Math.max(150, lvl - 1), lvl], size: [112 + (mix % 3) * 8, 120 + ((mix >>> 5) % 3) * 8], foes,
     boss: bossFloor ? { kind: ELDER[d] || base.foes[(mix >>> 16) % base.foes.length], name: ELDER[d] ? null : 'Keeper of the Landing', giant: ELDER[d] ? 1 : 1.3 } : null, waystone: bossFloor,
     exits: [{ to: d > 1 ? 'longdark' : 'seat', depth: d - 1, side: 's', via: d > 1 ? 'stair' : 'portal', back: true }, { to: 'longdark', depth: d + 1, side: 'n', via: 'stair' }] };
 }

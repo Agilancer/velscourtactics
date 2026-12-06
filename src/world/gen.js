@@ -164,12 +164,14 @@ export function populate(c, o = {}) {
   // (a place the generator wants minded, a valley's chests, gets the nearest pack first)
   for (const g of o.guard || []) { let b = null, bd = 8; for (const sp of spots) { const d = Math.hypot(sp[1] - g.x, sp[2] - g.z); if (d < bd) { bd = d; b = sp; } } if (b) b[0] = -1; }
   spots.sort((a, b) => a[0] - b[0]);
+  // (in a zone of rooms, if the rooms' own share leaves the zone short of `atLeast`, the fight rooms take one more
+  // each, then another, so a small zone is not a quiet one)
   let n = 0;
-  for (const [, x, zz] of spots) {
-    if (n >= want) break;
+  for (let extra = 0; extra < (roomAt ? 3 : 1); extra++) for (const [, x, zz] of spots) {
+    if (n >= (extra ? Math.min(want, o.atLeast || 0) : want)) break;
     if (c.packs.some((p) => Math.hypot(p.x - x, p.z - zz) < gap)) continue;
     const i = c.I(x, zz);
-    if (roomAt) { const k = roomAt[i], R = o.rooms[k]; if ((inRoom.get(k) || 0) >= (R.packs ?? (R.area > 220 ? 2 : 1))) continue; inRoom.set(k, (inRoom.get(k) || 0) + 1); }
+    if (roomAt) { const k = roomAt[i], R = o.rooms[k]; if ((inRoom.get(k) || 0) >= (R.packs ?? (R.area > 220 ? 2 : 1)) + extra) continue; inRoom.set(k, (inRoom.get(k) || 0) + 1); }
     const base = lvlAt(i), main = foes[n % foes.length], swarm = false;
     const withElite = n % 3 === 2 || mod === 'elite';
     const m = members(x, zz, 2 + Math.floor(r() * 3) + (swarm ? 2 : 0), () => ({ kind: r() < 0.3 ? c.pick(foes) : main, level: Math.max(lo, Math.min(hi, base + (r() < 0.3 ? 1 : 0))) }));

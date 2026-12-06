@@ -12,6 +12,9 @@ import { planner, room, fits, put, scatter, tree, link, hopsFrom, inner, rim, wa
 
 export const DUNGEON_PLAN = { sandcrypt: 'street', vault: 'vaults', sewer: 'sewer', playhouse: 'theatre', crypt: 'galleries', lastdoor: 'hands' };
 const HALL = { street: 'nave', vaults: 'pit', sewer: 'bridge', theatre: 'stage', galleries: 'pit', hands: 'nave' };
+// the way in, each dungeon's own: [shape, width, depth] (a stair hall drifted with sand, an eight-sided strongroom's
+// lobby, a culvert with its channel across, the playhouse's round foyer, a cruciform chapel, a long narrow approach)
+const ENTRY = { street: ['rect', 11, 13], vaults: ['oct', 15, 11], sewer: ['rect', 19, 7], theatre: ['round', 15, 11], galleries: ['cross', 17, 13], hands: ['rect', 9, 15], crypt: ['rect', 13, 9] };
 const backOf = (z) => z.exits.find((e) => e.back), onOf = (z) => z.exits.find((e) => !e.back);
 
 // ---------------------------------------------------------------- the boss's halls ----
@@ -77,7 +80,21 @@ function dressRoom(c, P, R, plan) {
   const torch = look.crystal ? 'crystal' : 'brazier';
   const spread = (list, n, fn) => { for (let k = 0; k < n && list.length; k++) { const j = Math.floor(c.r() * list.length); fn(...list[j]); list.splice(j, 1); } };
   const lit = () => { const L = edge.filter(([x, z]) => !c.lights.some((l) => Math.hypot(l.x - x, l.z - z) < 6)); spread(L, Math.max(1, Math.round(R.area / 70)), (x, z) => fire(c, x, z, R.area > 60 ? 'brazier' : 'torch', { reach: 7 })); };
-  if (role === 'entry') { rect(R.cx - 1, R.z0, R.cx + 1, R.z1, (x, z) => { if (R.has(x, z)) c.type[I(x, z)] = T.FLOOR2; }); lit(); return; }
+  if (role === 'entry') {
+    rect(R.cx - 1, R.z0, R.cx + 1, R.z1, (x, z) => { if (R.has(x, z)) c.type[I(x, z)] = T.FLOOR2; });
+    const off = mid.filter(([x, z]) => Math.abs(x - R.cx) > 2 && free(x, z));
+    if (plan === 'sewer') {
+      // the channel across the culvert, a plank crossing in the middle of it
+      for (const [x, z] of inner(P, R, 0)) if (z === R.cz && Math.abs(x - R.cx) > 1 && !P.doors.some((d) => Math.abs(d.x - x) + Math.abs(d.z - z) <= 2)) { const i = I(x, z); c.type[i] = T.WATER; c.block[i] = 1; } else if (z === R.cz && Math.abs(x - R.cx) <= 1) c.type[I(x, z)] = T.PLANK;
+    } else if (plan === 'street') {
+      for (const [x, z] of off) if (vnoise(x * 0.4, z * 0.4, c.seed + 21) > 0.5) c.type[I(x, z)] = T.SAND;
+      spread(off.slice(), 3, (x, z) => kit(c, 'rubble', x, z, { solid: false }));
+    } else if (plan === 'galleries') spread(edge.filter(([x]) => Math.abs(x - R.cx) > 3), 4, (x, z) => kit(c, 'sarcophagus', x, z, { rot: Math.atan2(R.cx - x, R.cz - z) }));
+    else if (plan === 'vaults') spread(edge.filter(([x]) => Math.abs(x - R.cx) > 2), 3, (x, z) => kit(c, c.r() < 0.5 ? 'urn' : 'cage', x, z, { rot: Math.atan2(R.cx - x, R.cz - z) }));
+    else if (plan === 'theatre') { for (const [x, z] of off) if ((z - R.z0) % 3 === 1 && Math.abs(x - R.cx) > 3 && Math.abs(x - R.cx) < 6) kit(c, 'bench', x, z, { rot: 0 }); }
+    else if (plan === 'hands') for (const [x, z, dx, dz] of rim(P, R)) if ((z & 1) && dx) (c.marks ||= []).push({ k: 'hands', x, z, dx, dz });
+    lit(); return;
+  }
   if (role === 'loot' || role === 'vault' || role === 'hidden') {
     // (chests are set down later, once it is known what can be walked)
     if (role !== 'hidden') { lit(); spread(edge.filter(([x, z]) => free(x, z)), 2, (x, z) => kit(c, look.bones ? 'sarcophagus' : 'statue', x, z, { rot: Math.atan2(R.cx - x, R.cz - z) })); }
@@ -243,7 +260,7 @@ export function genDungeon(zone, seed) {
   const P = planner(c, { gap: 3 }), big = c.W * c.D;
   // the way in at the south, somewhere along it; the boss's hall at the north, somewhere else along it
   const ex = Math.round(c.x0 + c.W * (0.3 + c.r() * 0.4)), hx = Math.round(c.x0 + c.W * (0.3 + c.r() * 0.4));
-  const entry = put(P, room(P, plan === 'theatre' ? 'oct' : 'rect', ex - 6, c.z1 - 15, 13, 9, { role: 'entry' }));
+  const [eK, eW, eD] = ENTRY[plan] || ENTRY.crypt, entry = put(P, room(P, eK, ex - (eW >> 1), c.z1 - 6 - eD, eW, eD, { role: 'entry' }));
   let hall;
   if (hallKind === 'stage') hall = theatreHall(c, P, hx, c.z0 + 8);
   else hall = bossHall(c, P, hallKind, hx, c.z0 + 6, { seat: look.bones ? 'sarcophagus_great' : look.flood ? 'altar' : 'throne', deep: look.flood ? 'water' : undefined });
@@ -316,7 +333,9 @@ export function finishRooms(c, P, zone, ctx) {
   if (plan === 'hands') for (const [x, z, dx, dz] of rim(P, ctx.ante)) if ((z & 1) && dx) (c.marks ||= []).push({ k: 'hands', x, z, dx, dz });
   if (look.flood) for (const R of P.rooms) if (R.fight && R.role !== 'flooded' && R.role !== 'channel' && R !== ante) for (const [x, z] of inner(P, R, 1)) { const i = I(x, z); if (!c.block[i] && Math.abs(x - R.cx) > 1 && vnoise(x * 0.3, z * 0.3, seed + 7) > 1 - look.flood * 0.6) { c.type[i] = T.WATER; c.block[i] = 1; } }
   // the waystone, in the way in's corner; the ways in and on
-  c.waystone = { x: entry.x0 + 2, z: entry.z0 + 2 }; c.block[I(c.waystone.x, c.waystone.z)] = 1;
+  { const t = entry.tiles.map((i) => [i % N, (i / N) | 0]).filter(([x, z]) => Math.abs(x - entry.cx) > 2 && !c.block[I(x, z)] && entry.has(x - 1, z) && entry.has(x + 1, z) && entry.has(x, z - 1) && entry.has(x, z + 1))
+      .sort((a, b) => Math.hypot(a[0] - entry.x0 - 2, a[1] - entry.z0 - 2) - Math.hypot(b[0] - entry.x0 - 2, b[1] - entry.z0 - 2))[0] || [entry.x0 + 2, entry.z0 + 2];
+    c.waystone = { x: t[0], z: t[1] }; c.block[I(t[0], t[1])] = 1; }
   const back = wayIn(c, backOf(zone), entry.cx, entry.z1 + 1);
   if (onOf(zone)) {
     const col = hall.kind === 'apse' || hall.kind === 'round' ? hall.cx + 4 * (c.r() < 0.5 ? -1 : 1) : hall.x1 - 2;
@@ -339,7 +358,7 @@ export function finishRooms(c, P, zone, ctx) {
   ctx.places?.(c, P, ctx);
   c.roomList = P.rooms; c.doors = P.doors; c.stairs = P.stairs;
   const fightRooms = P.rooms.filter((R) => R.fight).length;
-  populate(c, { packs: zone.packs || Math.max(16, Math.min(30, Math.round(fightRooms * 1.2))), gap: 8, clear: 12, rooms: P.rooms });
+  populate(c, { packs: zone.packs || Math.max(16, Math.min(30, Math.round(fightRooms * 1.2))), gap: 8, clear: 12, rooms: P.rooms, atLeast: 16 });
   return seal(c);
 }
 
