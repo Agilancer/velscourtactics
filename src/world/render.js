@@ -418,7 +418,8 @@ export class Renderer {
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.gl.setSize(w, h, false);
-    const a = w / h, z = this.zoom * (a < 1 ? 1.25 : 1);
+    // (with the zoom a spell has asked for still on it: the picture made finer or coarser mid-spell would jump a frame)
+    const a = w / h, z = this.zoom * (a < 1 ? 1.25 : 1) * (this.fx?.zoomNow || 1);
     this.cam.left = -z * a / 2; this.cam.right = z * a / 2; this.cam.top = z / 2; this.cam.bottom = -z / 2;
     this.cam.updateProjectionMatrix();
   }
