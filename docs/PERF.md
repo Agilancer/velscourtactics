@@ -10,6 +10,10 @@ the render), scene by scene: the Hollow at the well, a fight in the pines, and z
     BREAK=40 ...                                 one frame's draws by what drew them (the pass, the part of the scene, the material)
     SHOT=dir ...                                 each scene's frame as a picture, the clock held, to set against another build's
     OUT=a.json ... then BASE=a.json OUT=b.json   the change from one run to the next
+    PORTS=8420,8421 ROUNDS=4 ...                 two builds (each served from a folder of its own) measured by turns,
+                                                 scene by scene, and the change printed: whatever else the machine is
+                                                 doing then weighs on both alike
+    ALLOC=20 ...                                 what the timed frames made new (the garbage collector's work), and where
     DIAG=file.js,...                             a script of your own run in the page at each scene (its return value printed)
 
 Each scene is timed twice. The CPU column is the frame at a quarter of the pixels, so the GPU is never waited on (the
@@ -23,10 +27,19 @@ another run of the tool, not against a phone.
 The renderer (`src/world/render.js`) draws the world once, then the party and the dead again into a mask for their
 outlines (`src/gfx/outline.js`), then the outline over the part of the screen they stand in.
 
+- **Figures off the screen** (`Renderer.offView`): a zone has a few hundred figures and a score of them in view; the
+  rest are hidden for the drawing only, and given back as soon as it is done, so three.js does not look into each of
+  them, bone by bone, every frame, to find nothing to draw.
+- **Cells wholly in view** (`Cells.cull`, `src/gfx/cells.js`): a cell of the world inside the view has nothing in it
+  the view could miss, so its meshes are not tested against the view one by one.
 - **The outline's mask** is drawn from the figures lined that frame, not the whole of `units` (every body in the zone,
   most of them asleep and far off), and counts as the world's own frame, so three.js does not pose every skeleton and
   check every shape a second and third time. The figures' meshes are kept in a list (`Edges.meshes`), looked for again
-  when a body or its gear comes or goes, not walked bone by bone each frame.
+  when a body or its gear comes or goes, not walked bone by bone each frame. Bodies and their gear go into the mask in
+  passes of their own: one paint over skinned and rigid meshes by turns had three.js look its program up afresh at
+  every change.
+- **Less made new each frame**: lists filled every frame are written over in place, not emptied and grown again, and
+  no function is made inside a loop over the cells.
 - **Lamps** (`src/gfx/lamps.js`): every lit surface works out every one of the eight lamps for every pixel. The lighting
   is rewritten (three.js's `lights_fragment_begin`) so a dark slot is passed by for the whole draw and a lamp is passed
   by where its reach ends short of the pixel: what was drawn is drawn the same. Handing the lamps out makes nothing

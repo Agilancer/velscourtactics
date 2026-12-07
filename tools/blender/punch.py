@@ -539,8 +539,9 @@ def apply(cls, dry=False, log=print):
         for clip, p in plans.items():
             q, h = source(F, cls, clip, raw)[:2]
             if gains[clip] > 0: q = push(F, q, h, p['A'], p['kind'], gains[clip], keep)
-            if p['kick']: q = kick(F, q, h, p['A']['hits'], p['kick'], HANDS.get(cls, 'R')[0])
             q2, h2 = retime(q, h, p['s'])
+            # the kick on the new timeline, so it comes with the shot and not after the beat held on it
+            if p['kick']: q2 = kick(F, q2, h2, [int(round(t * FPS)) for t in p['hits']], p['kick'], HANDS.get(cls, 'R')[0])
             data[clip] = (q2, h2)
             c = meta['clips'][clip]
             c['hits'] = p['hits']
