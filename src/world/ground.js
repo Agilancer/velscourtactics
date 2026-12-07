@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { cellMesh } from '../gfx/cells.js';
 import { N, T, STEP, groundType } from './map.js';
-import { rng32, vnoise } from '../core/util.js';
+import { rng32, vnoise, PHONE } from '../core/util.js';
 
 export const SUNK = 0.06;                       // how far water lies below its banks
 const CRYPT_SIDE = 100;                         // (not a tile: the face of the crypt's dais where it steps down)
@@ -233,7 +233,7 @@ const FRAG_MAP = /* glsl */`
 #else
   vec2 gUv = vMapUv * uRep;
 #endif
-#if GND_MODE <= 2
+#if GND_MODE <= 2 && GND_GRAD
   vec2 gDx = dFdx(vGP), gDy = dFdy(vGP), gUx = dFdx(gUv), gUy = dFdy(gUv);
   #define GND_NOISE(p, k) textureGrad(uNoise, p, gDx * (k), gDy * (k))
 #else
@@ -286,7 +286,7 @@ const FRAG_MAP = /* glsl */`
     if (gBand < 0.04) discard;                                         // (where the second smoothstep below is nothing)
   #endif
 #endif
-#if GND_MODE <= 2
+#if GND_MODE <= 2 && GND_GRAD
   vec4 gTex = textureGrad(map, gUv, gUx, gUy);
   if (uFx.z > 0.0) { mat2 gRot = mat2(0.8, -0.6, 0.6, 0.8) * 0.71; gTex.rgb = mix(gTex.rgb, textureGrad(map, gRot * gUv + 0.37, gRot * gUx, gRot * gUy).rgb, uFx.z * smoothstep(0.3, 0.7, GND_NOISE(vGP * 0.031, 0.031).g)); }
 #elif GND_MODE != 3
@@ -390,7 +390,9 @@ const FRAG_NORMAL = /* glsl */`
 #endif`;
 function groundMaterial(map, mode, shared, rep, grade, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true });
-  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER };
+  // (GND_GRAD: the pictures read at rates taken before any pixel goes. A phone's GPU can be slow at that kind of read,
+  // so there the plain reads are kept, as the shader always had them after a pixel let go: docs/PERF.md)
+  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_GRAD: PHONE ? 0 : 1 };
   if (extra.glass) Object.assign(m.defines, { GND_GLASS: 1, GLASS_SKY: vec3s(extra.glass[0]), GLASS_SUN: vec3s(extra.glass[1]) });
   if (extra.dune) m.defines.GND_DUNE = extra.dune.toFixed(2);
   if (mode === 4) { m.bumpMap = map; m.bumpScale = 1.6; }

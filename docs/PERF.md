@@ -76,3 +76,11 @@ machine's, not a player's; the share saved is what carries over.
 | the Glass Sea | 6.3 -> 5.5 ms (-13%) | 7.3 -> 6.4 (-12%) | 15.2 -> 12.9 (-15%) | 710 -> 630 ms (-11%) | 191 -> 173 |
 
 The frame's pictures before and after (`SHOT`) match: nothing that was drawn is drawn less well.
+
+What these numbers can't say: the `+gpu` column is a GPU done on the CPU, where a pixel let go early or a lamp passed
+by always saves work. On a real card the ground's early let-go and the lamps' reach test pay only where a whole group
+of neighbouring pixels agrees, and reading a picture at rates taken beforehand (`textureGrad`) is slower than a plain
+read on some phone GPUs. So a phone (`PHONE` in `src/core/util.js`) keeps the plain reads (`GND_GRAD 0` in
+`src/world/ground.js`); the early let-go stays, as the shader always let pixels go before some of its reads. The CPU's
+share of the gain carries to any machine; the GPU's should be timed on a real laptop and a real phone before it is
+counted on.

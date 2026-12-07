@@ -31,7 +31,7 @@ const WEAPON_GO = { bow: ['arrow'], pistol: ['bullet'], boomerang: ['rang'], sta
 
 // go: melee | thrust | bolt | arrow | arrows | bullet | lob | beam | chain | fall | rain | swarm | rang | nova | ground |
 //     erupt | grace | aura | self | summon | cone | skybeam | vortex | tornado | snap | trap | line | pierce | spread
-// kind: what flies (orb, flame, shard, star, note, bone, rock, crow, spear, bullet, arrow, skull)
+// kind: what flies (orb, flame, shard, star, note, bone, rock, net, crow, spear, bullet, arrow, skull)
 // n: how many fly in a swarm (crows 9, notes 7 if not given)
 export const LOOK = {
   // the Paladin
@@ -94,7 +94,7 @@ export const LOOK = {
 
   // ---- the skills only the tactics game has (levels 2, 4, 8 and 13) ----
   shield_bash: { go: 'melee', el: 'holy', slam: true }, lay_on_hands: { go: 'grace', el: 'holy' }, radiant_spark: { go: 'chain', el: 'holy' }, judgment_beam: { go: 'line', el: 'holy' },
-  piercing_arrow: { go: 'pierce', kind: 'arrow', el: 'wind' }, net_shot: { go: 'bolt', kind: 'orb', el: 'phys', color: 0xd8d0b8, size: 0.42, arc: 0.4, speed: 15 }, spike_trap: { go: 'trap', el: 'phys' }, pinning_shot: { go: 'arrow', el: 'wind' },
+  piercing_arrow: { go: 'pierce', kind: 'arrow', el: 'wind' }, net_shot: { go: 'bolt', kind: 'net', el: 'phys', size: 0.5, arc: 0.4, speed: 15 }, spike_trap: { go: 'trap', el: 'phys' }, pinning_shot: { go: 'arrow', el: 'wind' },
   ice_lance: { go: 'pierce', kind: 'shard', el: 'cold', size: 0.55 }, teleport: { go: 'nova', el: 'storm' }, living_bomb: { go: 'grace', el: 'fire', hex: true }, blizzard: { go: 'rain', kind: 'shard', el: 'cold' },
   blood_drain: { go: 'beam', el: 'blood' }, doom: { go: 'grace', el: 'shadow', hex: true }, bone_armor: { go: 'grace', el: 'shadow' }, bone_spear: { go: 'pierce', kind: 'bone', el: 'shadow', size: 0.6 },
   taunt: { go: 'self', el: 'blood' }, hurl: { go: 'melee', el: 'earth' }, executioner: { go: 'melee', el: 'blood', slam: true }, wrath_of_the_berserker: { go: 'self', el: 'blood', big: 1 },
@@ -102,7 +102,7 @@ export const LOOK = {
   spirit_chain: { go: 'chain', el: 'light' }, hex: { go: 'grace', el: 'shadow', hex: true }, spirit_walk: { go: 'aura', el: 'light' }, thunderhead_totem: { go: 'summon', el: 'storm' },
   death_grip: { go: 'beam', el: 'shadow' }, icebound_fortitude: { go: 'self', el: 'cold' }, blood_boil: { go: 'nova', el: 'blood' }, remorseless_winter: { go: 'nova', el: 'cold', glyph: true },
   starlight_step: { go: 'nova', el: 'arcane' }, repulse: { go: 'nova', el: 'arcane' }, gravity_well: { go: 'vortex', el: 'arcane' }, supernova: { go: 'nova', el: 'arcane', glyph: true },
-  eye_gouge: { go: 'bolt', kind: 'crow', el: 'shadow', size: 0.36, speed: 11, curve: 0.5 }, puppeteer: { go: 'grace', el: 'shadow', hex: true }, pandemic: { go: 'lob', kind: 'orb', el: 'poison', size: 0.5 }, nevermore: { go: 'swarm', kind: 'crow', el: 'shadow', n: 20 },
+  eye_gouge: { go: 'bolt', kind: 'crow', el: 'shadow', size: 0.62, speed: 11, curve: 0.5 }, puppeteer: { go: 'grace', el: 'shadow', hex: true }, pandemic: { go: 'lob', kind: 'orb', el: 'poison', size: 0.5 }, nevermore: { go: 'swarm', kind: 'crow', el: 'shadow', n: 20 },
   song_of_swiftness: { go: 'aura', el: 'sound' }, sound_wave: { go: 'cone', el: 'sound' }, encore: { go: 'grace', el: 'sound' }, anthem_of_heroes: { go: 'aura', el: 'sound' },
   engulf: { go: 'melee', el: 'acid' }, slime_armor: { go: 'self', el: 'acid' }, bounce: { go: 'melee', el: 'acid', slam: true }, devour: { go: 'melee', el: 'acid', slam: true },
   ricochet: { go: 'rang' }, riposte: { go: 'self', el: 'phys' }, gust: { go: 'tornado', el: 'wind' }, thousand_cuts: { go: 'melee', el: 'wind', slashes: true },
@@ -565,6 +565,9 @@ export class Show {
       if (L.post === 'pillar') fx.shapeBurst('column', L.el, this.feet(t), 3, 4.4, 0.6, { w: 0.5, fade: 'inout' });
     } else if (L.go === 'arrow' || L.go === 'arrows' || L.go === 'bullet' || L.go === 'rang' || L.go === 'rain' || L.go === 'spread' || (L.go === 'pierce' && L.kind === 'arrow')) {
       fx.strike(p, { el: L.el === 'wind' ? 'phys' : L.el, s: 0.8, cut: false, crit: d.crit });
+    } else if (L.kind === 'net') {
+      // a net lands as rope does: a thump and a puff of dust off the one caught in it (the root's tendrils follow), no flash
+      fx.dust(this.feet(t), 12, 1, 0xb8a47a); fx.dust(p, 6, 0.7, 0xb8a47a); say('thud', p);
     } else {
       fx.burst(L.el, p, Math.min(1.4, (sk.aoe ? 0.6 : 0.9) + L.big * 0.2 + (d.crit ? 0.3 : 0)) * (L.el === 'storm' || L.el === 'holy' ? 0.75 : 1));
     }
