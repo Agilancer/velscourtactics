@@ -71,7 +71,7 @@ async function open(port) {
         sync();
         if (i % 10 === 9) await yieldT();
       }
-      window.__ct = [calls, tris];
+      window.__ct = more && window.__ct ? [window.__ct[0] + calls, window.__ct[1] + tris] : [calls, tris];
     };
     window.measureGpu = async (g) => {
       const cpu = window.__cpu, all = [], R = game.r, at = R.res.at, n = cpu.length, [calls, tris] = window.__ct;
