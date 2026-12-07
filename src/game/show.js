@@ -94,7 +94,7 @@ export const LOOK = {
 
   // ---- the skills only the tactics game has (levels 2, 4, 8 and 13) ----
   shield_bash: { go: 'melee', el: 'holy', slam: true }, lay_on_hands: { go: 'grace', el: 'holy' }, radiant_spark: { go: 'chain', el: 'holy' }, judgment_beam: { go: 'line', el: 'holy' },
-  piercing_arrow: { go: 'pierce', kind: 'arrow', el: 'wind' }, net_shot: { go: 'bolt', kind: 'net', el: 'phys', size: 0.5, arc: 0.4, speed: 15 }, spike_trap: { go: 'trap', el: 'phys' }, pinning_shot: { go: 'arrow', el: 'wind' },
+  piercing_arrow: { go: 'pierce', kind: 'arrow', el: 'wind' }, net_shot: { go: 'bolt', kind: 'net', el: 'phys', size: 0.72, arc: 0.4, speed: 15 }, spike_trap: { go: 'trap', el: 'phys' }, pinning_shot: { go: 'arrow', el: 'wind' },
   ice_lance: { go: 'pierce', kind: 'shard', el: 'cold', size: 0.55 }, teleport: { go: 'nova', el: 'storm' }, living_bomb: { go: 'grace', el: 'fire', hex: true }, blizzard: { go: 'rain', kind: 'shard', el: 'cold' },
   blood_drain: { go: 'beam', el: 'blood' }, doom: { go: 'grace', el: 'shadow', hex: true }, bone_armor: { go: 'grace', el: 'shadow' }, bone_spear: { go: 'pierce', kind: 'bone', el: 'shadow', size: 0.6 },
   taunt: { go: 'self', el: 'blood' }, hurl: { go: 'melee', el: 'earth' }, executioner: { go: 'melee', el: 'blood', slam: true }, wrath_of_the_berserker: { go: 'self', el: 'blood', big: 1 },
