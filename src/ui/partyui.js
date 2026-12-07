@@ -455,7 +455,7 @@ function rosterTab(ui, right) {
   // ---- the saved lines ----
   wrap.append(el('h4', '', `Saved parties <small>${st.presets.length}/${PRESET_MAX}</small>`));
   const plist = el('div', 'presets');
-  st.presets.forEach((p, i) => {
+  st.presets.forEach((p) => {
     const r = el('div', 'preset');
     const name = el('input', 'pname'); name.value = p.name; name.maxLength = 24; name.title = 'Rename';
     name.onfocus = () => { ui.busy = true; };
@@ -465,7 +465,7 @@ function rosterTab(ui, right) {
     const use = el('button', 'btn sm go' + (fight ? ' off' : ''), 'Use'); use.title = fight ? 'Not in the middle of a fight' : 'Walk with this line';
     if (!fight) use.onclick = () => { sfx.ui(); usePreset(ui, p); };
     const del = el('button', 'btn sm', 'Forget'); del.title = 'Forget this line';
-    del.onclick = () => { sfx.ui(); st.presets.splice(i, 1); ui.toast(`${p.name} forgotten.`); ui.draw(); };
+    del.onclick = () => { sfx.ui(); const k = st.presets.indexOf(p); if (k >= 0) st.presets.splice(k, 1); ui.toast(`${p.name} forgotten.`); ui.draw(); };
     r.append(name, who, use, del);
     plist.append(r);
   });

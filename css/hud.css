@@ -530,3 +530,8 @@ button { -webkit-tap-highlight-color: transparent; }
   .preset { flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; } .pname { flex: 1 1 110px; } .pwho { flex: 1 1 100%; order: 3; }
   .rfilt .gsel { margin-left: 0; flex: 1 1 100%; }
 }
+/* (a phone held upright: the Party screen's six tabs in two rows of three) */
+@media (max-width: 480px) {
+  .party2 .subtabs { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .rfilt { gap: 4px; } .rfilt .chip { padding: 2px 8px; font-size: .68rem; }
+}
