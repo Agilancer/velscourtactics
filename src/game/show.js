@@ -32,6 +32,7 @@ const WEAPON_GO = { bow: ['arrow'], pistol: ['bullet'], boomerang: ['rang'], sta
 // go: melee | thrust | bolt | arrow | arrows | bullet | lob | beam | chain | fall | rain | swarm | rang | nova | ground |
 //     erupt | grace | aura | self | summon | cone | skybeam | vortex | tornado | snap | trap | line | pierce | spread
 // kind: what flies (orb, flame, shard, star, note, bone, rock, crow, spear, bullet, arrow, skull)
+// n: how many fly in a swarm (crows 9, notes 7 if not given)
 export const LOOK = {
   // the Paladin
   smite: { go: 'melee', el: 'holy', post: 'pillar' }, holy_bolt: { go: 'bolt', kind: 'spear', el: 'holy', speed: 18 }, blessed_light: { go: 'grace', el: 'holy' },
@@ -71,8 +72,8 @@ export const LOOK = {
   pistol_shot: { go: 'bullet' }, grenade: { go: 'lob', kind: 'rock', el: 'fire', boom: true }, gun_turret: { go: 'summon', el: 'phys' }, bullet_hell: { go: 'bullet' },
   // the Ninja
   throwing_stars: { go: 'bolt', kind: 'star', el: 'phys', speed: 22 }, shadow_step: { go: 'melee', el: 'shadow', slashes: true },
-  smoke_bomb: { go: 'lob', kind: 'orb', el: 'shadow', size: 0.5 }, venom_edge: { go: 'melee', el: 'poison' }, vanish: { go: 'self', el: 'shadow' },
-  hundred_cuts: { go: 'melee', el: 'phys', slashes: true }, last_cut: { go: 'melee', el: 'shadow', shatter: true },
+  smoke_bomb: { go: 'lob', kind: 'orb', el: 'shadow', size: 0.5, smoke: true }, venom_edge: { go: 'melee', el: 'poison' }, vanish: { go: 'self', el: 'shadow' },
+  hundred_cuts: { go: 'melee', el: 'phys', slashes: true }, last_cut: { go: 'melee', el: 'shadow', w: 2, slashes: true },
   // Lisandra
   old_tricks: { go: 'bolt', kind: 'flame', el: 'fire' }, the_snap: { go: 'snap', el: 'holy' }, lantern_light: { go: 'grace', el: 'holy' }, wave_of_candles: { go: 'nova', el: 'fire', glyph: true },
   // scrolls
@@ -93,20 +94,20 @@ export const LOOK = {
 
   // ---- the skills only the tactics game has (levels 2, 4, 8 and 13) ----
   shield_bash: { go: 'melee', el: 'holy', slam: true }, lay_on_hands: { go: 'grace', el: 'holy' }, radiant_spark: { go: 'chain', el: 'holy' }, judgment_beam: { go: 'line', el: 'holy' },
-  piercing_arrow: { go: 'pierce', kind: 'arrow', el: 'wind' }, net_shot: { go: 'arrow', el: 'phys', color: 0xd8d0b8 }, spike_trap: { go: 'trap', el: 'phys' }, pinning_shot: { go: 'arrow', el: 'wind' },
+  piercing_arrow: { go: 'pierce', kind: 'arrow', el: 'wind' }, net_shot: { go: 'bolt', kind: 'orb', el: 'phys', color: 0xd8d0b8, size: 0.42, arc: 0.4, speed: 15 }, spike_trap: { go: 'trap', el: 'phys' }, pinning_shot: { go: 'arrow', el: 'wind' },
   ice_lance: { go: 'pierce', kind: 'shard', el: 'cold', size: 0.55 }, teleport: { go: 'nova', el: 'storm' }, living_bomb: { go: 'grace', el: 'fire', hex: true }, blizzard: { go: 'rain', kind: 'shard', el: 'cold' },
   blood_drain: { go: 'beam', el: 'blood' }, doom: { go: 'grace', el: 'shadow', hex: true }, bone_armor: { go: 'grace', el: 'shadow' }, bone_spear: { go: 'pierce', kind: 'bone', el: 'shadow', size: 0.6 },
-  taunt: { go: 'self', el: 'blood' }, hurl: { go: 'melee', el: 'earth' }, executioner: { go: 'melee', el: 'blood', slam: true }, wrath_of_the_berserker: { go: 'self', el: 'blood' },
+  taunt: { go: 'self', el: 'blood' }, hurl: { go: 'melee', el: 'earth' }, executioner: { go: 'melee', el: 'blood', slam: true }, wrath_of_the_berserker: { go: 'self', el: 'blood', big: 1 },
   twin_thrust: { go: 'thrust' }, skewer: { go: 'pierce', kind: 'spear', el: 'wind' }, frost_breath: { go: 'cone', el: 'cold' }, comet_dive: { go: 'melee', slam: true, el: 'fire' },
   spirit_chain: { go: 'chain', el: 'light' }, hex: { go: 'grace', el: 'shadow', hex: true }, spirit_walk: { go: 'aura', el: 'light' }, thunderhead_totem: { go: 'summon', el: 'storm' },
   death_grip: { go: 'beam', el: 'shadow' }, icebound_fortitude: { go: 'self', el: 'cold' }, blood_boil: { go: 'nova', el: 'blood' }, remorseless_winter: { go: 'nova', el: 'cold', glyph: true },
   starlight_step: { go: 'nova', el: 'arcane' }, repulse: { go: 'nova', el: 'arcane' }, gravity_well: { go: 'vortex', el: 'arcane' }, supernova: { go: 'nova', el: 'arcane', glyph: true },
-  eye_gouge: { go: 'swarm', kind: 'crow', el: 'shadow' }, puppeteer: { go: 'grace', el: 'shadow', hex: true }, pandemic: { go: 'lob', kind: 'orb', el: 'poison', size: 0.5 }, nevermore: { go: 'swarm', kind: 'crow', el: 'shadow' },
+  eye_gouge: { go: 'bolt', kind: 'crow', el: 'shadow', size: 0.36, speed: 11, curve: 0.5 }, puppeteer: { go: 'grace', el: 'shadow', hex: true }, pandemic: { go: 'lob', kind: 'orb', el: 'poison', size: 0.5 }, nevermore: { go: 'swarm', kind: 'crow', el: 'shadow', n: 20 },
   song_of_swiftness: { go: 'aura', el: 'sound' }, sound_wave: { go: 'cone', el: 'sound' }, encore: { go: 'grace', el: 'sound' }, anthem_of_heroes: { go: 'aura', el: 'sound' },
   engulf: { go: 'melee', el: 'acid' }, slime_armor: { go: 'self', el: 'acid' }, bounce: { go: 'melee', el: 'acid', slam: true }, devour: { go: 'melee', el: 'acid', slam: true },
   ricochet: { go: 'rang' }, riposte: { go: 'self', el: 'phys' }, gust: { go: 'tornado', el: 'wind' }, thousand_cuts: { go: 'melee', el: 'wind', slashes: true },
   shield_slam: { go: 'melee', el: 'phys', slam: true }, hold_the_line: { go: 'self', el: 'holy' }, lance_of_light: { go: 'line', el: 'holy' }, bastion_of_ten: { go: 'aura', el: 'holy' },
-  tail_swipe: { go: 'nova', el: 'fire', spin: true }, dragon_leap: { go: 'melee', slam: true, el: 'fire' }, primal_roar: { go: 'nova', el: 'sound' }, dragon_form: { go: 'self', el: 'fire' },
+  tail_swipe: { go: 'nova', el: 'fire', spin: true }, dragon_leap: { go: 'melee', slam: true, el: 'fire' }, primal_roar: { go: 'nova', el: 'sound' }, dragon_form: { go: 'self', el: 'fire', big: 1 },
   buckshot: { go: 'spread' }, landmine: { go: 'trap', el: 'fire' }, rail_gun: { go: 'line', el: 'storm' }, orbital_strike: { go: 'skybeam', el: 'fire' },
   the_lock: { go: 'grace', el: 'holy', hex: true }, candlelight: { go: 'grace', el: 'fire' }, the_long_watch: { go: 'grace', el: 'light' }, open_the_door: { go: 'line', el: 'holy' },
   // ---- the deeper trees (levels 18 to 115), and what the dead learned ----
@@ -411,8 +412,8 @@ export class Show {
       }
       case 'swarm': {
         say(L.kind === 'note' ? 'chime' : 'flutter', from);
-        const n = L.kind === 'crow' ? 9 : 7, all = [];
-        for (let i = 0; i < n; i++) all.push(b.wait(i * 45).then(() => fx.shoot(from, to.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5)), { el: L.el, kind: L.kind, speed: 9 + Math.random() * 4, curve: (Math.random() - 0.5) * 2.4, arc: Math.random() * 0.5, size: 0.3 })));
+        const n = L.n || (L.kind === 'crow' ? 9 : 7), gap = n > 9 ? 26 : 45, all = [];
+        for (let i = 0; i < n; i++) all.push(b.wait(i * gap).then(() => fx.shoot(from, to.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5)), { el: L.el, kind: L.kind, speed: 9 + Math.random() * 4, curve: (Math.random() - 0.5) * 2.4, arc: Math.random() * 0.5, size: 0.3 })));
         return Promise.race(all);
       }
       case 'nova': {
