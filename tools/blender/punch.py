@@ -14,13 +14,23 @@ same takes frame for frame (moves.py cuts them from the same stretches), so it f
 The timing. A take as baked eases in from the stance over three frames into its source clip, which often is already
 at the top of its wind-up: the anticipation was the blend. So, per blow:
     anticipation  from the stance to the strike's start (`top`, the last still moment before the blow), eased in and
-                  out, never quicker than a quarter second: the weight goes back, and holds a beat at the top
+                  out, never quicker than a quarter second (ANT, 6 frames): the weight goes back, and holds a beat at
+                  the top
     strike        from the top to the blow, compressed (half again as fast) and accelerating, so the blow lands at
                   the take's top speed
     impact        held a frame or two on the blow, as the battle shows the damage (it waits for `hits`)
     follow        on through the blow and slowing, as baked
     recovery      back to the stance's first frame, faster than baked (the clips idle back over a second and more)
-A take ends no later than it did, and the first blow of a basic lands within half a second.
+A take ends no later than it did. The first blow of a basic lands within half a second (DUE), a bow's, a staff's, a
+wand's or a pistol's within 0.6 s (DUE_RANGED): off the anticipation down to its quarter second, then the hold, then
+the strike (to two and a half times as fast as baked at most). A long draw that would still play more than twice as
+fast as baked (SPEED) is not replayed fast: the take starts part-way into it, blended to from the stance over five
+frames (BLEND; straight from the stance's pose to the draw's, as COMPOSE's blends), and plays the rest of the draw.
+
+The guard. No take may jerk out of the stance (its striking tip's top speed over its first three frames, takes.py's
+`pop`) harder than it did as baked, or than 12 m/s (POP) if that is more: one that does has its anticipation (or its
+blend) lengthened a frame at a time until it passes, checked on the class's own body with the push it got, and logged
+("guard"). It wins over the half second: a basic it lengthens says so in the log.
 
 The push. Around the strike the upper body's turn from the stance is taken further (slerp past one from the take's
 first frame, per bone, eased in from the wind-up and out over the recovery, capped in degrees), the spine most, the
@@ -30,9 +40,15 @@ bigger arm. Legs and hips are left alone, so the feet stay where they were. Ever
 and what they hold must come no nearer the trunk and the head than the take had them (or 12 cm), or the push is
 halved, then dropped, for that take on every bank of the class.
 
-A take's own numbers are in RECIPES (a gunner's shot `kick`s: the arm thrown up about the shoulder with each shot, put
-on after the retime so it comes with the shot; a throw holds no frame on its release, `impact: 0`), and COMPOSE makes a
-take over from pieces of the bank's own (a raise borrowed from another take, a kick-back cut before it lies down).
+A take's own numbers are in RECIPES (a throw holds no frame on its release, `impact: 0`), and COMPOSE makes a take over
+from pieces of the bank's own (a raise borrowed from another take, a kick-back cut before it lies down, a piece
+blended to from the stance past another take's own snap out of it).
+
+The gunner's shots `kick`, put on after the retime so it comes with the shot (KICK, HEAVY, LIFT): a light one throws
+the arm up about the shoulder and rocks the chest back a little; a heavy one (buckshot, the rail gun) rocks the chest
+back 12 degrees and throws both arms up with the gun (the gun arm 36 more), held at its deepest four frames with the
+hips taken a half step back, then up again; a `lift` raises the muzzle a little and settles it onto the aim before the
+shot, the shot's anticipation.
 
 A clip made over says so (`"punched": 1` in its entry), and is not made over again: a re-bake by moves.py clears it.
 """
