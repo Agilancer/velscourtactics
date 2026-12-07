@@ -46,7 +46,7 @@ blended to from the stance past another take's own snap out of it).
 
 The gunner's shots `kick`, put on after the retime so it comes with the shot (KICK, HEAVY, LIFT): a light one throws
 the arm up about the shoulder and rocks the chest back a little; a heavy one (buckshot, the rail gun) rocks the chest
-back 12 degrees and throws both arms up with the gun (the gun arm 36 more), held at its deepest four frames with the
+back 15 degrees and throws both arms up with the gun (the gun arm 40 more), held at its deepest four frames with the
 hips taken a half step back, then up again; a `lift` raises the muzzle a little and settles it onto the aim before the
 shot, the shot's anticipation.
 
@@ -111,8 +111,8 @@ RECIPES = {
     **{('gunner', c): {'kick': {'deg': 20, 'lift': 12}} for c in ('shoot_1', 'shoot_2', 'shoot_3')},
     ('gunner', 'sk_pistol_shot'): {'kick': {'deg': 20, 'lift': 8}},
     # buckshot and the rail gun are heavy (HEAVY): leant into, thrown back and held there a half step back, then up again
-    ('gunner', 'sk_buckshot'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.12, 'brace': 12}},
-    ('gunner', 'sk_rail_gun'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.15, 'brace': 12}},
+    ('gunner', 'sk_buckshot'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.12, 'brace': 10}},
+    ('gunner', 'sk_rail_gun'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.15, 'brace': 10}},
     # a rapid string: a small kick a shot
     ('gunner', 'sk_bullet_hell'): {'kick': {'deg': 12}},
     # throws: the blow is the release, and the arm whips on through it; no frames held on it
@@ -443,15 +443,16 @@ def _pose(F, q, h, i):
 # down the arm, so the muzzle goes up by the sum). A light one (KICK, times the recipe's degrees): the arm thrown up
 # about the shoulder, the forearm and the hand after it, the chest rocked back a little, quick in and let down over 8
 # frames. A heavy one (HEAVY: buckshot, the rail gun): leant into it first (`brace`, BRACE shares it out over the
-# spine, the arms turned back up by as much so the gun stays on the aim; held to the shot), then the chest rocked back 15 degrees, the head with it, and both arms thrown up with the
-# gun (the gun arm 36 more about the shoulder, its wrist holding the muzzle 8 back down), held at its deepest for
+# spine, the arms going down with the chest and the wrists turned back up by as much, so the gun stays on the aim;
+# held to the shot), then the chest rocked back 15 degrees, the head with it, and both arms thrown up with the
+# gun (the gun arm 40 more about the shoulder, its wrist holding the muzzle 10 back down), held at its deepest for
 # `hold` frames with the hips taken `back` metres away from the muzzle (a half step back, the feet sliding with them),
 # then let down over 10. `lift`: before each shot the muzzle lifted that many degrees and settled onto the aim again a
 # frame before it fires (LIFT shares it out), so a shot has its anticipation.
 KICK = {'Spine1': 0.1, 'Spine2': 0.15, 'RightArm': 0.6, 'RightForeArm': 0.4, 'RightHand': 0.55}
-HEAVY = {'Spine': 4, 'Spine1': 5, 'Spine2': 6, 'Neck': 4, 'RightArm': 36, 'RightHand': -8, 'LeftArm': 30}
+HEAVY = {'Spine': 4, 'Spine1': 5, 'Spine2': 6, 'Neck': 4, 'RightArm': 40, 'RightHand': -10, 'LeftArm': 34}
 LIFT = {'RightArm': 0.5, 'RightForeArm': 0.3, 'RightHand': 0.2}
-BRACE = {'Spine1': -0.45, 'Spine2': -0.55, 'RightArm': 1.0, 'LeftArm': 1.0}
+BRACE = {'Spine1': -0.45, 'Spine2': -0.55, 'RightHand': 1.0, 'LeftHand': 1.0}
 
 
 def kick_weights(n, hits, hold=0, fall=8, lift=0):
