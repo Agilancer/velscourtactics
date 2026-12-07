@@ -1022,3 +1022,35 @@ player will read; the names of the clips do not.
 Baking every figure, in the work .blend: `bake_all([(key, cls), ...], log)` bakes one a tick on Blender's timer (a call
 from outside may only wait a minute) and writes each line of progress to `log`. bm's hero banks (`make_hero`) have no
 stances and none of the common takes: a hero body plays its own.
+
+### Making the blows land: takes.py and punch.py
+
+`tools/blender/takes.py` loads a figure's `.glb` and its bank into Blender (headless bpy is enough; on a machine with no
+GPU, `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`), keys a take on the body as the game would, measures it (reach, the
+striking tip's top speed about the blow and whether the blow lands on it, the wind-up, the chest's turn, the end against
+the start, the feet against the floor, the hand against the trunk) and films it in strips from the game's camera, front
+or back, the tip's path drawn on each still, the strike's start ringed blue and the blow red:
+
+    python tools/blender/takes.py sheet paladin_m out/               every blow of the class (basic tiers and skills)
+    python tools/blender/takes.py sheet hero_paladin_m1:hero_ninja out/ "" back
+    python tools/blender/takes.py measure-all                        the numbers of every class body, as JSON
+    TAKES_MX=<folder> python tools/blender/takes.py ...              the same, from another copy of the banks
+
+`tools/blender/punch.py` makes a class's blows land (`apply <class,...|all> [--dry]`, `plan <class>`, `restore <class|all>
+<folder>`), on every bank of the class at once (both bodies, the recruits wearing it, `hero_<class>`), so a recruit swings
+as the class does; every bank of a class has the same takes frame for frame, so one plan, read off `<class>_m`, fits all.
+A baked take eased in from the stance over three frames into its source clip, often already at the top of its wind-up, and
+idled back over a second or more. Per blow the plan is now: an anticipation from the stance to the strike's start (eased,
+never under a quarter second, the weight going back), a beat held at the top, the strike compressed and accelerating
+(the blow lands at the take's top speed), a frame or two held on the blow, the follow-through as baked, and a brisker
+recovery to the stance's first frame. A take ends no later than it did; a basic's first blow lands within half a second,
+or no later than before. On top of the timing the upper body's turn is taken further (more for a weapon's blow, less for a
+spell, little for a mend or a summons; harder for a take that barely moved) and coiled away from the blow about the
+strike's start; held staves, bows, spears and pistols keep their turn in the world, legs and hips are not touched. Each
+bank's body is checked: a hand, or what it holds, may come no nearer the trunk or the head than the take had it, or the push
+is halved (and halved, then dropped) for that take on every bank of the class. `RECIPES` holds a take's own numbers where
+the general plan is not what it wants (the gunner's shots get a `kick`: the arm thrown up about the shoulder at each shot,
+the chest rocked back); `COMPOSE` makes a take over from pieces of the same bank's (a smite with the mace raised to the
+sky first, a hex with the staff lifted, a doom with the wand raised; the gunner's kick-back cut before it lays him flat).
+A take made over says so (`"punched": 1`) and is not made over again; a re-bake by moves.py brings the baked take back,
+to be punched again. docs/ANIMATION_AUDIT.md has every blow's numbers before and after, and its verdict.

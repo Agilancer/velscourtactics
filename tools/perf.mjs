@@ -124,7 +124,8 @@ await p.evaluate(async () => {
 async function scene(name) {
   return p.evaluate(async (name) => {
     const ex = () => game.explore, w = () => game.world;
-    if (game.battle) { game.battle.done?.(); for (let i = 0; i < 60 && game.battle; i++) { game.update(1 / 20); await yieldT(); } }
+    // (a fight left behind is run from, and walked out of, before going anywhere)
+    if (game.battle) { const B = game.battle; B.finish('flee'); B.done?.(); for (let i = 0; i < 900 && game.battle; i++) { game.update(1 / 20); await new Promise((r) => setTimeout(r, 4)); } }
     if (name === 'hollow') { if (game.travel.away) await game.goto('hollow'); ex().teleport(w().well.x + 2, w().well.z + 3); }
     else if (name === 'pines' || name === 'battle') {
       if (game.travel.away) await game.goto('hollow');

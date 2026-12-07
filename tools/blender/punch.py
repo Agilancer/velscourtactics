@@ -87,8 +87,8 @@ HANDS = {'ranger': 'L', 'ninja': 'RL', 'lancer': 'RL', 'bard': 'RL'}
 # `gain` on the push, `tops` the strikes' starts) or `compose` (made from other takes of the same bank: COMPOSE).
 RECIPES = {
     # the pistol barely moves as baked (an aim held): the shot kicks the arm up and rocks the chest back instead
-    **{('gunner', c): {'kick': 16} for c in ('shoot_1', 'shoot_2', 'shoot_3', 'sk_pistol_shot', 'sk_buckshot', 'sk_rail_gun')},
-    ('gunner', 'sk_bullet_hell'): {'kick': 10},
+    **{('gunner', c): {'kick': 20} for c in ('shoot_1', 'shoot_2', 'shoot_3', 'sk_pistol_shot')},
+    ('gunner', 'sk_buckshot'): {'kick': 24}, ('gunner', 'sk_rail_gun'): {'kick': 26}, ('gunner', 'sk_bullet_hell'): {'kick': 12},
 }
 # Takes made over from pieces of the same bank's: (take, first frame, last frame or None for its end[, frames blended
 # in from the piece before, 3 if not given]). The blows are where the pieces' own fall.
@@ -97,15 +97,18 @@ COMPOSE = {
     ('paladin', 'sk_smite'): [('sk_radiant_spark', 0, 12), ('sk_smite', 7, None, 4)],
     # hex was bolt_1 again: the staff lifted high first (the thunderhead's), then stabbed at the foe (the hex's own)
     ('totem_master', 'sk_hex'): [('sk_thunderhead_totem', 0, 10), ('sk_hex', 2, None, 4)],
+    # doom was blood drain again (a wand held out): the wand raised over the head first (weaken's), then brought down
+    ('necromancer', 'sk_doom'): [('sk_weaken', 0, 16), ('sk_doom', 10, None, 4)],
     # the kick back of these laid the gunner flat on the ground for half a second: rocked back a step, and up again
     ('gunner', 'sk_buckshot'): [('sk_buckshot', 0, 22), ('sk_buckshot', 0, 0, 9)],
     ('gunner', 'sk_rail_gun'): [('sk_rail_gun', 0, 41), ('sk_rail_gun', 0, 0, 9)],
 }
 
 
-def compose(meta, raw, parts):
-    """A take spliced from pieces of the bank's own (raw: {clip: (q, h)} as baked): (q, h, hits, ease), the times in
-    seconds on the new take."""
+def compose(meta, raw, parts, name):
+    """The take `name` spliced from pieces of the bank's own (raw: {clip: (q, h)} as baked): (q, h, hits, ease), the
+    times in seconds on the new take. Its blows are its own pieces' (another take's piece brings its motion, not its
+    blows)."""
     qs, hs, hits, at, marks = [], [], [], 0, []
     for k, part in enumerate(parts):
         clip, a, b = 'MX_' + part[0], part[1], part[2]
@@ -121,7 +124,7 @@ def compose(meta, raw, parts):
             qs.append(bq); hs.append(bh); at += nb
         qs.append(q[:, a:b + 1]); hs.append(h[a:b + 1])
         c = meta['clips'][clip]
-        for t in c.get('hits') or []:
+        for t in (c.get('hits') or []) if clip == name else []:
             f = t * FPS
             if a - 1e-6 <= f <= b + 1e-6 and not any(abs(x - (at + f - a) / FPS) < 1e-6 for x in hits): hits.append((at + f - a) / FPS)
         marks.append((clip, a, b, at))
@@ -152,7 +155,7 @@ def source(F, cls, clip, raw=None):
         q, h = (raw or {}).get(clip) or take(F.bank, clip)
         return q, h, list(c.get('hits') or []), c.get('ease'), c['dur']
     raw = raw or {('MX_' + p[0]): take(F.bank, 'MX_' + p[0]) for p in spec}
-    q, h, hits, ease = compose(F.bank[0], raw, spec)
+    q, h, hits, ease = compose(F.bank[0], raw, spec, clip)
     return q, h, hits, ease, (q.shape[1] - 1) / FPS
 
 
@@ -361,7 +364,7 @@ def _pose(F, q, h, i):
 
 # the kick of a shot: at each blow the arm thrown up about the shoulder, the forearm and the hand after it, the chest
 # rocked back, about the level line across the way the muzzle points; quick in, slower out
-KICK = {'Spine2': 0.15, 'RightArm': 0.55, 'RightForeArm': 0.35, 'RightHand': 0.5}
+KICK = {'Spine1': 0.1, 'Spine2': 0.15, 'RightArm': 0.6, 'RightForeArm': 0.4, 'RightHand': 0.55}
 
 
 def kick(F, q, h, hits, deg, side='R'):
