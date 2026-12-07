@@ -40,14 +40,17 @@ bigger arm. Legs and hips are left alone, so the feet stay where they were. Ever
 and what they hold must come no nearer the trunk and the head than the take had them (or 12 cm), or the push is
 halved, then dropped, for that take on every bank of the class.
 
-A take's own numbers are in RECIPES (a throw holds no frame on its release, `impact: 0`), and COMPOSE makes a take over
+A take's own numbers are in RECIPES (a throw holds no frame on its release, `impact: 0`; `direct`, a take whose first
+frames are the baked blend in from the stance and snap faster than it strikes, made straight from pose to pose instead
+of replayed), and COMPOSE makes a take over
 from pieces of the bank's own (a raise borrowed from another take, a kick-back cut before it lies down, a piece
 blended to from the stance past another take's own snap out of it).
 
 The gunner's shots `kick`, put on after the retime so it comes with the shot (KICK, HEAVY, LIFT): a light one throws
-the arm up about the shoulder and rocks the chest back a little; a heavy one (buckshot, the rail gun) rocks the chest
-back 15 degrees and throws both arms up with the gun (the gun arm 40 more), held at its deepest four frames with the
-hips taken a half step back, then up again; a `lift` raises the muzzle a little and settles it onto the aim before the
+the arm up about the shoulder and rocks the chest back a little; a heavy one (buckshot, the rail gun) is leant into
+first (`brace`, the chest forward 10 degrees, the wrists turned so the muzzle stays on the aim), then rocks the chest
+back 15 degrees past the stance and throws both arms up with the gun (the gun arm 40 more), held at its deepest four
+frames with the hips taken a half step back (`back`, metres; the feet stay planted and slide), then up again; a `lift` raises the muzzle a little and settles it onto the aim before the
 shot, the shot's anticipation.
 
 A clip made over says so (`"punched": 1` in its entry), and is not made over again: a re-bake by moves.py clears it.
@@ -104,7 +107,8 @@ HANDS = {'ranger': 'L', 'ninja': 'RL', 'lancer': 'RL', 'bard': 'RL'}
 
 # Per take, where the general recipe is not what it wants: any of the plan's numbers (`ant` the anticipation's frames,
 # `hold` at the top, `k` the strike's compression, `impact` frames held on the blow, `rec` the recovery's speed-up,
-# `gain` on the push, `tops` the strikes' starts) or `compose` (made from other takes of the same bank: COMPOSE).
+# `gain` on the push, `tops` the strikes' starts, `direct` the anticipation straight from pose to pose), or `kick`
+# (the gunner's: KICK). COMPOSE makes a take from other takes of the same bank.
 RECIPES = {
     # the pistol barely moves as baked (an aim held): the shot kicks the arm up and rocks the chest back instead (KICK),
     # and the muzzle lifts and settles onto the aim before it fires
@@ -119,6 +123,9 @@ RECIPES = {
     **{k: {'impact': 0} for k in (('ranger', 'sk_net_shot'), ('barbarian', 'sk_hurl'), ('carrion_witch', 'bolt_1'),
                                   ('boomerang_knight', 'throw_1'), ('ninja', 'sk_smoke_bomb'))},
     ('gunner', 'sk_grenade'): {'impact': 0},
+    # the third thrust's lance swung back out of the stance as fast as it thrusts (the baked blend in, replayed): the
+    # wind-up made straight from pose to pose, the thrusts quicker
+    ('dragoon', 'thrust_3'): {'direct': 1, 'k': 1.9},
     # the ninja's finisher was a small crouched cut: pushed as hard as the checks allow
     ('ninja', 'sk_last_cut'): {'gain': 1.8},
 }
@@ -288,7 +295,9 @@ def plan(A, kind, basic, over=None, nmax=None, ranged=False):
     # a long draw squeezed into a short anticipation is not replayed fast: the take starts part-way into it, blended to
     # from the stance (BLEND frames, or the guard's more), and plays the rest of the draw at no more than SPEED
     ant, _, top, _ = segs[0]
-    if top / ant > SPEED and ant > 2:
+    if o.get('direct'):                         # the take's first frames are the baked blend in from the stance: made straight
+        segs[0] = (ant, 0.0, top, 'blend')
+    elif top / ant > SPEED and ant > 2:
         nb = min(o.get('nb') or BLEND, ant - 1)
         na = ant - nb
         k = int(round(top - SPEED * na))
@@ -668,9 +677,10 @@ def guard(cls, plans, gains, log=print, tries=12):
             pop = pop_of(F, *made(F, cls, clip, p, gains[clip], keep, pushed=(pq, h)), m0['side'])
             first = pop if first is None else first
             if pop <= limit or n >= tries: break
-            ant = p['segs'][0][0] + (p['segs'][1][0] if p['segs'][0][3] == 'blend' else 0)
+            split = p['segs'][0][3] == 'blend' and not p['over'].get('direct')
+            ant = p['segs'][0][0] + (p['segs'][1][0] if split else 0)
             o = dict(p['over'], amin=ant + 1)
-            if p['segs'][0][3] == 'blend': o['nb'] = p['segs'][0][0] + 1
+            if split: o['nb'] = p['segs'][0][0] + 1
             replan(p, o); n += 1
         p['pop'] = (m0['pop'], first, pop)
         if n:
