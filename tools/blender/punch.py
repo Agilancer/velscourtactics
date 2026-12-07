@@ -108,6 +108,8 @@ COMPOSE = {
     # the kick back of these laid the gunner flat on the ground for half a second: rocked back a step, and up again
     ('gunner', 'sk_buckshot'): [('sk_buckshot', 0, 22), ('sk_buckshot', 0, 0, 9)],
     ('gunner', 'sk_rail_gun'): [('sk_rail_gun', 0, 41), ('sk_rail_gun', 0, 0, 9)],
+    # five shots in the take, four in the skill: the fifth (and the long aim after it) cut
+    ('gunner', 'sk_bullet_hell'): [('sk_bullet_hell', 0, 31), ('sk_bullet_hell', 48, None, 5)],
 }
 
 

@@ -28,7 +28,7 @@ nothing in it), on the side that moves faster after the blend in from the stance
     peak        the tip's top speed about the first blow (8 frames before it to 2 after), m/s
     sync        frames from the first blow to that top speed (a blow lands at, or just after, its fastest)
     pop         the tip's top speed in the blend from the stance (a jerk at the start, if high)
-    windup      how far the tip draws back against the blow's own direction before it, in metres
+    windup      how much further from where the blow lands the tip is drawn than it stood at the start, in metres
     top         the frame the strike starts from (the wind-up's peak: the last still moment before the blow)
     strike      frames from `top` to the blow (short is fast)
     arc         the chest's largest turn from the stance it starts on, degrees (how big the take reads)
@@ -288,11 +288,10 @@ def measure(F, clip, data=None, T=None, side=None):
     P, v = (T['tR'], vr) if side == 'R' else (T['tL'], vl)
     hand = T['R'] if side == 'R' else T['L']
     pk = int(np.argmax(v[win]) + win.start)
-    # the blow's direction: where the tip goes in the frames up to the blow; the wind-up is how far it went the other way
-    d = P[hf] - P[max(0, hf - 3)]
-    d = d / (np.linalg.norm(d) + 1e-9)
-    along = (P - P[0]) @ d
-    windup = float(max(0.0, -along[:max(1, hf)].min()))
+    # the wind-up: how much further from where the blow lands the tip is drawn than it stood at the start (a swing's arc
+    # or a thrust's draw alike)
+    dist = np.linalg.norm(P - P[hf], axis=1)
+    windup = float(max(0.0, dist[:max(1, hf)].max() - dist[0]))
     # the strike's start: back from the blow, the last frame the tip is near still (under a third of the blow's speed)
     top = pk
     while top > 3 and v[top] > 0.33 * max(1e-6, v[pk]): top -= 1

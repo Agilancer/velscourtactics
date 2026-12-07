@@ -1043,14 +1043,14 @@ A baked take eased in from the stance over three frames into its source clip, of
 idled back over a second or more. Per blow the plan is now: an anticipation from the stance to the strike's start (eased,
 never under a quarter second, the weight going back), a beat held at the top, the strike compressed and accelerating
 (the blow lands at the take's top speed), a frame or two held on the blow, the follow-through as baked, and a brisker
-recovery to the stance's first frame. A take ends no later than it did; a basic's first blow lands within half a second,
-or no later than before. On top of the timing the upper body's turn is taken further (more for a weapon's blow, less for a
+recovery to the stance's first frame. A take ends no later than it did; a basic's first blow lands within half a second.
+On top of the timing the upper body's turn is taken further (more for a weapon's blow, less for a
 spell, little for a mend or a summons; harder for a take that barely moved) and coiled away from the blow about the
 strike's start; held staves, bows, spears and pistols keep their turn in the world, legs and hips are not touched. Each
 bank's body is checked: a hand, or what it holds, may come no nearer the trunk or the head than the take had it, or the push
 is halved (and halved, then dropped) for that take on every bank of the class. `RECIPES` holds a take's own numbers where
 the general plan is not what it wants (the gunner's shots get a `kick`: the arm thrown up about the shoulder at each shot,
-the chest rocked back); `COMPOSE` makes a take over from pieces of the same bank's (a smite with the mace raised to the
+the chest rocked back; a throw gets `impact: 0`, no frame held on the release, so the arm whips on through it); `COMPOSE` makes a take over from pieces of the same bank's (a smite with the mace raised to the
 sky first, a hex with the staff lifted, a doom with the wand raised; the gunner's kick-back cut before it lays him flat).
 A take made over says so (`"punched": 1`) and is not made over again; a re-bake by moves.py brings the baked take back,
 to be punched again. docs/ANIMATION_AUDIT.md has every blow's numbers before and after, and its verdict.
