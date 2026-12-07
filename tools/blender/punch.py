@@ -5,7 +5,7 @@ and pushed further, inside Blender (headless bpy is enough), and written back to
     python tools/blender/punch.py plan paladin            the plan for each take, worked out on paladin_m
     python tools/blender/punch.py apply paladin [--dry]   every bank of the class (m, f, the recruits, hero_paladin)
     python tools/blender/punch.py apply all
-    python tools/blender/punch.py restore paladin         put the banks back as moves.py baked them (from --orig)
+    python tools/blender/punch.py restore paladin [dir]   put the banks back as moves.py baked them (from dir, or PUNCH_ORIG)
 
 The same recipe goes on every bank of a class, so a recruit swings as the class does. The plan (when the strike
 starts, where the follow-through ends) is read off the class's own `<class>_m` body; every bank of a class has the
@@ -29,6 +29,10 @@ world (moves.py's `up`, `level`, `stand`...), so what they hold points where it 
 bigger arm. Legs and hips are left alone, so the feet stay where they were. Every bank's body is checked: the hands
 and what they hold must come no nearer the trunk and the head than the take had them (or 12 cm), or the push is
 halved, then dropped, for that take on every bank of the class.
+
+A take's own numbers are in RECIPES (a gunner's shot `kick`s: the arm thrown up about the shoulder with each shot, put
+on after the retime so it comes with the shot; a throw holds no frame on its release, `impact: 0`), and COMPOSE makes a
+take over from pieces of the bank's own (a raise borrowed from another take, a kick-back cut before it lies down).
 
 A clip made over says so (`"punched": 1` in its entry), and is not made over again: a re-bake by moves.py clears it.
 """
@@ -396,7 +400,9 @@ def kick(F, q, h, hits, deg, side='R'):
     for i in range(n):
         if w[i] < 1e-3: continue
         _pose(F, q, h, i)
-        d = np.array(F.tip_of(side)) - np.array(F.joint(hand)); d[2] = 0
+        d = np.array(F.tip_of(side)) - np.array(F.joint(hand))
+        if np.linalg.norm(d) < 1e-4: d = np.array(F.joint(hand)) - np.array(F.joint(hand.replace('Hand', 'ForeArm')))
+        d[2] = 0
         if np.linalg.norm(d) < 1e-4: continue
         ax = Vector(np.cross(d / np.linalg.norm(d), [0, 0, 1])).normalized()
         for k, j in std.items():
@@ -532,7 +538,7 @@ def apply(cls, dry=False, log=print):
             gains[clip] = g
     # then each bank made over with the class's own gains and timelines
     for name in names:
-        F = figure(name, cls, gear=False)
+        F = figure(name, cls, gear=any(p['kick'] for p in plans.values()))     # (a kick aims along the gun)
         meta = F.bank[0]
         if any(meta['clips'][c].get('punched') for c in plans): continue
         raw = bank_data(F.bank); data = dict(raw)
