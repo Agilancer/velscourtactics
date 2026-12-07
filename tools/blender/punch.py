@@ -90,9 +90,15 @@ HANDS = {'ranger': 'L', 'ninja': 'RL', 'lancer': 'RL', 'bard': 'RL'}
 # `hold` at the top, `k` the strike's compression, `impact` frames held on the blow, `rec` the recovery's speed-up,
 # `gain` on the push, `tops` the strikes' starts) or `compose` (made from other takes of the same bank: COMPOSE).
 RECIPES = {
-    # the pistol barely moves as baked (an aim held): the shot kicks the arm up and rocks the chest back instead
-    **{('gunner', c): {'kick': 20} for c in ('shoot_1', 'shoot_2', 'shoot_3', 'sk_pistol_shot')},
-    ('gunner', 'sk_buckshot'): {'kick': 24}, ('gunner', 'sk_rail_gun'): {'kick': 26}, ('gunner', 'sk_bullet_hell'): {'kick': 12},
+    # the pistol barely moves as baked (an aim held): the shot kicks the arm up and rocks the chest back instead (KICK),
+    # and the muzzle lifts and settles onto the aim before it fires
+    **{('gunner', c): {'kick': {'deg': 20, 'lift': 12}} for c in ('shoot_1', 'shoot_2', 'shoot_3')},
+    ('gunner', 'sk_pistol_shot'): {'kick': {'deg': 20, 'lift': 8}},
+    # buckshot and the rail gun are heavy (HEAVY): thrown back and held there a half step back, then up again
+    ('gunner', 'sk_buckshot'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.12, 'lift': 8}},
+    ('gunner', 'sk_rail_gun'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.15, 'lift': 8}},
+    # a rapid string: a small kick a shot
+    ('gunner', 'sk_bullet_hell'): {'kick': {'deg': 12}},
     # throws: the blow is the release, and the arm whips on through it; no frames held on it
     **{k: {'impact': 0} for k in (('ranger', 'sk_net_shot'), ('barbarian', 'sk_hurl'), ('carrion_witch', 'bolt_1'),
                                   ('boomerang_knight', 'throw_1'), ('ninja', 'sk_smoke_bomb'))},
@@ -105,13 +111,15 @@ RECIPES = {
 COMPOSE = {
     # smite was swing_1 again: the mace raised to the sky first (radiant spark's), then brought down (smite's own)
     ('paladin', 'sk_smite'): [('sk_radiant_spark', 0, 12), ('sk_smite', 7, None, 4)],
-    # hex was bolt_1 again: the staff lifted high first (the thunderhead's), then stabbed at the foe (the hex's own)
-    ('totem_master', 'sk_hex'): [('sk_thunderhead_totem', 0, 10), ('sk_hex', 2, None, 4)],
+    # hex was bolt_1 again: the staff lifted high first (the thunderhead's), then stabbed at the foe (the hex's own);
+    # blended to from the stance past the thunderhead's own snap out of it (its first three frames)
+    ('totem_master', 'sk_hex'): [('sk_thunderhead_totem', 0, 0), ('sk_thunderhead_totem', 3, 10, 5), ('sk_hex', 2, None, 4)],
     # doom was blood drain again (a wand held out): the wand raised over the head first (weaken's), then brought down
     ('necromancer', 'sk_doom'): [('sk_weaken', 0, 16), ('sk_doom', 10, None, 4)],
-    # the kick back of these laid the gunner flat on the ground for half a second: rocked back a step, and up again
-    ('gunner', 'sk_buckshot'): [('sk_buckshot', 0, 22), ('sk_buckshot', 0, 0, 9)],
-    ('gunner', 'sk_rail_gun'): [('sk_rail_gun', 0, 41), ('sk_rail_gun', 0, 0, 9)],
+    # the kick back of these laid the gunner flat on the ground for half a second, and began 17 frames after the shot:
+    # cut before it (the aim held, then back to the stance), the heavy kick (RECIPES) is the rock back now
+    ('gunner', 'sk_buckshot'): [('sk_buckshot', 0, 18), ('sk_buckshot', 0, 0, 9)],
+    ('gunner', 'sk_rail_gun'): [('sk_rail_gun', 0, 36), ('sk_rail_gun', 0, 0, 9)],
     # five shots in the take, four in the skill: the fifth (and the long aim after it) cut
     ('gunner', 'sk_bullet_hell'): [('sk_bullet_hell', 0, 31), ('sk_bullet_hell', 48, None, 5)],
 }
@@ -198,18 +206,28 @@ def analyse(F, clip, data=None, hits=None):
     return {'n': n, 'hits': hits, 'tops': tops, 'follow': follow, 'm': m, 'v': v}
 
 
-def plan(A, kind, basic, over=None, nmax=None):
-    """The new timeline: [(new frames, old from, old to, profile)], from an analysis and the recipe's numbers."""
+# The first blow of a basic lands within DUE frames (half a second), a bow's, a staff's, a wand's or a pistol's within
+# DUE_RANGED (0.6 s: a draw, a spell's wind-up); the anticipation is never under ANT frames (a quarter second), and a
+# draw that would play faster than SPEED times as baked starts part-way in instead, blended to from the stance over
+# BLEND frames (straight from pose to pose, as COMPOSE's blends). POP: what a take's jerk out of the stance may rise to
+# (or its baked one, if higher) before its anticipation is lengthened (`guard`).
+DUE, DUE_RANGED, ANT, BLEND, SPEED, POP = 12, 14, 6, 5, 2.0, 12.0
+
+
+def plan(A, kind, basic, over=None, nmax=None, ranged=False):
+    """The new timeline: [(new frames, old from, old to, profile)], from an analysis and the recipe's numbers. The first
+    segment is 'blend' where the take starts part-way into its draw: straight from the stance's pose to that frame's."""
     o = {**(over or {})}
     n, hits, tops, follow = A['n'], A['hits'], o.get('tops') or A['tops'], A['follow']
     heavy = kind == 'blow'
+    amin = max(ANT, o.get('amin', 0))          # (the guard's: the first anticipation lengthened to pass)
     segs = []
     prev = 0.0
     for i, (hf, top) in enumerate(zip(hits, tops)):
         span = top - prev
         if i == 0:
             # into the wind-up: never quicker than a quarter second; a long one a little brisker
-            ant = o.get('ant') or (max(6, round(span * 0.85)) if span <= 16 else round(span * 0.75))
+            ant = max(amin, o.get('ant') or (max(6, round(span * 0.85)) if span <= 16 else round(span * 0.75)))
         else:
             ant = max(1, round(span / 1.15))
         segs.append((ant, prev, top, 'inout'))
@@ -229,19 +247,21 @@ def plan(A, kind, basic, over=None, nmax=None):
     rn = min(o.get('rmax', 14), max(8, int(round(rec / o.get('rec', 1.6)))))
     rn = min(rn, max(1, rec))
     segs.append((rn, follow, n - 1, 'inout'))
-    # a basic's first blow within half a second (12 frames, a long draw or a big spell's wind-up included): off the
-    # anticipation, then the hold, then the strike
+    # a basic's first blow within half a second (0.6 s for a bow or a spell): off the anticipation down to its quarter
+    # second, then the hold, then the strike (to no more than two and a half times as fast as baked); the guard's
+    # lengthened anticipation is never trimmed (that blow comes later, and says so)
     if basic:
-        due = 12
+        due = DUE_RANGED if ranged else DUE
         si = next(i for i, s in enumerate(segs) if s[3] == 'in')
         first = sum(s[0] for s in segs[:si + 1])
-        while first > due and segs[0][0] > 4: segs[0] = (segs[0][0] - 1, *segs[0][1:]); first -= 1
+        while first > due and segs[0][0] > amin: segs[0] = (segs[0][0] - 1, *segs[0][1:]); first -= 1
         if first > due and segs[1][3] == 'lin' and segs[1][0] > 1: segs[1] = (segs[1][0] - 1, *segs[1][1:]); first -= 1
-        while first > due and segs[si][0] > 2: segs[si] = (segs[si][0] - 1, *segs[si][1:]); first -= 1
+        smin = max(2, math.ceil((segs[si][2] - segs[si][1]) / 2.5))
+        while first > due and segs[si][0] > smin: segs[si] = (segs[si][0] - 1, *segs[si][1:]); first -= 1
     # never longer than it was (nmax: the take as baked, before any splice): off the recovery, the follow-through,
-    # the holds and impacts (the later first), the first anticipation, the later ones, then the strikes
+    # the holds and impacts (the later first), the first anticipation (to its floor), the later ones, then the strikes
     L = len(segs)
-    order = [(L - 1, 6), (L - 2, 2)] + [(i, 1) for i in range(L - 1, -1, -1) if segs[i][3] == 'lin'] + [(0, 4)] \
+    order = [(L - 1, 6), (L - 2, 2)] + [(i, 1) for i in range(L - 1, -1, -1) if segs[i][3] == 'lin'] + [(0, amin)] \
         + [(i, 1) for i in range(1, L - 1) if segs[i][3] == 'inout'] + [(i, 1) for i in range(L) if segs[i][3] == 'in']
     nmax = min(n, nmax or n)
     for i, fl in order:
@@ -249,22 +269,48 @@ def plan(A, kind, basic, over=None, nmax=None):
         if over_by <= 0: break
         cut = min(over_by, segs[i][0] - fl)
         if cut > 0: segs[i] = (segs[i][0] - cut, *segs[i][1:])
+    # a long draw squeezed into a short anticipation is not replayed fast: the take starts part-way into it, blended to
+    # from the stance (BLEND frames, or the guard's more), and plays the rest of the draw at no more than SPEED
+    ant, _, top, _ = segs[0]
+    if top / ant > SPEED and ant > 2:
+        nb = min(o.get('nb') or BLEND, ant - 1)
+        na = ant - nb
+        k = int(round(top - SPEED * na))
+        if k > 3:
+            segs[0:1] = [(nb, 0.0, float(k), 'blend'), (na, float(k), top, 'inout')]
     return segs
 
 
 def profile(u, how):
     if how == 'in': return u ** 1.6
     if how == 'out': return 1 - (1 - u) ** 1.6
-    if how == 'inout': return 0.35 * u + 0.65 * (u * u * (3 - 2 * u))
+    if how in ('inout', 'blend'): return 0.35 * u + 0.65 * (u * u * (3 - 2 * u))
     return u
 
 
 def timeline(segs):
-    """The old frame (a float) each new frame shows."""
+    """The old frame (a float) each new frame shows (in a blend, how far along it is, for the times of the ease)."""
     s = [0.0]
     for nf, a, b, how in segs:
         for i in range(1, nf + 1): s.append(a + (b - a) * profile(i / nf, how))
     return np.array(s)
+
+
+def render(q, h, segs, s=None):
+    """The take on its new timeline: retimed, and its blends made straight from pose to pose (each bone slerped from
+    the blend's first frame to its last, the hips lerped), not the stretch between replayed."""
+    s = timeline(segs) if s is None else s
+    q2, h2 = retime(q, h, s)
+    at = 0
+    for nf, a, b, how in segs:
+        if how == 'blend':
+            ia, ib = int(round(a)), int(round(b))
+            for i in range(1, nf + 1):
+                t = profile(i / nf, how)
+                for j in range(q.shape[0]): q2[j, at + i] = slerp_past(q[j, ia], q[j, ib], t)
+                h2[at + i] = h[ia] + (h[ib] - h[ia]) * t
+        at += nf
+    return q2, h2
 
 
 def retime(q, h, s):
@@ -377,45 +423,82 @@ def _pose(F, q, h, i):
     bpy.context.view_layer.update()
 
 
-# the kick of a shot: at each blow the arm thrown up about the shoulder, the forearm and the hand after it, the chest
-# rocked back, about the level line across the way the muzzle points; quick in, slower out
+# The kick of a shot, about the level line across the way the muzzle points (each bone's turn in degrees; they add up
+# down the arm, so the muzzle goes up by the sum). A light one (KICK, times the recipe's degrees): the arm thrown up
+# about the shoulder, the forearm and the hand after it, the chest rocked back a little, quick in and let down over 8
+# frames. A heavy one (HEAVY: buckshot, the rail gun): the chest rocked back 12 degrees and both arms thrown up with
+# the gun (the gun arm 36 more about the shoulder, its wrist holding the muzzle 8 back down: up 40 in all), held at its
+# deepest for `hold` frames with the hips taken `back` metres away from the muzzle (a half step back, the feet sliding
+# with them), then let down over 10. `lift`: before each shot the muzzle lifted that many degrees and settled
+# onto the aim again a frame before it fires (LIFT shares it out), so a shot has its anticipation.
 KICK = {'Spine1': 0.1, 'Spine2': 0.15, 'RightArm': 0.6, 'RightForeArm': 0.4, 'RightHand': 0.55}
+HEAVY = {'Spine': 3, 'Spine1': 4, 'Spine2': 5, 'RightArm': 36, 'RightHand': -8, 'LeftArm': 30}
+LIFT = {'RightArm': 0.5, 'RightForeArm': 0.3, 'RightHand': 0.2}
 
 
-def kick(F, q, h, hits, deg, side='R'):
+def kick_weights(n, hits, hold=0, fall=8, lift=0):
+    """Per new frame: the kick's share (w), the hips' (a beat behind it), and the lift's."""
+    w, wh, wl = np.zeros(n), np.zeros(n), np.zeros(n)
+    for k, hf in enumerate(hits):
+        top = hf + max(1, hold)
+        f = max(3, min(fall, n - 2 - top))                       # (let down before the take ends on the stance)
+        for i in range(hf, n):
+            d = i - hf
+            w[i] = max(w[i], 0.7 if d == 0 else 1.0 if i <= top else 1 - _sm((i - top) / f))
+            wh[i] = max(wh[i], 0.35 if d == 0 else 0.75 if d == 1 else 1.0 if i <= top + 1 else 1 - _sm((i - top - 1) / f))
+        if lift:
+            # up over three frames from six before the shot, settled onto the aim again the frame before it
+            lo = (hits[k - 1] + 3) if k else 0
+            for i in range(max(lo, hf - 7), hf):
+                d = hf - i
+                wl[i] = _sm((7 - d) / 3) if d >= 4 else _sm((d - 1) / 3)
+    return w, wh, wl
+
+
+def kick(F, q, h, hits, k, side='R'):
+    """The shots' kick (k: the recipe's, {'deg': n} light, or {'heavy': 1, 'hold': n, 'back': m}; either with
+    'lift'), put on the take as it is on its new timeline. (q, h) made over."""
+    bones = dict(HEAVY) if k.get('heavy') else {b: f * k.get('deg', 0) for b, f in KICK.items()}
+    lift = k.get('lift', 0)
     names = F.bank[0]['bones']; n = q.shape[1]
     std = {}
     for j, b in enumerate(names):
         s = b.split(':')[-1]
-        k = s if s in J else next((m for m, hb in J.items() if hb == s), None)
-        if k in KICK: std[k] = j
-    w = np.zeros(n)
-    for hf in hits:
-        for i in range(max(0, hf - 1), n):
-            d = i - hf
-            x = 0.25 if d < 0 else 0.7 if d == 0 else 1.0 if d == 1 else 1 - _sm((d - 1) / 8)
-            w[i] = max(w[i], x)
-    out = q.copy()
+        m = s if s in J else next((m for m, hb in J.items() if hb == s), None)
+        if m in bones or m in LIFT: std[m] = j
+    w, wh, wl = kick_weights(n, hits, k.get('hold', 0), 10 if k.get('heavy') else 8, lift)
+    out, ho = q.copy(), h.copy()
     hand = 'RightHand' if side == 'R' else 'LeftHand'
+    back = k.get('back', 0)
     for i in range(n):
-        if w[i] < 1e-3: continue
+        if w[i] < 1e-3 and wl[i] < 1e-3 and (not back or wh[i] < 1e-3): continue
         _pose(F, q, h, i)
         d = np.array(F.tip_of(side)) - np.array(F.joint(hand))
         if np.linalg.norm(d) < 1e-4: d = np.array(F.joint(hand)) - np.array(F.joint(hand.replace('Hand', 'ForeArm')))
         d[2] = 0
         if np.linalg.norm(d) < 1e-4: continue
-        ax = Vector(np.cross(d / np.linalg.norm(d), [0, 0, 1])).normalized()
-        for k, j in std.items():
+        d /= np.linalg.norm(d)
+        ax = Vector(np.cross(d, [0, 0, 1])).normalized()
+        for m, j in std.items():
             pb = F.bones[j]; par = pb.parent
             if par is None: continue
+            deg = bones.get(m, 0) * w[i] + lift * LIFT.get(m, 0) * wl[i]
+            if abs(deg) < 1e-3: continue
             rel = pb.bone.parent.matrix_local.inverted() @ pb.bone.matrix_local
             P = (F.arm.matrix_world.to_3x3() @ (par.matrix @ rel).to_3x3()).to_quaternion()
-            R = Quaternion(ax, math.radians(deg * KICK[k] * w[i]))
+            R = Quaternion(ax, math.radians(deg))
             b = P.inverted() @ R @ P @ Quaternion(q[j, i])
             bq = np.array([b.w, b.x, b.y, b.z])
             if np.dot(bq, q[j, i]) < 0: bq = -bq
             out[j, i] = bq
-    return out
+        if back and wh[i] > 1e-3 and F.hips:
+            # the hips taken back along the floor, away from the muzzle, in the hips' own frame
+            pb = F.hips
+            M = pb.bone.matrix_local.to_3x3()
+            if pb.parent: M = (pb.parent.matrix @ pb.parent.bone.matrix_local.inverted()).to_3x3() @ M
+            M = F.arm.matrix_world.to_3x3() @ M
+            ho[i] = h[i] + np.array(M.inverted() @ Vector(-d * back * wh[i]))
+    return out, ho
 
 
 def clearance(F, q, h, sides='RL'):
@@ -489,6 +572,21 @@ def bank_data(bank):
 
 
 # ---- the run ----
+def replan(p, over=None):
+    """A take's timeline worked out (again) from its analysis, the recipe's numbers and the guard's (over)."""
+    segs = plan(p['A'], p['kind'], p['basic'], {**p['r'], **(over or {})}, p['nmax'], p['ranged'])
+    s = timeline(segs)
+    p.update(segs=segs, s=s, hits=[round(float(new_time(s, t)), 3) for t in p['src_hits']], over=over or {})
+    return p
+
+
+def describe(clip, p, n0):
+    return '%-26s %-5s n %2d->%2d  hits %s -> %s  tops %s follow %d  gain %.1f%s  segs %s' % (
+        clip[3:], p['kind'], n0, len(p['s']), [round(t, 3) for t in p['src_hits']], p['hits'], p['A']['tops'], p['A']['follow'],
+        p['gain'], ' composed' if p['composed'] else '',
+        ' '.join('%d[%g-%g]%s' % (a, round(b, 1), round(cc, 1), d[0]) for a, b, cc, d in p['segs']))
+
+
 def make_plans(cls, log=print):
     """Per blow of the class: the analysis on its _m body and the new timeline."""
     F = Figure(cls + '_m'); F.gear()
@@ -500,16 +598,61 @@ def make_plans(cls, log=print):
         kind = r.get('kind') or kind_of(clip)
         # a take that barely moves as baked is pushed harder (the checks below still hold it back)
         gain = r.get('gain', 1.6 if kind != 'calm' and A['m']['peak'] < 6 and 'kick' not in r else 1.0)
-        segs = plan(A, kind, not clip.startswith('MX_sk_'), r, meta['clips'][clip]['frames'])
-        s = timeline(segs)
-        nh = [round(float(new_time(s, t)), 3) for t in hits]
-        out[clip] = {'A': {k: v for k, v in A.items() if k not in ('m', 'v')}, 'kind': kind, 'segs': segs, 's': s, 'hits': nh,
-                     'gain': gain, 'kick': r.get('kick', 0), 'ease': ease, 'dur': dur, 'm': A['m']}
-        log('%-26s %-5s n %2d->%2d  hits %s -> %s  tops %s follow %d  gain %.1f%s  segs %s' % (
-            clip[3:], kind, meta['clips'][clip]['frames'], len(s), hits, nh, A['tops'], A['follow'], gain,
-            ' composed' if (cls, clip[3:]) in COMPOSE else '',
-            ' '.join('%d[%g-%g]%s' % (a, round(b, 1), round(cc, 1), d[0]) for a, b, cc, d in segs)))
+        basic = not clip.startswith('MX_sk_')
+        p = {'A': {k: v for k, v in A.items() if k not in ('m', 'v')}, 'kind': kind, 'gain': gain, 'kick': r.get('kick'),
+             'ease': ease, 'dur': dur, 'm': A['m'], 'r': r, 'basic': basic, 'nmax': meta['clips'][clip]['frames'],
+             'ranged': basic and BASIC[cls] in ('shoot', 'bolt'), 'src_hits': list(hits), 'composed': (cls, clip[3:]) in COMPOSE}
+        out[clip] = replan(p)
+        log(describe(clip, p, meta['clips'][clip]['frames']))
     return out
+
+
+def made(F, cls, clip, p, gain, keep, raw=None, pushed=None):
+    """The take as apply makes it on F's bank: pushed, on its new timeline, kicked. (q, h)"""
+    if pushed is None:
+        q, h = source(F, cls, clip, raw)[:2]
+        if gain > 0: q = push(F, q, h, p['A'], p['kind'], gain, keep)
+    else:
+        q, h = pushed
+    q2, h2 = render(q, h, p['segs'], p['s'])
+    # the kick on the new timeline, so it comes with the shot and not after the beat held on it
+    if p['kick']: q2, h2 = kick(F, q2, h2, [int(round(t * FPS)) for t in p['hits']], p['kick'], HANDS.get(cls, 'R')[0])
+    return q2, h2
+
+
+def pop_of(F, q, h, side):
+    """The striking tip's top speed over the take's first three frames (takes.measure's `pop`), m/s."""
+    P = []
+    for i in range(4):
+        _pose(F, q, h, i)
+        P.append(np.array(F.tip_of(side)))
+    return float(max(np.linalg.norm(P[i] - P[i - 1]) * FPS for i in range(1, 4)))
+
+
+def guard(cls, plans, gains, log=print, tries=12):
+    """No take may jerk out of the stance harder than it did as baked, or than POP m/s if that is more: one that does
+    has its anticipation lengthened (its blend, where it starts part-way in) a frame at a time until it passes."""
+    F = Figure(cls + '_m'); F.gear()
+    keep = HANDS.get(cls, 'R') if cls in HELD else ''
+    for clip, p in plans.items():
+        m0 = measure(F, clip)                                   # (the take as baked, not as composed)
+        limit = max(m0['pop'], POP)
+        q, h = source(F, cls, clip)[:2]
+        pq = push(F, q, h, p['A'], p['kind'], gains[clip], keep) if gains[clip] > 0 else q
+        first, n = None, 0
+        while True:
+            pop = pop_of(F, *made(F, cls, clip, p, gains[clip], keep, pushed=(pq, h)), m0['side'])
+            first = pop if first is None else first
+            if pop <= limit or n >= tries: break
+            ant = p['segs'][0][0] + (p['segs'][1][0] if p['segs'][0][3] == 'blend' else 0)
+            o = dict(p['over'], amin=ant + 1)
+            if p['segs'][0][3] == 'blend': o['nb'] = p['segs'][0][0] + 1
+            replan(p, o); n += 1
+        p['pop'] = (m0['pop'], first, pop)
+        if n:
+            log('  guard %s: pop %.1f > %.1f, anticipation +%d -> pop %.1f, first blow %.2f s%s' % (
+                clip[3:], first, limit, n, pop, p['hits'][0], '' if pop <= limit else ' (STILL OVER)'))
+    return plans
 
 
 def apply(cls, dry=False, log=print):
@@ -519,7 +662,6 @@ def apply(cls, dry=False, log=print):
     sides = HANDS.get(cls, 'R')
     # the push, checked on every bank's body: the gain each take can bear on all of them
     gains = {clip: p['gain'] for clip, p in plans.items()}
-    pushed = {}
     for name in names:
         F = figure(name, cls)
         if any(F.bank[0]['clips'][c].get('punched') for c in plans):
@@ -536,6 +678,8 @@ def apply(cls, dry=False, log=print):
                 g = round(g * 0.5, 2) if g >= 0.4 else 0
             if g < gains[clip]: log('  %s %s: push %.2f -> %.2f (clearance)' % (name, clip[3:], gains[clip], g))
             gains[clip] = g
+    # no jerk out of the stance: checked on the class's own body with the gains it got
+    guard(cls, plans, gains, log)
     # then each bank made over with the class's own gains and timelines
     for name in names:
         F = figure(name, cls, gear=any(p['kick'] for p in plans.values()))     # (a kick aims along the gun)
@@ -543,12 +687,7 @@ def apply(cls, dry=False, log=print):
         if any(meta['clips'][c].get('punched') for c in plans): continue
         raw = bank_data(F.bank); data = dict(raw)
         for clip, p in plans.items():
-            q, h = source(F, cls, clip, raw)[:2]
-            if gains[clip] > 0: q = push(F, q, h, p['A'], p['kind'], gains[clip], keep)
-            q2, h2 = retime(q, h, p['s'])
-            # the kick on the new timeline, so it comes with the shot and not after the beat held on it
-            if p['kick']: q2 = kick(F, q2, h2, [int(round(t * FPS)) for t in p['hits']], p['kick'], HANDS.get(cls, 'R')[0])
-            data[clip] = (q2, h2)
+            data[clip] = made(F, cls, clip, p, gains[clip], keep, raw)
             c = meta['clips'][clip]
             c['hits'] = p['hits']
             if len(p['ease'] or []) == 3:
@@ -569,7 +708,13 @@ def apply(cls, dry=False, log=print):
 def main(argv):
     cmd = argv[0]
     if cmd == 'plan':
-        make_plans(argv[1])
+        # (with the guard, at the gains asked for: apply's clearance check may lower them)
+        for cls in (CLASSES if argv[1] == 'all' else argv[1].split(',')):
+            print('==', cls)
+            plans = make_plans(cls)
+            guard(cls, plans, {c: p['gain'] for c, p in plans.items()})
+            for c, p in plans.items():
+                if p['over']: print(describe(c, p, p['nmax']))
     elif cmd == 'apply':
         dry = '--dry' in argv
         for cls in (CLASSES if argv[1] == 'all' else argv[1].split(',')):
