@@ -28,7 +28,7 @@ nothing in it), on the side that moves faster after the blend in from the stance
     peak        the tip's top speed about the first blow (8 frames before it to 2 after), m/s
     sync        frames from the first blow to that top speed (a blow lands at, or just after, its fastest)
     pop         the tip's top speed in the blend from the stance (a jerk at the start, if high)
-    windup      how much further from where the blow lands the tip is drawn than it stood at the start, in metres
+    windup      how far the tip goes from where it stood, before the strike, against the strike's direction, in metres
     top         the frame the strike starts from (the wind-up's peak: the last still moment before the blow)
     strike      frames from `top` to the blow (short is fast)
     arc         the chest's largest turn from the stance it starts on, degrees (how big the take reads)
@@ -288,14 +288,15 @@ def measure(F, clip, data=None, T=None, side=None):
     P, v = (T['tR'], vr) if side == 'R' else (T['tL'], vl)
     hand = T['R'] if side == 'R' else T['L']
     pk = int(np.argmax(v[win]) + win.start)
-    # the wind-up: how much further from where the blow lands the tip is drawn than it stood at the start (a swing's arc
-    # or a thrust's draw alike)
-    dist = np.linalg.norm(P - P[hf], axis=1)
-    windup = float(max(0.0, dist[:max(1, hf)].max() - dist[0]))
     # the strike's start: back from the blow, the last frame the tip is near still (under a third of the blow's speed)
     top = pk
     while top > 3 and v[top] > 0.33 * max(1e-6, v[pk]): top -= 1
     top = min(top, hf - 1) if hf > 3 else hf
+    # the wind-up: how far the tip went from where it stood, up to the strike's start, against the strike's direction
+    # (a swing's lift, a sweep's draw across, a thrust's pull back alike)
+    u = P[hf] - P[max(0, min(top, hf - 1))]
+    u = u / (np.linalg.norm(u) + 1e-9)
+    windup = float(max(0.0, -((P[:max(1, top) + 1] - P[0]) @ u).min()))
     reach = float(np.linalg.norm(hand - T['chest'], axis=1).max())
     arc = max(_ang(T['chestq'][i], T['chestq'][0]) for i in range(n))
     settle = max(_ang(q[j, -1], q[j, 0]) for j in range(q.shape[0]))
