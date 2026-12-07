@@ -32,7 +32,7 @@ import { pipRow, statusSvg } from '../ui/statusicons.js';
 import { note } from './chronicle.js';
 import { heroModel, ground, clinks } from './explore.js';
 import { stowGear } from '../gfx/gear.js';
-import { withOverride, sleep, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
+import { withOverride, sleep, wake, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
 import { palOf } from '../gfx/fx.js';
 import { Vector3 as THREE_V3 } from 'three';
 import { setSide } from '../gfx/outline.js';
@@ -106,6 +106,9 @@ export class Battle {
     this.place(u); this.units.push(u); return u;
   }
   addFoe(f) {
+    // (its body, if it was asleep: one drawn in from past where the dead are woken by the party's nearness would fight
+    // the whole fight as a ring and a bar)
+    wake(f.model);
     const s = zombieStats(f.kind, f.level, diffOf(this.st));
     // (the dead start a little ahead of the party: it was they who saw you)
     const u = { id: f.id, side: 'foe', foe: f, zdef: f.z, name: f.z.name, lvl: f.level, x: f.x, z: f.zz, s, hp: s.hp, mp: 0, maxhp: s.hp, maxmp: 0,
