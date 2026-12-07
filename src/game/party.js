@@ -6,7 +6,7 @@ import { HEROES } from '../data/cast.js';
 import { QUESTS, ZOMBIES, zombieStats } from '../data/enemies.js';
 import { growth, xpNeed, MAX_LEVEL } from '../data/scale.js';
 import { treeOf, treeSum, startOf, pointsLeft, autoBuild } from '../data/tree.js';
-import { boonSum, ordersOf } from './doctrine.js';
+import { boonSum, ordersOf, STANCES } from './doctrine.js';
 import { campSum, campDefaults, studyUp, autoCut } from './camp.js';
 import { fresh, skillsOpen, note } from './chronicle.js';
 
@@ -53,7 +53,10 @@ export function newHero(id, { name, cls, g, heroId = null, lvl = 1 }) {
 }
 export function heroFromCast(heroId, lvl = 1) {
   const d = HEROES[heroId];
-  return newHero(heroId, { name: d.name, cls: d.cls, g: d.g, heroId, lvl });
+  const h = newHero(heroId, { name: d.name, cls: d.cls, g: d.g, heroId, lvl });
+  // (one who has a way of fighting of their own comes with it: data/cast.js `stance`; the player can change it)
+  if (STANCES[d.stance]) h.stance = d.stance;
+  return h;
 }
 
 // What the party's boons (doctrine.js BOONS) and its camp (camp.js) add to everyone; set whenever the save is taken up
