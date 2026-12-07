@@ -4,6 +4,7 @@
 //   SCENES=hollow,battle   only those    FRAMES=240 frames timed on the CPU (at a quarter of the pixels, the GPU never waited on)
 //   GFRAMES=12 frames timed at full size with the GPU waited for         PROFILE=1   the hottest functions (of the CPU frames)
 //   OUT=file.json          the numbers kept, to compare a later run against (BASE=file.json prints the change)
+//   ALLOC=20               what the timed frames made new (the garbage collector's work), by where it was made
 //   PORTS=8420,8421 ROUNDS=3   two builds (each served from its own folder) measured in turn, scene by scene, the
 //                              change printed: what else the machine is doing then weighs on both alike
 // The numbers are SwiftShader's (the GPU drawn in software), so the GPU column is the fill and the shaders' cost far
@@ -167,12 +168,29 @@ async function scene(p, name) {
 
 const outs = pages.map(() => ({}));
 const cdp = process.env.PROFILE ? await pages[0].context().newCDPSession(pages[0]) : null;   // (the first build's)
+const alloc = process.env.ALLOC ? await pages[0].context().newCDPSession(pages[0]) : null;
 for (const s of SCENES) {
   const ats = [];
   for (const p of pages) { ats.push(await scene(p, s)); say(p.port, 'at', s); }
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
+  if (alloc) { await alloc.send('HeapProfiler.enable'); await alloc.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); }
   for (let k = 0; k < ROUNDS; k++) for (const p of pages) { await p.bringToFront(); await p.evaluate(([n, more]) => measureCpu(n, more), [FRAMES, k > 0]); }
   const prof = cdp ? (await cdp.send('Profiler.stop')).profile : null;
+  if (alloc) {
+    // what the timed frames made new, by the function that made it (garbage: what the collector then has to take away)
+    const { profile } = await alloc.send('HeapProfiler.stopSampling'), by = new Map();
+    let total = 0;
+    const walk = (n, path) => {
+      const f = n.callFrame, here = /\/src\//.test(f.url) ? `${f.functionName || '(anon)'} ${f.url.replace(/^.*\/src\//, 'src/')}:${f.lineNumber + 1}` : path;
+      const own = n.selfSize;
+      if (own) { const k = `${f.functionName || '(anon)'} ${f.url.replace(/^.*\/(src|vendor)\//, '$1/')}:${f.lineNumber + 1}  <  ${here || '?'}`; by.set(k, (by.get(k) || 0) + own); total += own; }
+      for (const c of n.children || []) walk(c, here);
+    };
+    walk(profile.head, null);
+    const frames = FRAMES * ROUNDS;
+    console.log(`  made new: ${(total / frames / 1024).toFixed(1)} KB a frame`);
+    for (const [k, b] of [...by].sort((a, c) => c[1] - a[1]).slice(0, +process.env.ALLOC > 1 ? +process.env.ALLOC : 20)) console.log(`      ${(b / frames / 1024).toFixed(2).padStart(7)} KB  ${k}`);
+  }
   for (let i = 0; i < pages.length; i++) {
     const p = pages[i], at = ats[i], out = outs[i];
     await p.bringToFront();

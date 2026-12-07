@@ -15,9 +15,12 @@
 import * as THREE from 'three';
 
 // rim: the edge light's colour; line: the outline's and the ring's; layer: the camera layer the mask is drawn from
+// (rigid: the layer of a side's meshes that are not skinned, its gear and its shadow, drawn into the mask apart from the
+// bodies: three.js draws a skinned mesh and a rigid one with programs of their own, and one paint over both by turns
+// has it look the program up afresh at each change, every frame)
 export const SIDES = {
-  party: { rim: 0x9fc4ff, line: 0xbfdcff, layer: 1 },
-  foe: { rim: 0xc8ff7a, line: 0xe0ff8a, layer: 2 },
+  party: { rim: 0x9fc4ff, line: 0xbfdcff, layer: 1, rigid: 3 },
+  foe: { rim: 0xc8ff7a, line: 0xe0ff8a, layer: 2, rigid: 4 },
 };
 // read every frame, so they can be tried out from the console: (await import('./src/gfx/outline.js')).LOOK.rim = 0.7
 export const LOOK = {
@@ -27,6 +30,7 @@ export const LOOK = {
   lift: 0.85,    // the figure's own colours to this power (under 1 lifts the darks)
   width: 1.5,    // the line, in CSS pixels
 };
+const MASKS = Object.values(SIDES).reduce((m, s) => m | (1 << s.layer) | (1 << s.rigid), 0);
 const NEAR = 4;  // figures further than the zoom twice over plus this many tiles from the view's middle are let be
 
 /** Puts a figure on a side ('party' or 'foe'); anything else in the world is left as it is. */
@@ -108,6 +112,7 @@ export class Edges {
       party: new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide }),
       foe: new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide }),
     };
+    this.paintRigid = { party: this.paint.party.clone(), foe: this.paint.foe.clone() };
     this.line = new THREE.ShaderMaterial({
       uniforms: { mask: { value: this.mask.texture }, texel: { value: new THREE.Vector2() }, width: { value: LOOK.width },
         party: { value: new THREE.Color(SIDES.party.line) }, foe: { value: new THREE.Color(SIDES.foe.line) } },
@@ -132,7 +137,7 @@ export class Edges {
     const k1 = 1 - Math.exp(-Math.min(0.1, (now - this.t) / 1000) * 6);
     this.t = now; this.live = 0;
     const lined = (this.lined ||= []);
-    lined.length = 0;
+    let n = 0;
     this.lo.set(Infinity, Infinity); this.hi.set(-Infinity, -Infinity);
     const v = this.v;
     for (const fig of r.units.children) {
@@ -146,19 +151,20 @@ export class Edges {
       const pr = u.primed, boost = pr ? 2.4 + 0.9 * Math.sin(now / 180) : 1;
       const k = u.edge, on = k > 0.5, rim = pr ? (this.prCol ||= new THREE.Color()).set(pr) : this.rimCol[fig.userData.side];
       for (const o of this.meshes(fig)) {
-        if (on) o.layers.enable(side.layer); else o.layers.disable(side.layer);
+        // (the mask's layers set outright, not added to: a figure that changes sides keeps none of the other's)
+        o.layers.mask = (o.layers.mask & ~MASKS) | (on ? 1 << (o.isSkinnedMesh ? side.layer : side.rigid) : 0);
         if (o.userData.disc) continue;                  // the shadow: in the mask (the ring), but not lit
         if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) o.material[i] = this.dress(fig, o.material[i], rim, k * boost); }
         else o.material = this.dress(fig, o.material, rim, k * boost);
       }
       if (!on) continue;
-      this.live++; lined.push(fig);
+      this.live++; lined[n++] = fig;
       const h = (u.height || 1.8) * fig.scale.y + 0.3;
-      for (const y of [0, h]) {
-        v.set(p.x, p.y + y, p.z).project(cam);
-        this.lo.min(v); this.hi.max(v);
-      }
+      v.set(p.x, p.y, p.z).project(cam); this.lo.min(v); this.hi.max(v);
+      v.set(p.x, p.y + h, p.z).project(cam); this.lo.min(v); this.hi.max(v);
     }
+    // (written over in place, the list's length set once: emptied and filled again it is made anew each frame)
+    lined.length = n;
   }
   // A figure's meshes (not its hulls), looked for again when its body or gear has come or gone, and every half second
   // besides (anything else hung on it): a body with its bones is a hundred things to walk, and a handful of meshes.
@@ -191,7 +197,10 @@ export class Edges {
       ms.children = this.lined; gl.autoClear = false;
       gl.setRenderTarget(this.mask); gl.setClearColor(0x000000, 0); gl.clear();
       // (counted as the world's own frame, so three.js poses no skeleton and checks no shape again: all stand as just drawn)
-      for (const k in SIDES) { cam.layers.set(SIDES[k].layer); ms.overrideMaterial = this.paint[k]; gl.info.render.frame--; gl.render(ms, cam); }
+      for (const k in SIDES) {
+        cam.layers.set(SIDES[k].layer); ms.overrideMaterial = this.paint[k]; gl.info.render.frame--; gl.render(ms, cam);
+        cam.layers.set(SIDES[k].rigid); ms.overrideMaterial = this.paintRigid[k]; gl.info.render.frame--; gl.render(ms, cam);
+      }
     } finally {
       ms.children = []; ms.overrideMaterial = null; cam.layers.mask = layers;
       gl.setRenderTarget(null); gl.setClearColor(this.clear, alpha);

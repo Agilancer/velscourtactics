@@ -1200,14 +1200,16 @@ export class Renderer {
       for (const f of F) { const k = Math.floor(f.x / 16) * 4096 + Math.floor(f.z / 16); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(f); }
       this.fadeGrid = { list: F, n: F.length, grid, on: new Set(F.filter((f) => f.on)), near: [] };
     }
+    // (the near list written over in place, not emptied and filled: that would make it anew each frame)
     const G = this.fadeGrid, near = G.near;
-    near.length = 0;
+    let n = 0;
     for (let cx = Math.floor((tx - 26) / 16); cx <= Math.floor((tx + 26) / 16); cx++) for (let cz = Math.floor((tz - 26) / 16); cz <= Math.floor((tz + 26) / 16); cz++) {
       const a = G.grid.get(cx * 4096 + cz);
-      if (a) for (const f of a) near.push(f);
+      if (a) for (let i = 0; i < a.length; i++) near[n++] = a[i];
     }
-    for (const f of G.on) if (Math.abs(f.x - tx) > 26 || Math.abs(f.z - tz) > 26) near.push(f);
-    for (const f of near) {
+    if (G.on.size) for (const f of G.on) if (Math.abs(f.x - tx) > 26 || Math.abs(f.z - tz) > 26) near[n++] = f;
+    for (let i = 0; i < n; i++) {
+      const f = near[i];
       let want = 0;
       if (Math.abs(f.x - tx) <= 26 && Math.abs(f.z - tz) <= 26) {
         // a fight fells the trees on its field, and those just off it on the camera's side, so nobody on its near edge
@@ -1317,26 +1319,27 @@ export class Renderer {
     this.edges.update();
     this.placeHoles();
     this.lamps.update(this.target, this.zoom);
-    const hid = this.offView(VIEW.frustum);
+    const n = this.offView(VIEW.frustum), hid = this._hid;
     try {
       this.gl.render(this.scene, this.cam);
       this.edges.draw();
-    } finally { for (const f of hid) f.visible = true; }
+    } finally { for (let i = 0; i < n; i++) { hid[i].visible = true; hid[i] = null; } }
   }
   // The figures off the screen, hidden for this frame's drawing only (given back as soon as it is drawn): a zone has
   // a few hundred, a score of them in view, and three.js would look into every one of the rest, every frame, bone by
   // bone, to find it has nothing to draw. Each is taken as a ball about its feet and head, wide enough for what it
   // holds out (a spear, a wing, a lord's girth).
+  // (the list is written over in place, never emptied: emptied and filled again it would be made anew each frame)
   offView(fr) {
     const hid = (this._hid ||= []), s = (this._us ||= new THREE.Sphere());
-    hid.length = 0;
+    let n = 0;
     for (const f of this.units.children) {
       if (!f.visible) continue;
       const h = f.userData.height || 1.8;
       // (a little wider than the ball models.js lets a body's legs and cloth go unworked outside: what is drawn is posed)
       s.center.set(f.position.x, f.position.y + h / 2, f.position.z); s.radius = h * Math.max(f.scale.x, f.scale.y) * 1.3 + 1.5;
-      if (!fr.intersectsSphere(s)) { f.visible = false; hid.push(f); }
+      if (!fr.intersectsSphere(s)) { f.visible = false; hid[n++] = f; }
     }
-    return hid;
+    return n;
   }
 }

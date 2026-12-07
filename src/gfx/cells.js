@@ -167,9 +167,13 @@ export class Cells {
       const u = c.userData, b = u.box;
       if (!(c.visible = !b.isEmpty() && frustum.intersectsBox(b))) continue;
       const all = holds(frustum, b);
-      if (all !== u.all) { u.all = all; c.traverse((o) => { if (o === c) return; if (o.userData.fc == null) o.userData.fc = o.frustumCulled; o.frustumCulled = !all && o.userData.fc; }); }
+      if (all !== u.all) { u.all = all; whole(c, all); }
     }
   }
+}
+// (apart from the loop above: a function made inside it would have each cell of it made a place of its own, every frame)
+function whole(c, all) {
+  c.traverse((o) => { if (o === c) return; if (o.userData.fc == null) o.userData.fc = o.frustumCulled; o.frustumCulled = !all && o.userData.fc; });
 }
 // whether a box lies wholly inside the view (its corner furthest in, against each side, is still in)
 function holds(fr, b) {
