@@ -466,7 +466,7 @@ function rosterTab(ui, right) {
     // (who is in it, by name as well as by medal: eight lines of six discs can't be told apart on a phone)
     const who = el('span', 'pwho', p.ids.map((id) => { const o = st.heroes[id], C = o && CLASSES[o.cls]; return C ? `<span class="pmed"><span class="medal" style="--c:${C.color}" title="${esc(o.name)}">${roleIcons(C)}</span><i>${esc(first(o))}</i></span>` : ''; }).join(''));
     const now = p.ids.length === st.party.length && p.ids.every((id, k) => st.party[k] === id);
-    if (now) { r.classList.add('cur'); who.append(el('em', 'pnow', 'Walking now')); }
+    if (now) { r.classList.add('pcur'); who.append(el('em', 'pnow', 'Walking now')); }
     const use = el('button', 'btn sm go' + (fight ? ' off' : ''), 'Use'); use.title = fight ? 'Not in the middle of a fight' : 'Walk with this line';
     if (!fight) use.onclick = () => { sfx.ui(); usePreset(ui, p); };
     const del = el('button', 'btn sm', 'Forget'); del.title = 'Forget this line';

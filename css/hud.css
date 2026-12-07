@@ -507,7 +507,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .pwho .pmed { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
 .pwho .pmed i { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .62rem var(--font-body, inherit); font-style: normal; color: var(--dim); }
 .pwho .pnow { margin-left: auto; padding: 1px 7px; border: 1px solid var(--gold-dk); border-radius: 9px; font-size: .64rem; font-style: normal; color: var(--gold-lt); white-space: nowrap; }
-.preset.cur { border-color: var(--gold-dk); background: linear-gradient(90deg, rgba(106, 74, 20, .35), rgba(28, 18, 10, .5)); }
+.preset.pcur { border-color: var(--gold-dk); background: linear-gradient(90deg, rgba(106, 74, 20, .35), rgba(28, 18, 10, .5)); }
 .rfilt { margin-top: 10px; } .rfilt .gsel { margin-left: auto; }
 .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 5px; }
 .rcard { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 5px; text-align: left; border: 1px solid #3a2814; border-radius: 4px; background: rgba(0, 0, 0, .35); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
