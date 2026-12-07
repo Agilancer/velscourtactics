@@ -110,9 +110,9 @@ RECIPES = {
     # and the muzzle lifts and settles onto the aim before it fires
     **{('gunner', c): {'kick': {'deg': 20, 'lift': 12}} for c in ('shoot_1', 'shoot_2', 'shoot_3')},
     ('gunner', 'sk_pistol_shot'): {'kick': {'deg': 20, 'lift': 8}},
-    # buckshot and the rail gun are heavy (HEAVY): thrown back and held there a half step back, then up again
-    ('gunner', 'sk_buckshot'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.12, 'lift': 8}},
-    ('gunner', 'sk_rail_gun'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.15, 'lift': 8}},
+    # buckshot and the rail gun are heavy (HEAVY): leant into, thrown back and held there a half step back, then up again
+    ('gunner', 'sk_buckshot'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.12, 'brace': 12}},
+    ('gunner', 'sk_rail_gun'): {'kick': {'heavy': 1, 'hold': 4, 'back': 0.15, 'brace': 12}},
     # a rapid string: a small kick a shot
     ('gunner', 'sk_bullet_hell'): {'kick': {'deg': 12}},
     # throws: the blow is the release, and the arm whips on through it; no frames held on it
@@ -442,19 +442,21 @@ def _pose(F, q, h, i):
 # The kick of a shot, about the level line across the way the muzzle points (each bone's turn in degrees; they add up
 # down the arm, so the muzzle goes up by the sum). A light one (KICK, times the recipe's degrees): the arm thrown up
 # about the shoulder, the forearm and the hand after it, the chest rocked back a little, quick in and let down over 8
-# frames. A heavy one (HEAVY: buckshot, the rail gun): the chest rocked back 12 degrees and both arms thrown up with
-# the gun (the gun arm 36 more about the shoulder, its wrist holding the muzzle 8 back down: up 40 in all), held at its
-# deepest for `hold` frames with the hips taken `back` metres away from the muzzle (a half step back, the feet sliding
-# with them), then let down over 10. `lift`: before each shot the muzzle lifted that many degrees and settled
-# onto the aim again a frame before it fires (LIFT shares it out), so a shot has its anticipation.
+# frames. A heavy one (HEAVY: buckshot, the rail gun): leant into it first (`brace`, BRACE shares it out over the
+# spine, the arms turned back up by as much so the gun stays on the aim; held to the shot), then the chest rocked back 15 degrees, the head with it, and both arms thrown up with the
+# gun (the gun arm 36 more about the shoulder, its wrist holding the muzzle 8 back down), held at its deepest for
+# `hold` frames with the hips taken `back` metres away from the muzzle (a half step back, the feet sliding with them),
+# then let down over 10. `lift`: before each shot the muzzle lifted that many degrees and settled onto the aim again a
+# frame before it fires (LIFT shares it out), so a shot has its anticipation.
 KICK = {'Spine1': 0.1, 'Spine2': 0.15, 'RightArm': 0.6, 'RightForeArm': 0.4, 'RightHand': 0.55}
-HEAVY = {'Spine': 3, 'Spine1': 4, 'Spine2': 5, 'RightArm': 36, 'RightHand': -8, 'LeftArm': 30}
+HEAVY = {'Spine': 4, 'Spine1': 5, 'Spine2': 6, 'Neck': 4, 'RightArm': 36, 'RightHand': -8, 'LeftArm': 30}
 LIFT = {'RightArm': 0.5, 'RightForeArm': 0.3, 'RightHand': 0.2}
+BRACE = {'Spine1': -0.45, 'Spine2': -0.55, 'RightArm': 1.0, 'LeftArm': 1.0}
 
 
 def kick_weights(n, hits, hold=0, fall=8, lift=0):
-    """Per new frame: the kick's share (w), the hips' (a beat behind it), and the lift's."""
-    w, wh, wl = np.zeros(n), np.zeros(n), np.zeros(n)
+    """Per new frame: the kick's share (w), the hips' (a beat behind it), the lift's and the brace's."""
+    w, wh, wl, wb = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
     for k, hf in enumerate(hits):
         top = hf + max(1, hold)
         f = max(3, min(fall, n - 2 - top))                       # (let down before the take ends on the stance)
@@ -468,26 +470,31 @@ def kick_weights(n, hits, hold=0, fall=8, lift=0):
             for i in range(max(lo, hf - 7), hf):
                 d = hf - i
                 wl[i] = _sm((7 - d) / 3) if d >= 4 else _sm((d - 1) / 3)
-    return w, wh, wl
+        # leant in from eight frames before the shot, held to it, gone as it kicks
+        lo = (hits[k - 1] + 3) if k else 0
+        for i in range(max(lo, hf - 8), min(n, hf + 1)):
+            d = hf - i
+            wb[i] = _sm((8 - d) / 5) if d >= 3 else 1.0 if d >= 1 else 0.5
+    return w, wh, wl, wb
 
 
 def kick(F, q, h, hits, k, side='R'):
     """The shots' kick (k: the recipe's, {'deg': n} light, or {'heavy': 1, 'hold': n, 'back': m}; either with
-    'lift'), put on the take as it is on its new timeline. (q, h) made over."""
+    'lift' or 'brace'), put on the take as it is on its new timeline. (q, h) made over."""
     bones = dict(HEAVY) if k.get('heavy') else {b: f * k.get('deg', 0) for b, f in KICK.items()}
-    lift = k.get('lift', 0)
+    lift, brace = k.get('lift', 0), k.get('brace', 0)
     names = F.bank[0]['bones']; n = q.shape[1]
     std = {}
     for j, b in enumerate(names):
         s = b.split(':')[-1]
         m = s if s in J else next((m for m, hb in J.items() if hb == s), None)
-        if m in bones or m in LIFT: std[m] = j
-    w, wh, wl = kick_weights(n, hits, k.get('hold', 0), 10 if k.get('heavy') else 8, lift)
+        if m in bones or m in LIFT or m in BRACE: std[m] = j
+    w, wh, wl, wb = kick_weights(n, hits, k.get('hold', 0), 10 if k.get('heavy') else 8, lift)
     out, ho = q.copy(), h.copy()
     hand = 'RightHand' if side == 'R' else 'LeftHand'
     back = k.get('back', 0)
     for i in range(n):
-        if w[i] < 1e-3 and wl[i] < 1e-3 and (not back or wh[i] < 1e-3): continue
+        if w[i] < 1e-3 and wl[i] < 1e-3 and wb[i] < 1e-3 and (not back or wh[i] < 1e-3): continue
         _pose(F, q, h, i)
         d = np.array(F.tip_of(side)) - np.array(F.joint(hand))
         if np.linalg.norm(d) < 1e-4: d = np.array(F.joint(hand)) - np.array(F.joint(hand.replace('Hand', 'ForeArm')))
@@ -498,7 +505,7 @@ def kick(F, q, h, hits, k, side='R'):
         for m, j in std.items():
             pb = F.bones[j]; par = pb.parent
             if par is None: continue
-            deg = bones.get(m, 0) * w[i] + lift * LIFT.get(m, 0) * wl[i]
+            deg = bones.get(m, 0) * w[i] + lift * LIFT.get(m, 0) * wl[i] + brace * BRACE.get(m, 0) * wb[i]
             if abs(deg) < 1e-3: continue
             rel = pb.bone.parent.matrix_local.inverted() @ pb.bone.matrix_local
             P = (F.arm.matrix_world.to_3x3() @ (par.matrix @ rel).to_3x3()).to_quaternion()
