@@ -25,7 +25,7 @@ export const stanceOf = (h) => STANCES[h?.stance] ? h.stance : 'steady';
 export const ERRANDS = {
   rest: { name: 'Rest when hurt', desc: 'Back to The Last Toll when the party is under the line below.' },
   board: { name: 'Read the bounty board', desc: 'Take what is posted, claim what is done.' },
-  recruit: { name: 'Fill the line', desc: 'Ask whoever will walk with you, till there are six.' },
+  recruit: { name: 'Gather people', desc: 'Ask whoever will walk with you, till there are six; anyone met after that, ask to wait at The Last Toll.' },
   story: { name: 'Follow the story', desc: 'Where the road and the companions want the party: whoever is to be spoken to, the place to be, the road there when it is open and the party is a match for it.' },
   shop: { name: 'Keep the draughts up', desc: 'Buys red and blue draughts at The Last Toll when the bag runs low, if the purse allows it (below).' },
   rival: { name: 'Settle a score', desc: 'Go back for whichever of the dead put you down, once you are a match for it.' },

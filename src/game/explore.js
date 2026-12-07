@@ -1,6 +1,6 @@
 // Walking the world: the leader moves a tile at a time, the rest of the party follows in a chain,
 // each copying what the one ahead did a step ago, jumps included. Townsfolk stand about; the dead watch.
-import { TOWN, N, T, REGIONS, recruitSpots } from '../world/map.js';
+import { TOWN, N, T, REGIONS, recruitSpots, zoneSpot } from '../world/map.js';
 import { DPAD } from '../core/input.js';
 import { makePerson, makeZombie, withOverride, hasModel, wake, sleep, shadowDisc, label, setAnim, animate } from '../gfx/models.js';
 import { setGear } from '../gfx/gear.js';
@@ -87,8 +87,9 @@ export class Explore {
     const { world, r, st } = this.g;
     for (const n of this.npcs) { sleep(n.model); r.units.remove(n.model); }
     this.npcs = []; this.npcAt.clear();
-    if (world.inst && world.inst !== 'hollow') return;     // the Hollow's folk stay in the Hollow
+    const away = world.inst && world.inst !== 'hollow';
     for (const f of FOLK) {
+      if (away ? !this.waitsHere(f) : f.zone) continue;   // the Hollow's folk stay in the Hollow; a zone's own wait in it
       const hero = f.hero && HEROES[f.hero];
       const gone = f.hero && st.heroes[f.hero];
       if (gone && !f.sub) continue;                       // a recruit who has joined is no longer standing about
@@ -96,7 +97,8 @@ export class Explore {
       const name = who.name || hero.name, title = who.title || hero.title;
       const look = who.look || { cls: hero.cls, g: hero.g };
       let x, z;
-      if (f.land) {                                       // out in a land, by its road (landSpots)
+      if (f.zone) [x, z] = this.zoneSpot();               // past the Hollow, by a safe place in the zone (zoneSpot)
+      else if (f.land) {                                  // out in a land, by its road (landSpots)
         const reg = REGIONS.findIndex((R) => R.id === f.land), all = FOLK.filter((o) => o.land === f.land);
         [x, z] = this.landSpots(reg, all.length)[all.indexOf(f)] || [world.start.x, world.start.z];
       } else if (typeof f.at === 'string') { const b = world.buildings.find((b) => b.id === f.at); x = b.front.x; z = b.front.z; } else [x, z] = f.at;
@@ -112,7 +114,7 @@ export class Explore {
         setDye(model, null, hero.palette || null);
       }
       model.position.set(x, world.y(x, z), z);
-      model.rotation.y = typeof f.at === 'string' ? 0 : f.land ? ((x * 7 + z * 3) % 8) * Math.PI / 4 : Math.PI / 4;
+      model.rotation.y = typeof f.at === 'string' ? 0 : f.land || f.zone ? ((x * 7 + z * 3) % 8) * Math.PI / 4 : Math.PI / 4;
       model.add(shadowDisc());
       const canJoin = f.hero && !gone;
       const tag = label(name, { size: 34, color: f.shop ? '#ffe2a0' : canJoin ? '#9fd6ff' : '#e9dcc4' });
@@ -122,7 +124,7 @@ export class Explore {
       const npc = { f, id: f.id, name, title, x, z, model, shop: f.shop, hero: canJoin ? f.hero : null, lines: who.lines || [hero?.ask], li: 0 };
       this.npcs.push(npc); this.npcAt.set(key(x, z), npc);
     }
-    this.spawnWatch();
+    if (!away) this.spawnWatch();
   }
   // The Frozen Border Fort's garrison, still on what is left of its wall (the story says "There are men on the wall.
   // None of them turns."): a few of the Waste's dead stood on the tallest stretches, facing out, at rest. They are
@@ -151,6 +153,9 @@ export class Explore {
     this._spots ||= {};
     return (this._spots[reg + ':' + n] ||= recruitSpots(this.g.world, reg, n));
   }
+  // one who waits past the Hollow (FOLK `zone`, and `depth` down the Long Dark) waits in this world, and where
+  waitsHere(f) { const z = this.g.world.zone; return !!f.zone && f.zone === z?.id && (f.depth == null || f.depth === z.depth); }
+  zoneSpot() { const w = this.g.world; return (this._zspot ||= zoneSpot(w) || [w.start.x, w.start.z]).slice(); }
   // (never where one of the party stands; foes: nor where one of the dead does)
   nearestFree(x, z, foes = false) {
     const w = this.g.world;

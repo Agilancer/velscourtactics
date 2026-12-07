@@ -54,10 +54,11 @@ export class Auto {
     const board = QUESTS.filter((q) => q.from === 'board' && (st.quests[q.id] || boardOpen(st, q)));
     const due = board.filter((q) => questReady(st, q));
     if (!g.travel.away && (board.some((q) => !st.quests[q.id]) || due.length)) found.board = { why: 'Reading the bounty board', detail: due.length ? `${due[0].name} is done` : 'the Watch has new paper up', targets: [w.board], act: () => g.boardAuto() };
-    if (st.party.length < PARTY_MAX) {
-      const free = ex.npcs.filter((n) => n.hero);
-      if (free.length) found.recruit = { why: 'Looking for someone to walk with', detail: `${st.party.length} of ${PARTY_MAX} in the line`, targets: free, act: (t) => g.recruitNpc(t, true) };
-    }
+    // with the line full, whoever is met near the road is still asked along, to wait at The Last Toll (Party: Roster)
+    const free = ex.npcs.filter((n) => n.hero && (st.party.length < PARTY_MAX || Math.max(Math.abs(n.x - L.x), Math.abs(n.z - L.z)) <= 30));
+    if (free.length) found.recruit = st.party.length < PARTY_MAX
+      ? { why: 'Looking for someone to walk with', detail: `${st.party.length} of ${PARTY_MAX} in the line`, targets: free, act: (t) => g.recruitNpc(t, true) }
+      : { why: 'Asking someone to wait at The Last Toll', detail: `${free[0].name} is near, and the line is full`, targets: free, act: (t) => g.recruitNpc(t, true) };
     // the story: who is to be spoken to, where to be, the road there (game/quests.js)
     const told = g.quests?.autoGoal();
     if (told) found.story = told;

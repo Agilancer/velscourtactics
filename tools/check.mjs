@@ -1,5 +1,5 @@
 // Sanity checks that need no browser: the world builds, every class and item is well formed.
-import { buildWorld, recruitSpots, REGIONS, TOWN, N } from '../src/world/map.js';
+import { buildWorld, recruitSpots, zoneSpot, REGIONS, TOWN, N } from '../src/world/map.js';
 import { CLASSES, CLASS_IDS, SPELLS, SUMMONS, STATUS, SKILL_LEVELS, COMBOS, TREE_SKILLS, BAR_SIZE } from '../src/data/classes.js';
 import { WEAPONS, ARMORS, TIERS, RARITY, GEM_GRADES, GEM_LEVEL, makeItem, itemName, itemStats, itemLevel, tierForLevel, temper, rollLoot } from '../src/data/items.js';
 import { ZOMBIES, QUESTS, zombieStats, LORD_KIT, KIND, RIVAL_NAMES, ELITE } from '../src/data/enemies.js';
@@ -107,7 +107,8 @@ for (const s of [...Object.values(CLASSES).flatMap((C) => C.skills), ...Object.v
 for (const k in SUMMONS) { const d = SUMMONS[k]; ok(['phys', 'magic', 'heal', 'buff'].includes(d.kind) && d.r[0] <= d.r[1] && (d.kind !== 'buff' || STATUS[d.st?.[0]]), 'summon ' + k); }
 for (const f of FOLK) {
   if (f.hero) ok(HEROES[f.hero], 'hero ' + f.hero);
-  if (f.land) ok(REGIONS.some((R) => R.id === f.land), `${f.id} stands in a land there is (${f.land})`);
+  if (f.zone) ok(!f.land && !f.at, `${f.id} waits in a zone, and only there`);         // (checked with the zones, below)
+  else if (f.land) ok(REGIONS.some((R) => R.id === f.land), `${f.id} stands in a land there is (${f.land})`);
   else if (typeof f.at === 'string') ok(w.buildings.find((b) => b.id === f.at), 'building ' + f.at);
   else ok(w.walkable(f.at[0], f.at[1]), `${f.id} stands on a free tile ${f.at}`);
 }
@@ -122,6 +123,30 @@ REGIONS.forEach((R, reg) => {
 // a recruit's body is one the manifest has
 const MANIFEST = JSON.parse(readFileSync(new URL('../assets/models/manifest.json', import.meta.url), 'utf8'));
 for (const id in HEROES) if (HEROES[id].model) ok(MANIFEST[HEROES[id].model], `${id} wears ${HEROES[id].model}`);
+// the recruits past the Hollow (FOLK `zone`): one in every zone but the Hollow and the Long Dark, three down the Long Dark,
+// each in one of bm's hero bodies of their build and colours there are, and none of them saying anything of the other side
+{ const { ZONES, ZONE } = await import('../src/world/zones.js');
+  const dye = readFileSync(new URL('../src/gfx/dye.js', import.meta.url), 'utf8'), from = dye.indexOf('export const PALETTES');
+  const PALETTES = new Set([...dye.slice(from, dye.indexOf('};', from)).matchAll(/(\w+):\s*\{/g)].map((m) => m[1]));
+  const zf = FOLK.filter((f) => f.zone), here = (id) => zf.filter((f) => f.zone === id).length;
+  for (const z of ZONES) if (z.id !== 'hollow' && z.id !== 'longdark') ok(here(z.id) === 1, `one recruit waits in ${z.id} (${here(z.id)})`);
+  ok(zf.filter((f) => f.zone === 'longdark').map((f) => f.depth).sort((a, b) => a - b).join() === '5,10,20', 'three recruits wait down the Long Dark, on floors 5, 10 and 20');
+  for (const f of zf) {
+    const h = HEROES[f.hero], z = ZONE[f.zone];
+    ok(z && f.zone !== 'hollow' && (f.zone === 'longdark' ? Number.isInteger(f.depth) && f.depth >= 1 : f.depth == null), `${f.id} waits in a zone there is (${f.zone}${f.depth ? '@' + f.depth : ''})`);
+    if (!h) continue;
+    ok(CLASS_IDS.includes(h.cls) && h.cls !== 'doorkeeper', `${f.id}: one of the classes`);
+    ok(MANIFEST[h.model] && /^hero_\w+_([mf])\d$/.exec(h.model)?.[1] === h.g, `${f.id} wears one of bm's hero bodies of their build (${h.model}, ${h.g})`);
+    ok(PALETTES.has(h.palette), `${f.id}'s colours are a palette there is (${h.palette})`);
+    ok(h.ask && h.join && h.barks?.length >= 2 && h.barks.length <= 3 && h.win?.length === 2, `${f.id}: an ask, a join, two or three barks, two wins`);
+    const said = [h.name, h.title, h.ask, h.join, ...h.barks, ...h.win];
+    ok(!said.some((l) => /velscour|tessariel/i.test(l)), `${f.id} names neither of them`);
+    if (z?.tag === 'v') ok(!said.some((l) => /\bbells?\b|\bringers?\b|\bbelfr/i.test(l)), `${f.id}: nothing of the ringers in a place of the king's`);
+    if (z?.tag === 't') ok(!said.some((l) => /\bkings?\b|\bking’s\b|\bcrown\b|\bthrones?\b/i.test(l)), `${f.id}: nothing of the king where a bell hangs`);
+  }
+  // nobody in one of bm's bodies wears the same one in the same colours as another
+  const worn = new Map();
+  for (const id in HEROES) { const h = HEROES[id]; if (!h.palette) continue; const k = h.model + ' in ' + h.palette; ok(!worn.has(k), `${id} and ${worn.get(k)} both wear ${k}`); worn.set(k, id); } }
 for (const q of QUESTS) if (q.kill && q.kill !== 'any') ok(ZOMBIES.find((z) => z.id === q.kill), 'quest kind ' + q.kill);
 const st = newState({ name: 'Test', cls: 'paladin', g: 'm' });
 for (const h in HEROES) recruit(st, h);
@@ -252,6 +277,14 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
     void t0;
   }
   function buildZoneOnce(id) { buildZoneOnce.c ||= {}; return (buildZoneOnce.c[id] ||= buildZone(id)); }
+  // where the recruits past the Hollow stand (world/map.js zoneSpot): ground the way in reaches, clear of the dead and the arena
+  for (const f of FOLK.filter((f) => f.zone && ZONE[f.zone])) {
+    const inst = f.zone === 'longdark' ? 'longdark@' + f.depth : f.zone, zw = buildZoneOnce(inst), at = zoneSpot(zw);
+    ok(at && zw.walkable(at[0], at[1]) && zw.reach[zw.I(at[0], at[1])], `${f.id} has a tile of their own in ${inst}`);
+    if (!at) continue;
+    const foe = Math.min(...zw.packs.flatMap((p) => p.members).map((m) => Math.hypot(m.x - at[0], m.z - at[1])));
+    ok(foe >= 4 && !(zw.arena && Math.hypot(zw.arena.x - at[0], zw.arena.z - at[1]) <= (zw.arena.r || 7)) && !zw.exits.some((e) => e.tiles.some((t) => t.x === at[0] && t.z === at[1])), `${f.id} stands clear of the dead, the arena and the ways out in ${inst} (the dead ${foe.toFixed(1)} off)`);
+  }
   console.warn = say;
   { const cat = JSON.parse(readFileSync(new URL('../assets/props/kit/catalog.json', import.meta.url), 'utf8')).map((e) => e.key), unused = cat.filter((k) => !kitUsed.has(k));
     ok(!unused.length, `every piece of the prop kit stands somewhere in the world: unused ${unused.length}: ${unused.join(', ')}`); }

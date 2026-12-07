@@ -653,3 +653,32 @@ export function recruitSpots(w, reg, n) {
   }
   return out;
 }
+
+// Where the one who waits in a zone stands (data/cast.js FOLK `zone`): a free tile by the safest of its named places
+// (a camp, the first steps, a ruin, a side room, a gate; never the arena), else by its waystone or the way in. Clear of
+// the dead, the chests, the ways out and the arena; the same tile every time for the same world. [x, z], or null.
+const SAFE = ['camp', 'first', 'oasis', 'ruin', 'side', 'gate', 'pool', 'mid', 'square', 'chapel', 'hall', 'wing', 'bridge', 'treasure', 'undercroft', 'drain'];
+export function zoneSpot(w) {
+  const r = rng32((w.seed | 0) + 307 + (w.zone.depth | 0) * 13), members = w.packs.flatMap((p) => p.members), I = w.I;
+  const at = [];
+  for (const k of SAFE) for (const p of w.zone.pois || []) if (p.at === k && w.pois[p.id]) at.push(w.pois[p.id]);
+  if (w.waystone) at.push(w.waystone);
+  const entry = w.exits.find((e) => e.back) || w.exits[0];
+  at.push(entry ? entry.spawn : w.start, w.start);
+  const near = (x, z, list, d) => list.some((o) => Math.hypot(o.x - x, o.z - z) < d);
+  const exitTiles = w.exits.flatMap((e) => [...e.tiles, e.spawn]);
+  const tries = [...at.flatMap((a) => [12, 10, 9].map((foe) => [a, foe])), ...[6, 4].flatMap((foe) => at.map((a) => [a, foe]))];
+  for (const [a, foe] of tries) {
+    const ok = [];
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+      const x = Math.round(a.x) + dx, z = Math.round(a.z) + dz, d = Math.hypot(dx, dz);
+      if (d < 2 || d > 6 || !w.walkable(x, z) || !w.reach[I(x, z)] || w.warps?.has(I(x, z))) continue;
+      if (near(x, z, members, foe) || near(x, z, w.chests, 3) || near(x, z, exitTiles, 4) || (w.waystone && near(x, z, [w.waystone], 2))) continue;
+      if (w.arena && Math.hypot(w.arena.x - x, w.arena.z - z) < (w.arena.r || 7) + 6) continue;
+      if (Object.values(w.pois).some((p) => Math.hypot(p.x - x, p.z - z) < 1.5)) continue;
+      ok.push([x, z]);
+    }
+    if (ok.length) { ok.sort((p, q) => Math.hypot(p[0] - a.x, p[1] - a.z) - Math.hypot(q[0] - a.x, q[1] - a.z)); return ok[Math.floor(r() * Math.min(ok.length, 8))]; }
+  }
+  return null;
+}

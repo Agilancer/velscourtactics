@@ -99,7 +99,9 @@ in A, Left goes down-left; in B, Left goes up-left. The other three follow.
   helm, weapon and a ring down the left, charm, armor and a ring down the right), their numbers, and the bag as a grid
   of squares (`src/ui/partyui.js`). Tap a thing in the bag and the slots it could go in light up and the numbers show
   what it would change; tap a lit slot (or Wear, or double-click) and it's on. Tabs: Bag, Skills, Stance, The line
-  (marching order and who waits at the inn).
+  (marching order and who waits at the inn), Roster (everyone collected as cards, tap one into the line or out to the
+  inn, filtered by role or class; whoever isn't met yet is a locked card saying roughly where; and up to eight lines
+  saved under a name, to walk with again in one tap).
 - **Journal**: Quests; the Map (the chains of zones and the place you are in, below); the Chronicle (everything that
   has happened, day by day, with a line where you had read to); Scores (how bold the dead are, the ones with a price
   on them, the boons kept).
@@ -170,10 +172,11 @@ last line.
 - **Fights worth watching**: the skill's name along the top, a cut-in across the screen for each class's last two,
   casting circles, the world dimming and the view leaning in for big spells, a look for every school of magic,
   hit-stop and shake on heavy blows, and big outlined numbers that bounce off whoever is hit.
-- **Fifty-seven people to walk with**: Lisandra (from the start), Homunculus the Proud, Lily Belle the
-  Veiled, Jamie the Curator, Stevie the Stronger, eight more standing about the Hollow, and forty-four more about the
-  Hollow, the pines and the four lands (eight to a land, by its road), each in one of bm's hero bodies in colours of
-  their own. Six walk at once; the rest wait at The Last Toll.
+- **Ninety-five people to walk with**: Lisandra (from the start), Homunculus the Proud, Lily Belle the
+  Veiled, Jamie the Curator, Stevie the Stronger, eight more standing about the Hollow, forty-four more about the
+  Hollow, the pines and the four lands (eight to a land, by its road), one waiting by a safe place in every zone past
+  the Hollow, and three down the Long Dark (floors 5, 10 and 20), those of the lands and zones each in one of bm's hero
+  bodies in colours of their own. Six walk at once; the rest wait at The Last Toll.
 - **Ten shops**: weapons, armour, spell scrolls, gems, rings and charms, bag room, enhancing (+1 to +10),
   enchanting, sockets and gem removal, and the inn (beds and draughts).
 - **Twenty-six kinds of foe** in about 80 packs. In the pines, five kinds of the dead and the things that keep their

@@ -492,9 +492,41 @@ button { -webkit-tap-highlight-color: transparent; }
 /* the cut grades of gem (Radiant and up): the Flawless picture with a light in it, brighter by grade */
 .pic.cut img { filter: saturate(calc(1 + .15 * var(--cut))) brightness(calc(1 + .06 * var(--cut))) drop-shadow(0 0 calc(1px + 1.2px * var(--cut)) rgba(255, 240, 200, .75)); }
 .exrow .medal { flex: 0 0 auto; } .body.camp .cell.lit .pic { box-shadow: 0 0 0 2px var(--gold-lt), 0 0 10px rgba(255, 220, 140, .5); }
+/* the Roster (Party screen): everyone collected as cards, tap one into the line or out to the inn; who isn't met yet is a
+   locked card saying roughly where; and lines saved under a name (ui/partyui.js rosterTab) */
+.rosterwrap { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 10px 0; }
+.rtop { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; margin: 0 0 4px; padding: 6px 10px; border: 1px solid #3a2814; border-radius: 4px; background: rgba(20, 13, 8, .6); font-size: .86rem; color: var(--dim); }
+.rtop b { margin-right: auto; font: 700 1rem var(--font-head); color: var(--gold-lt); }
+.rosterwrap h4 { margin: 10px 0 5px; }
+.presets { display: grid; gap: 4px; margin-bottom: 6px; }
+.preset { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border: 1px solid #2a1c10; border-radius: 4px; background: rgba(0, 0, 0, .25); }
+.pname { flex: 0 1 170px; min-width: 0; padding: 3px 7px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--gold-lt); font: 700 .9rem var(--font-head); outline: none; }
+.pname:hover { border-color: #3a2814; } .pname:focus { border-color: var(--gold-lt); background: rgba(14, 9, 7, .9); box-shadow: 0 0 8px -2px var(--gold); }
+.pwho { flex: 1; display: flex; gap: 3px; min-width: 0; overflow: hidden; }
+.pwho .medal { width: 24px; height: 24px; box-shadow: 0 0 0 1.5px var(--c, var(--gold-dk)); } .pwho .medal i.role { width: 12px; height: 12px; }
+.rfilt { margin-top: 10px; } .rfilt .gsel { margin-left: auto; }
+.rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 5px; }
+.rcard { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 5px; text-align: left; border: 1px solid #3a2814; border-radius: 4px; background: rgba(0, 0, 0, .35); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
+.rcard:hover { border-color: var(--gold-dk); background: rgba(60, 40, 14, .4); }
+.rcard.in { border-color: var(--gold-dk); background: linear-gradient(90deg, rgba(106, 74, 20, .45), rgba(28, 18, 10, .6)); box-shadow: inset 3px 0 0 var(--gold); }
+.rcard.lead { box-shadow: inset 3px 0 0 var(--gold-lt), 0 0 10px -3px var(--gold-lt); cursor: default; }
+.rcard.sel { outline: 1px solid var(--gold-lt); outline-offset: -1px; }
+.rcard.away, .rcard.off { opacity: .6; } .rcard.away .medal { filter: grayscale(.7); }
+.rcard.locked { cursor: default; border-style: dashed; border-color: #2a1c10; background: rgba(0, 0, 0, .2); opacity: .72; }
+.rcard.locked .medal { filter: grayscale(1) brightness(.6); } .rcard.locked b { color: var(--dim); font-style: italic; }
+.rn { flex: 1; min-width: 0; line-height: 1.15; }
+.rn b { display: block; font: 700 .84rem var(--font-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rn small { display: block; font-size: .7rem; color: var(--dim); }
+.rn em { display: block; font-size: .68rem; color: var(--gold-dk); font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rcard .dot { right: -3px; top: -3px; }
 @media (max-width: 760px), (max-height: 520px) {
   .campgrid { grid-template-columns: 1fr 1fr; gap: 5px; } .campcard { padding: 6px 8px; } .campbar { gap: 10px; font-size: .78rem; flex-wrap: wrap; }
   .skbar { grid-template-columns: repeat(4, 1fr); } .treebar { flex-wrap: wrap; } .treebar input { width: 130px; } .treebar .pts { font-size: .7rem; }
   .treecard { left: 8px; right: 8px; width: auto; bottom: 6px; } .treewrap { min-height: 60vh; } .gambit { grid-template-columns: 1fr; } .gambit span { display: none; }
   .leaf span { font-size: .62rem; }
+  .rgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; } .rcard { padding: 3px 6px 3px 3px; gap: 6px; } .rcard .medal { width: 28px; height: 28px; }
+  .rn b { font-size: .74rem; } .rn small, .rn em { font-size: .62rem; }
+  .rtop { gap: 2px 10px; padding: 4px 8px; font-size: .74rem; } .rtop b { flex: 1 1 100%; font-size: .86rem; }
+  .preset { flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; } .pname { flex: 1 1 110px; } .pwho { flex: 1 1 100%; order: 3; }
+  .rfilt .gsel { margin-left: 0; flex: 1 1 100%; }
 }

@@ -311,6 +311,7 @@ export function migrate(st) {
   st.rivals ||= {}; st.boons ||= []; st.dread ||= 0; st.stats ||= { fights: 0, won: 0, lost: 0 };
   st.opts ||= {}; st.opts.diff ||= 'fair';
   st.zone ||= 'hollow'; st.zones ||= {};                   // (the world's zones: game/travel.js)
+  st.presets ||= [];                                       // (lines saved under a name: the Party screen's Roster, ui/partyui.js)
   st.chainOrder ||= [];                                    // (the order the four roads were taken in: world/zones.js settleLevels)
   for (const id in st.zones) st.zones[id].fog ??= '';      // (the ground seen there, for the map: ui/map.js)
   st.story ||= { q: {}, flags: {}, items: {}, bosses: {}, seen: {}, lore: {}, picks: [], kills: { ...(st.kills || {}) } };   // (the story: game/quests.js)
