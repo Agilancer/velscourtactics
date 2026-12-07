@@ -525,10 +525,11 @@ function rosterTab(ui, right) {
     };
     // the line's order, up and down, on its own cards as on the Line leaf (the leader stays first)
     if (i >= 1 && !fight) {
-      const ord = el('span', 'rord');
+      // (the column takes its own taps, a greyed arrow's and the gap's too: one falling through to the card would send them to the inn)
+      const ord = el('span', 'rord'); ord.onclick = (e) => e.stopPropagation();
       for (const [t, d, title] of [['▲', -1, 'Up the line'], ['▼', 1, 'Down the line']]) {
         const j = i + d, ok = j >= 1 && j < st.party.length;
-        const b = el('span', 'rmv' + (ok ? '' : ' off'), t); b.title = title; b.setAttribute('role', 'button');
+        const b = el('span', 'rmv' + (ok ? '' : ' rmv-off'), t); b.title = title; b.setAttribute('role', 'button');
         b.onclick = (e) => { e.stopPropagation(); if (!ok) return; sfx.ui(); [st.party[j], st.party[i]] = [st.party[i], st.party[j]]; ui.sel = id; P.rMoved = id; lineChanged(ui); };
         ord.append(b);
       }

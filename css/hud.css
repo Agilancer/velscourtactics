@@ -519,7 +519,7 @@ button { -webkit-tap-highlight-color: transparent; }
 @keyframes rmoved { 0% { box-shadow: 0 0 0 2px var(--gold-lt), 0 0 16px var(--gold); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .rcard .rord { flex: none; display: flex; flex-direction: column; gap: 3px; }
 .rcard .rmv { padding: 0 6px; font-size: 11px; line-height: 17px; border: 1px solid #5a4020; border-radius: 3px; background: rgba(0, 0, 0, .45); color: var(--gold-lt); }
-.rcard .rmv:hover { background: rgba(120, 84, 24, .6); } .rcard .rmv.off { opacity: .3; pointer-events: none; }
+.rcard .rmv:hover { background: rgba(120, 84, 24, .6); } .rcard .rmv.rmv-off { opacity: .3; cursor: default; background: rgba(0, 0, 0, .45); }
 .rcard.away, .rcard.off { opacity: .6; } .rcard.away .medal { filter: grayscale(.7); }
 .rcard.locked { cursor: default; border-style: dashed; border-color: #2a1c10; background: rgba(0, 0, 0, .2); opacity: .72; }
 .rcard.locked .medal { filter: grayscale(1) brightness(.6); } .rcard.locked b { color: var(--dim); font-style: italic; }
@@ -540,6 +540,7 @@ button { -webkit-tap-highlight-color: transparent; }
   .leaf span { font-size: .62rem; }
   .rgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; } .rcard { padding: 3px 6px 3px 3px; gap: 6px; } .rcard .medal { width: 28px; height: 28px; }
   .rn b { font-size: .74rem; } .rn small, .rn em { font-size: .62rem; }
+  .rcard .rmv { padding: 0 10px; line-height: 24px; font-size: 12px; } .rcard .rord { gap: 4px; }
   .rtop { gap: 2px 10px; padding: 4px 8px; font-size: .74rem; } .rtop b { flex: 1 1 100%; font-size: .86rem; }
   .preset { flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; } .pname { flex: 1 1 110px; } .pwho { flex: 1 1 100%; order: 3; }
   .rfilt .gsel { margin-left: 0; flex: 1 1 100%; }
