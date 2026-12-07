@@ -359,6 +359,45 @@ def _pose(F, q, h, i):
     bpy.context.view_layer.update()
 
 
+# the kick of a shot: at each blow the arm thrown up about the shoulder, the forearm and the hand after it, the chest
+# rocked back, about the level line across the way the muzzle points; quick in, slower out
+KICK = {'Spine2': 0.15, 'RightArm': 0.55, 'RightForeArm': 0.35, 'RightHand': 0.5}
+
+
+def kick(F, q, h, hits, deg, side='R'):
+    names = F.bank[0]['bones']; n = q.shape[1]
+    std = {}
+    for j, b in enumerate(names):
+        s = b.split(':')[-1]
+        k = s if s in J else next((m for m, hb in J.items() if hb == s), None)
+        if k in KICK: std[k] = j
+    w = np.zeros(n)
+    for hf in hits:
+        for i in range(max(0, hf - 1), n):
+            d = i - hf
+            x = 0.25 if d < 0 else 0.7 if d == 0 else 1.0 if d == 1 else 1 - _sm((d - 1) / 8)
+            w[i] = max(w[i], x)
+    out = q.copy()
+    hand = 'RightHand' if side == 'R' else 'LeftHand'
+    for i in range(n):
+        if w[i] < 1e-3: continue
+        _pose(F, q, h, i)
+        d = np.array(F.tip_of(side)) - np.array(F.joint(hand)); d[2] = 0
+        if np.linalg.norm(d) < 1e-4: continue
+        ax = Vector(np.cross(d / np.linalg.norm(d), [0, 0, 1])).normalized()
+        for k, j in std.items():
+            pb = F.bones[j]; par = pb.parent
+            if par is None: continue
+            rel = pb.bone.parent.matrix_local.inverted() @ pb.bone.matrix_local
+            P = (F.arm.matrix_world.to_3x3() @ (par.matrix @ rel).to_3x3()).to_quaternion()
+            R = Quaternion(ax, math.radians(deg * KICK[k] * w[i]))
+            b = P.inverted() @ R @ P @ Quaternion(q[j, i])
+            bq = np.array([b.w, b.x, b.y, b.z])
+            if np.dot(bq, q[j, i]) < 0: bq = -bq
+            out[j, i] = bq
+    return out
+
+
 def clearance(F, q, h, sides='RL'):
     """Per frame, the nearest each hand and what it holds come to the trunk's middle line and to the head (metres)."""
     n = q.shape[1]; out = np.zeros((n, 2))
@@ -425,16 +464,19 @@ def make_plans(cls, log=print):
     meta = F.bank[0]; out = {}
     for clip in blows(meta):
         r = RECIPES.get((cls, clip[3:]), {})
-        A = analyse(F, clip)
+        q, h, hits, ease, dur = source(F, cls, clip)
+        A = analyse(F, clip, (q, h), hits)
         kind = r.get('kind') or kind_of(clip)
-        segs = plan(A, kind, not clip.startswith('MX_sk_'), r)
+        # a take that barely moves as baked is pushed harder (the checks below still hold it back)
+        gain = r.get('gain', 1.6 if kind != 'calm' and A['m']['peak'] < 6 and 'kick' not in r else 1.0)
+        segs = plan(A, kind, not clip.startswith('MX_sk_'), r, meta['clips'][clip]['frames'])
         s = timeline(segs)
-        c = meta['clips'][clip]
-        nh = [round(float(new_time(s, t)), 3) for t in c.get('hits') or []]
+        nh = [round(float(new_time(s, t)), 3) for t in hits]
         out[clip] = {'A': {k: v for k, v in A.items() if k not in ('m', 'v')}, 'kind': kind, 'segs': segs, 's': s, 'hits': nh,
-                     'gain': r.get('gain', 1.0), 'm': A['m']}
-        log('%-26s %-5s n %2d->%2d  hits %s -> %s  tops %s follow %d  segs %s' % (
-            clip[3:], kind, A['n'], len(s), c.get('hits'), nh, A['tops'], A['follow'],
+                     'gain': gain, 'kick': r.get('kick', 0), 'ease': ease, 'dur': dur, 'm': A['m']}
+        log('%-26s %-5s n %2d->%2d  hits %s -> %s  tops %s follow %d  gain %.1f%s  segs %s' % (
+            clip[3:], kind, meta['clips'][clip]['frames'], len(s), hits, nh, A['tops'], A['follow'], gain,
+            ' composed' if (cls, clip[3:]) in COMPOSE else '',
             ' '.join('%d[%g-%g]%s' % (a, round(b, 1), round(cc, 1), d[0]) for a, b, cc, d in segs)))
     return out
 
@@ -454,14 +496,14 @@ def apply(cls, dry=False, log=print):
             log('  %s: already punched, skipped' % name); continue
         for clip, p in plans.items():
             if gains[clip] <= 0: continue
-            q, h = take(F.bank, clip)
+            q, h = source(F, cls, clip)[:2]
             base = clearance(F, q, h, sides)
             g = gains[clip]
             while g > 0:
                 qp = push(F, q, h, p['A'], p['kind'], g, keep)
                 after = clearance(F, qp, h, sides)
                 if np.all(after.min(0) >= np.minimum(base.min(0), 0.12) - 0.015): break
-                g = 0.5 if g > 0.5 else 0
+                g = round(g * 0.5, 2) if g >= 0.4 else 0
             if g < gains[clip]: log('  %s %s: push %.2f -> %.2f (clearance)' % (name, clip[3:], gains[clip], g))
             gains[clip] = g
     # then each bank made over with the class's own gains and timelines
@@ -470,17 +512,19 @@ def apply(cls, dry=False, log=print):
         F = Figure(key, bank)
         meta = F.bank[0]
         if any(meta['clips'][c].get('punched') for c in plans): continue
-        data = bank_data(F.bank)
+        raw = bank_data(F.bank); data = dict(raw)
         for clip, p in plans.items():
-            q, h = data[clip]
+            q, h = source(F, cls, clip, raw)[:2]
             if gains[clip] > 0: q = push(F, q, h, p['A'], p['kind'], gains[clip], keep)
+            if p['kick']: q = kick(F, q, h, p['A']['hits'], p['kick'], HANDS.get(cls, 'R')[0])
             q2, h2 = retime(q, h, p['s'])
             data[clip] = (q2, h2)
             c = meta['clips'][clip]
             c['hits'] = p['hits']
-            if len(c.get('ease') or []) == 3:
-                c['ease'] = [round(new_time(p['s'], t), 3) for t in c['ease']]
-                c['ease'][2] = round((len(p['s']) - 1) / FPS, 3) if c['ease'][2] >= c['dur'] - 1e-3 else min(c['ease'][2], round((len(p['s']) - 1) / FPS, 3))
+            if len(p['ease'] or []) == 3:
+                e = p['ease']; end = round((len(p['s']) - 1) / FPS, 3)
+                c['ease'] = [round(new_time(p['s'], t), 3) for t in e]
+                c['ease'][2] = end if e[2] >= p['dur'] - 1e-3 else min(c['ease'][2], end)
             c['punched'] = 1
         basic = BASIC[cls]
         if 'MX_attack' in meta['clips'] and 'MX_%s_1' % basic in plans:
