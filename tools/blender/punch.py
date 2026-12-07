@@ -217,12 +217,15 @@ def plan(A, kind, basic, over=None, nmax=None):
     rn = min(o.get('rmax', 14), max(8, int(round(rec / o.get('rec', 1.6)))))
     rn = min(rn, max(1, rec))
     segs.append((rn, follow, n - 1, 'inout'))
-    # a basic's first blow within half a second (or no later than it was): off the anticipation, then the hold
+    # a basic's first blow within half a second (no later than it was, and never past 14 frames, a long draw or a big
+    # spell's wind-up included): off the anticipation, then the hold, then the strike
     if basic:
-        due = max(12, hits[0])
-        first = sum(s[0] for s in segs[:next(i for i, s in enumerate(segs) if s[3] == 'in') + 1])
+        due = min(14, max(12, hits[0]))
+        si = next(i for i, s in enumerate(segs) if s[3] == 'in')
+        first = sum(s[0] for s in segs[:si + 1])
         while first > due and segs[0][0] > 4: segs[0] = (segs[0][0] - 1, *segs[0][1:]); first -= 1
         if first > due and segs[1][3] == 'lin' and segs[1][0] > 1: segs[1] = (segs[1][0] - 1, *segs[1][1:]); first -= 1
+        while first > due and segs[si][0] > 2: segs[si] = (segs[si][0] - 1, *segs[si][1:]); first -= 1
     # never longer than it was (nmax: the take as baked, before any splice): off the recovery, the follow-through,
     # the holds and impacts (the later first), the first anticipation, the later ones, then the strikes
     L = len(segs)
