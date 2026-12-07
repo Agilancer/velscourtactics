@@ -503,24 +503,37 @@ function rosterTab(ui, right) {
   // (the dot on a card is someone newly met, and the Roster seen is them seen: tapping is for moving people, not for
   // putting out dots. A new skill's dot is on the hero's own leaves.)
   const met = new Set(Object.keys(f.heroes).filter((id) => st.heroes[id] && shows(st.heroes[id].cls)));
+  // (one just moved, from line to inn or back, is lit where they land and brought into view: the page is not lost)
+  const moved = P.rMoved; P.rMoved = null;
   for (const id of met) delete f.heroes[id];
   const card = (id) => {
     const o = st.heroes[id], C = CLASSES[o.cls], i = st.party.indexOf(id), away = awayText(st, id);
     const where = id === head ? 'Leads the line' : i >= 0 ? `In the line, ${i + 1} of ${st.party.length}` : away || 'At The Last Toll';
     // (the rail's marks: something better in the bag, points for the tree, and how much life is left)
     const up = i >= 0 && st.bag.some((it) => upgradeSlot(o, it)), pts = pointsLeft(o);
-    const c = el('button', 'rcard' + (i >= 0 ? ' in' : ' res') + (id === head ? ' lead' : '') + (away ? ' away' : '') + (fight ? ' off' : '') + (ui.sel === id ? ' sel' : ''),
+    const c = el('button', 'rcard' + (i >= 0 ? ' in' : ' res') + (id === head ? ' lead' : '') + (away ? ' away' : '') + (fight ? ' off' : '') + (ui.sel === id ? ' sel' : '') + (moved === id ? ' moved' : ''),
       `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>${esc(o.name)}</b><small>Lv ${o.lvl} ${esc(C.name)}</small><em>${esc(where)}</em><i class="hpbar"><u style="width:${100 * Math.max(0, o.hp) / heroStats(o).hp}%"></u></i></span>${up ? '<i class="upmark" title="Something in the bag is better"></i>' : ''}${pts ? `<i class="ptsmark" title="Points to spend on the tree">${pts}</i>` : ''}${dot(met.has(id) ? 1 : 0)}`);
     c.title = id === head ? 'The leader walks first, always' : fight ? 'Not in the middle of a fight' : i >= 0 ? 'Tap to send to the inn' : away || (st.party.length >= PARTY_MAX ? 'The line is full' : 'Tap to bring along');
     c.onclick = () => {
       sfx.ui(); ui.sel = id;
       if (fight) { ui.toast('Not in the middle of a fight.'); return ui.draw(); }
       if (id === head) { ui.toast(`${first(o)} leads. The leader always walks first.`); return ui.draw(); }
-      if (i >= 0) { toInn(st, id); return lineChanged(ui); }
+      if (i >= 0) { toInn(st, id); P.rMoved = id; return lineChanged(ui); }
       if (away) { ui.toast(`${first(o)} is away from the camp, and back in a while.`); return ui.draw(); }
       if (st.party.length >= PARTY_MAX) { ui.toast(`The line is full. Tap someone in it to send them to the inn.`); return ui.draw(); }
-      toLine(st, id); lineChanged(ui);
+      toLine(st, id); P.rMoved = id; lineChanged(ui);
     };
+    // the line's order, up and down, on its own cards as on the Line leaf (the leader stays first)
+    if (i >= 1 && !fight) {
+      const ord = el('span', 'rord');
+      for (const [t, d, title] of [['▲', -1, 'Up the line'], ['▼', 1, 'Down the line']]) {
+        const j = i + d, ok = j >= 1 && j < st.party.length;
+        const b = el('span', 'rmv' + (ok ? '' : ' off'), t); b.title = title; b.setAttribute('role', 'button');
+        b.onclick = (e) => { e.stopPropagation(); if (!ok) return; sfx.ui(); [st.party[j], st.party[i]] = [st.party[i], st.party[j]]; ui.sel = id; P.rMoved = id; lineChanged(ui); };
+        ord.append(b);
+      }
+      c.append(ord);
+    }
     return c;
   };
   const section = (title, list, make) => {
@@ -563,6 +576,7 @@ function rosterTab(ui, right) {
   }
   if (!wrap.querySelector('.rgrid') && !unmet.length) wrap.append(el('div', 'note', 'Nobody of that kind, yet.'));
   right.append(wrap);
+  if (moved) setTimeout(() => wrap.querySelector('.rcard.moved')?.scrollIntoView({ block: 'nearest' }), 0);
 }
 // To the inn and back: one sent to wait keeps the place they left (`h.was`), and comes back to it, not to the end.
 function toInn(st, id) {

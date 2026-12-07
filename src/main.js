@@ -456,7 +456,7 @@ class Game {
     const st = this.st;
     if (how === 'apart') this.auto.noteApart(report.standing || []);
     this.quests.onBattleEnd(how, report, slain);          // (kills counted where they were made, before any carrying home)
-    this.battle = null; this.mode = 'explore';
+    this.battle = null; this.mode = 'explore'; this.r.acting = null;
     this.ui.battleMode(false); this.explore?.tags(true);
     if (how === 'lose') {
       this.auto.noteLoss(pos.x, pos.z);

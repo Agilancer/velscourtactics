@@ -30,6 +30,7 @@ export const LOOK = {
   lift: 0.85,    // the figure's own colours to this power (under 1 lifts the darks)
   width: 1.5,    // the line, in CSS pixels
 };
+const WHITE = new THREE.Color(1, 1, 1);
 const MASKS = Object.values(SIDES).reduce((m, s) => m | (1 << s.layer) | (1 << s.rigid), 0);
 const NEAR = 4;  // figures further than the zoom twice over plus this many tiles from the view's middle are let be
 
@@ -148,8 +149,10 @@ export class Edges {
       const up = fig.userData.anim?.state === 'dead' ? 0 : 1, u = fig.userData;
       u.edge = u.edge == null ? up : u.edge + (up - u.edge) * k1;
       // one the party could set off a combo on (Battle.drawPips) is lit in that combo's colour, pulsing, and brighter
-      const pr = u.primed, boost = pr ? 2.4 + 0.9 * Math.sin(now / 180) : 1;
-      const k = u.edge, on = k > 0.5, rim = pr ? (this.prCol ||= new THREE.Color()).set(pr) : this.rimCol[fig.userData.side];
+      // and whoever's turn it is in a fight (Battle.run sets r.acting) a little brighter and paler, breathing slowly
+      const pr = u.primed, act = r.acting === fig, boost = pr ? 2.4 + 0.9 * Math.sin(now / 180) : act ? 1.9 + 0.35 * Math.sin(now / 320) : 1;
+      const k = u.edge, on = k > 0.5;
+      const rim = pr ? (this.prCol ||= new THREE.Color()).set(pr) : act ? (this.actCol ||= new THREE.Color()).copy(this.rimCol[fig.userData.side]).lerp(WHITE, 0.35) : this.rimCol[fig.userData.side];
       for (const o of this.meshes(fig)) {
         // (the mask's layers set outright, not added to: a figure that changes sides keeps none of the other's)
         o.layers.mask = (o.layers.mask & ~MASKS) | (on ? 1 << (o.isSkinnedMesh ? side.layer : side.rigid) : 0);

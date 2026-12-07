@@ -977,6 +977,7 @@ export class Battle {
     while (!this.over) {
       const u = this.nextUp();
       this.active = u; u.moved = false; u.acted = false; u.turnN = (u.turnN || 0) + 1;
+      this.r.acting = u.model;                          // (gfx/outline.js lights them a little brighter)
       this.drawOrder();
       this.show.turn(u);
       // what was done to them last turn comes due
@@ -1349,7 +1350,7 @@ export class Battle {
   finish(how) {
     if (this.over) return;
     this.over = true; this.sel = { mode: 'over' };
-    this.r.clearHighlights(); this.r.setCursor(null); this.r.setTurnRing(null);
+    this.r.clearHighlights(); this.r.setCursor(null); this.r.setTurnRing(null); this.r.acting = null;
     this.menuEl.innerHTML = ''; this.infoEl.innerHTML = ''; this.callEl.innerHTML = ''; this.setIntent(null, '');
     clearTimeout(this.dirT);
     const st = this.st, lines = [];
