@@ -437,6 +437,17 @@ def body_for(name):
     return key, name
 
 
+def figure(name, cls, gear=True):
+    """A bank on its body; a bank whose namesake now wears another body (no bones of it there: a recruit moved onto a
+    bm hero body plays hero_<class>) on the class's own `_m` body instead."""
+    key, bank = body_for(name)
+    F = Figure(key, bank)
+    if sum(b is None for b in F.bones) > len(F.bones) // 2:
+        F = Figure(cls + '_m', bank)
+    if gear: F.gear()
+    return F
+
+
 def write_bank(name, meta, data):
     """meta with data[clip] = (q [bone][frame] wxyz, hips [frame] xyz) for every clip, in the bank's own order and format."""
     B = len(meta['bones'])
@@ -493,8 +504,7 @@ def apply(cls, dry=False, log=print):
     gains = {clip: p['gain'] for clip, p in plans.items()}
     pushed = {}
     for name in names:
-        key, bank = body_for(name)
-        F = Figure(key, bank); F.gear()
+        F = figure(name, cls)
         if any(F.bank[0]['clips'][c].get('punched') for c in plans):
             log('  %s: already punched, skipped' % name); continue
         for clip, p in plans.items():
@@ -511,8 +521,7 @@ def apply(cls, dry=False, log=print):
             gains[clip] = g
     # then each bank made over with the class's own gains and timelines
     for name in names:
-        key, bank = body_for(name)
-        F = Figure(key, bank)
+        F = figure(name, cls, gear=False)
         meta = F.bank[0]
         if any(meta['clips'][c].get('punched') for c in plans): continue
         raw = bank_data(F.bank); data = dict(raw)
