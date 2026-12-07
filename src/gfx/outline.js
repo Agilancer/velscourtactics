@@ -131,6 +131,8 @@ export class Edges {
     const r = this.r, cam = r.cam, T = r.target, now = performance.now(), R = r.zoom * 2 + NEAR;
     const k1 = 1 - Math.exp(-Math.min(0.1, (now - this.t) / 1000) * 6);
     this.t = now; this.live = 0;
+    const lined = (this.lined ||= []);
+    lined.length = 0;
     this.lo.set(Infinity, Infinity); this.hi.set(-Infinity, -Infinity);
     const v = this.v;
     for (const fig of r.units.children) {
@@ -142,22 +144,31 @@ export class Edges {
       u.edge = u.edge == null ? up : u.edge + (up - u.edge) * k1;
       // one the party could set off a combo on (Battle.drawPips) is lit in that combo's colour, pulsing, and brighter
       const pr = u.primed, boost = pr ? 2.4 + 0.9 * Math.sin(now / 180) : 1;
-      const k = u.edge, lined = k > 0.5, rim = pr ? (this.prCol ||= new THREE.Color()).set(pr) : this.rimCol[fig.userData.side];
-      fig.traverse((o) => {
-        if (!o.isMesh || o.userData.hull) return;
-        if (lined) o.layers.enable(side.layer); else o.layers.disable(side.layer);
-        if (o.userData.disc) return;                    // the shadow: in the mask (the ring), but not lit
+      const k = u.edge, on = k > 0.5, rim = pr ? (this.prCol ||= new THREE.Color()).set(pr) : this.rimCol[fig.userData.side];
+      for (const o of this.meshes(fig)) {
+        if (on) o.layers.enable(side.layer); else o.layers.disable(side.layer);
+        if (o.userData.disc) continue;                  // the shadow: in the mask (the ring), but not lit
         if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) o.material[i] = this.dress(fig, o.material[i], rim, k * boost); }
         else o.material = this.dress(fig, o.material, rim, k * boost);
-      });
-      if (!lined) continue;
-      this.live++;
+      }
+      if (!on) continue;
+      this.live++; lined.push(fig);
       const h = (u.height || 1.8) * fig.scale.y + 0.3;
       for (const y of [0, h]) {
         v.set(p.x, p.y + y, p.z).project(cam);
         this.lo.min(v); this.hi.max(v);
       }
     }
+  }
+  // A figure's meshes (not its hulls), looked for again when its body or gear has come or gone, and every half second
+  // besides (anything else hung on it): a body with its bones is a hundred things to walk, and a handful of meshes.
+  meshes(fig) {
+    const u = fig.userData, sig = ((fig.children.length * 64 + (u.gearObjs?.length || 0)) * 2 + (u.mixer ? 1 : 0)) * 65536 + ((u.gearToken || 0) & 65535);
+    if (u.edgeMeshes && u.edgeSig === sig && --u.edgeAge > 0) return u.edgeMeshes;
+    const list = [];
+    fig.traverse((o) => { if (o.isMesh && !o.userData.hull) list.push(o); });
+    u.edgeSig = sig; u.edgeAge = 30; u.edgeMeshes = list;
+    return list;
   }
   dress(fig, m, rim, k) {
     if (!LIT(m)) return m;
@@ -176,10 +187,11 @@ export class Edges {
     const ms = this.maskScene, layers = cam.layers.mask, auto = gl.autoClear, alpha = gl.getClearAlpha();
     gl.getClearColor(this.clear);
     try {
-      // only the figures (borrowed, not moved: they stay the world's), and no background
-      ms.children = [r.units]; gl.autoClear = false;
+      // only the figures lined this frame (borrowed, not moved: they stay the world's), and no background
+      ms.children = this.lined; gl.autoClear = false;
       gl.setRenderTarget(this.mask); gl.setClearColor(0x000000, 0); gl.clear();
-      for (const k in SIDES) { cam.layers.set(SIDES[k].layer); ms.overrideMaterial = this.paint[k]; gl.render(ms, cam); }
+      // (counted as the world's own frame, so three.js poses no skeleton and checks no shape again: all stand as just drawn)
+      for (const k in SIDES) { cam.layers.set(SIDES[k].layer); ms.overrideMaterial = this.paint[k]; gl.info.render.frame--; gl.render(ms, cam); }
     } finally {
       ms.children = []; ms.overrideMaterial = null; cam.layers.mask = layers;
       gl.setRenderTarget(null); gl.setClearColor(this.clear, alpha);

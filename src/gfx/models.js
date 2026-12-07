@@ -454,13 +454,17 @@ function feetOf(obj) {
   return legs.length === 2 ? legs : null;
 }
 const FA = new THREE.Vector3(), FB = new THREE.Vector3(), FC = new THREE.Vector3(), FN = new THREE.Vector3(), FU = new THREE.Vector3(), FF = new THREE.Vector3(), FX = new THREE.Vector3();
-const FQ = new THREE.Quaternion(), FP = new THREE.Quaternion(), FR = new THREE.Quaternion();
+const FQ = new THREE.Quaternion(), FP = new THREE.Quaternion(), FR = new THREE.Quaternion(), FT = new THREE.Vector3(), FS = new THREE.Vector3();
 function plantFeet(holder, legs) {
-  holder.updateMatrixWorld(true);
+  // (only the legs are read and turned here: their chain placed, not the whole body, its arms, gear and cloth)
+  legs[0].up.parent.updateWorldMatrix(true, false);
+  if (legs[1].up.parent !== legs[0].up.parent) legs[1].up.parent.updateWorldMatrix(true, false);
+  for (const L of legs) L.up.updateMatrixWorld(true);
   const e = holder.matrixWorld.elements;
   FX.set(e[0], e[1], e[2]).normalize(); FU.set(e[4], e[5], e[6]).normalize(); FF.set(e[8], e[9], e[10]).normalize();
   for (const L of legs) for (let pass = 0; pass < 2; pass++) {    // (a second pass takes up what a bent leg left)
-    L.up.getWorldPosition(FA); L.foot.getWorldPosition(FB); L.toe.getWorldPosition(FC);
+    // (read off the bones as placed just now: asking for them anew would place every bone above them again, each time)
+    FA.setFromMatrixPosition(L.up.matrixWorld); FB.setFromMatrixPosition(L.foot.matrixWorld); FC.setFromMatrixPosition(L.toe.matrixWorld);
     FC.sub(FB);
     const len = FC.length(), y = FC.dot(FU);
     if (len < 1e-5) continue;
@@ -478,7 +482,7 @@ function plantFeet(holder, legs) {
     // a turn by +a about the leg (hip to ankle, pointing down) swings the toes from +X towards -X: back in for the left
     const a = over * L.out * Math.min(1, (flat - 0.3) / 0.4) / tilt;
     FQ.setFromAxisAngle(FN, a);
-    L.up.parent.getWorldQuaternion(FP);
+    L.up.parent.matrixWorld.decompose(FT, FP, FS);
     // a turn in the world on the bone: local = parent^-1 * q * parent * local
     FR.copy(FP).invert().multiply(FQ).multiply(FP);
     L.up.quaternion.premultiply(FR);

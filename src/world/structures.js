@@ -693,7 +693,8 @@ export function buildStructures(r, shared) {
     out.focus.value.set(tg.x, tg.y, tg.z, r.fight ? 9 : 7);
     if (out.bells.length && (out.bellT = (out.bellT || 0) - dt) <= 0) { out.bellT = 0.5; const s = bellNow(); for (const B of out.bells) B.mesh.visible = bellShown(B.p, s); }
     if (out.lamp) out.lamp.position.set(tg.x + 0.6, tg.y + 2.6, tg.z + 0.6);
-    for (const L of out.lights) if (L.s) L.s.scale.setScalar(L.reach * (dark ? 0.3 : 0.22) * (0.92 + 0.06 * Math.sin(t * 8 + L.ph) + 0.04 * Math.sin(t * 19 + L.ph * 2)));
+    // (the flames near the view flicker; those far off are not drawn, so are let be)
+    for (const L of out.lights) if (L.s && Math.abs(L.x - tg.x) < 40 && Math.abs(L.z - tg.z) < 40) L.s.scale.setScalar(L.reach * (dark ? 0.3 : 0.22) * (0.92 + 0.06 * Math.sin(t * 8 + L.ph) + 0.04 * Math.sin(t * 19 + L.ph * 2)));
     if (!out.pool.length) return;
     // the nearest few to the middle of the view carry the real light; one that falls out of the few fades first
     if ((out.pick = (out.pick || 0) - dt) <= 0) {

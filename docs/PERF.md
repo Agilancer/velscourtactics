@@ -1,0 +1,50 @@
+# How heavy a frame is
+
+`tools/perf.mjs` plays the game in a headless browser and times its own frame (`Game.update`: the world, the figures,
+the render), scene by scene: the Hollow at the well, a fight in the pines, and zones by id.
+
+    python3 tools/serve.py 8417 &
+    node tools/perf.mjs                          every scene
+    SCENES=hollow,battle node tools/perf.mjs     those only
+    PROFILE=30 ...                               the hottest functions, by their own time and with what they call
+    BREAK=40 ...                                 one frame's draws by what drew them (the pass, the part of the scene, the material)
+    SHOT=dir ...                                 each scene's frame as a picture, the clock held, to set against another build's
+    OUT=a.json ... then BASE=a.json OUT=b.json   the change from one run to the next
+    DIAG=file.js,...                             a script of your own run in the page at each scene (its return value printed)
+
+Each scene is timed twice. The CPU column is the frame at a quarter of the pixels, so the GPU is never waited on (the
+same things drawn, next to nothing to fill); the `+gpu` column is the frame at full size with the GPU waited on each
+time. Where the machine has Mesa's lavapipe (`/opt/lavapipe`) the browser draws with it, many times quicker than
+SwiftShader; either is the GPU done on the CPU, so the `+gpu` column is far slower than any real card: read it against
+another run of the tool, not against a phone.
+
+## What a frame does, and where the time went
+
+The renderer (`src/world/render.js`) draws the world once, then the party and the dead again into a mask for their
+outlines (`src/gfx/outline.js`), then the outline over the part of the screen they stand in.
+
+- **The outline's mask** is drawn from the figures lined that frame, not the whole of `units` (every body in the zone,
+  most of them asleep and far off), and counts as the world's own frame, so three.js does not pose every skeleton and
+  check every shape a second and third time. The figures' meshes are kept in a list (`Edges.meshes`), looked for again
+  when a body or its gear comes or goes, not walked bone by bone each frame.
+- **Lamps** (`src/gfx/lamps.js`): every lit surface works out every one of the eight lamps for every pixel. The lighting
+  is rewritten (three.js's `lights_fragment_begin`) so a dark slot is passed by for the whole draw and a lamp is passed
+  by where its reach ends short of the pixel: what was drawn is drawn the same. Handing the lamps out makes nothing
+  new each frame.
+- **The ground's layers** (`src/world/ground.js`): the blends, grit and crumbling edges laid over the tops are nothing
+  over most of what they cover. Each pixel's share of a layer is worked out first and the pixel let go before its
+  picture is read, graded and lit; the rates the pictures are read at are taken before any pixel goes (`textureGrad`),
+  so they are read as finely as before.
+- **Legs on the ground** (`src/gfx/gait.js`, `plantFeet` in `src/gfx/models.js`): a bone's place is read off the
+  bones as they were just placed, and the holder's frame is turned inside out once a pose, not a couple of dozen times;
+  only the hips and legs are placed afresh, not the whole body.
+- **Stumps**: a fight fells a few dozen trees of thousands; only the felled are drawn now, not a stump at nothing for
+  every tree in the zone.
+- **See-through trees and roofs** (`Renderer.updateFade`): only those near the view are looked at each frame.
+- **A fight's health bars** are written only when they change: a style written every frame has the page lay itself out
+  again, for a dozen bars that have not moved.
+- **Flames** flicker only near the view.
+
+`tools/blender/lod.py` makes a lighter copy of a scenery model in Blender and draws the two side by side from the
+game's angle. The trees were tried with it and kept as they are: at half their triangles an oak's leaves go to spikes,
+and the trees are a small share of a frame's time beside the ground's layers and the figures.

@@ -1576,11 +1576,16 @@ export class Battle {
         }
       }
       if (!u.bar) continue;
-      if (!u.alive) { u.bar.style.display = 'none'; continue; }
+      // (each bar's styles written only when they change: a style written every frame has the page work out its
+      // layout again every frame, for a dozen bars that have not moved)
+      const bs = (u.barSt ||= {});
+      if (!u.alive) { if (bs.d !== 'none') u.bar.style.display = bs.d = 'none'; continue; }
       const p = this.r.project(u.model.position.x, u.model.position.y + (u.model.userData.height || 1.5) + 0.12, u.model.position.z);
-      u.bar.style.display = ''; u.bar.style.transform = `translate(${p.x}px,${p.y}px)`;
-      u.bar.children[0].style.width = (100 * u.hp / u.maxhp) + '%';
-      u.bar.children[1].style.width = u.maxmp ? (100 * u.mp / u.maxmp) + '%' : '0';
+      if (bs.d !== '') u.bar.style.display = bs.d = '';
+      const tr = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`, hw = (100 * u.hp / u.maxhp).toFixed(1) + '%', mw = u.maxmp ? (100 * u.mp / u.maxmp).toFixed(1) + '%' : '0';
+      if (bs.tr !== tr) u.bar.style.transform = bs.tr = tr;
+      if (bs.hw !== hw) u.bar.children[0].style.width = bs.hw = hw;
+      if (bs.mw !== mw) u.bar.children[1].style.width = bs.mw = mw;
       this.drawPips(u);
     }
     if (this.cardFor && (this.cardT = (this.cardT || 0) + cam) > 0.4) { this.cardT = 0; this.showCard(this.cardFor.alive ? this.cardFor : null); }

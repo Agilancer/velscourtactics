@@ -531,6 +531,31 @@ export class Renderer {
     for (let k = 0; k < n; k++) { stumpSide.setMatrixAt(k, zero); stumpTop.setMatrixAt(k, zero); }
     stumpSide.frustumCulled = stumpTop.frustumCulled = false;
     stumpSide.visible = stumpTop.visible = false;          // (drawn only while some tree is down: else it is all nothing)
+    // The felled are kept together at the front, and only they are drawn (`count`): a fight fells a few dozen trees of
+    // thousands, and every stump drawn, even one at nothing, is worked out vertex by vertex.
+    const slot = new Map(), at = [];                       // tree id -> its stump's place; place -> tree id
+    stumpSide.setColorAt(0, sc.setHex(0xffffff)); stumpTop.setColorAt(0, sc);   // (their colours made now: they are asked for before any is felled)
+    stumpSide.count = stumpTop.count = 0;
+    const put = (id, m, c0, c1) => {
+      let k = slot.get(id);
+      if (m) {
+        if (k === undefined) { k = at.length; at.push(id); slot.set(id, k); }
+        stumpSide.setMatrixAt(k, m); stumpTop.setMatrixAt(k, m);
+        stumpSide.setColorAt(k, sc.setHex(c0)); stumpTop.setColorAt(k, sc.setHex(c1));
+      } else if (k !== undefined) {
+        const last = at.length - 1, lid = at[last];       // the last stump moved into the place let go
+        if (k !== last) {
+          for (const im of [stumpSide, stumpTop]) {
+            im.getMatrixAt(last, sm); im.setMatrixAt(k, sm);
+            im.getColorAt(last, sc); im.setColorAt(k, sc);
+          }
+          at[k] = lid; slot.set(lid, k);
+        }
+        at.pop(); slot.delete(id);
+        stumpSide.setMatrixAt(last, zero); stumpTop.setMatrixAt(last, zero);
+      }
+      stumpSide.count = stumpTop.count = at.length;
+    };
     const felled = new Set();
     land.add(stumpSide, stumpTop);
     // a stub: what is left of a tree off the field's edge, cut near the ground
@@ -544,8 +569,7 @@ export class Renderer {
       } else sm.copy(zero);
       if (on) felled.add(t.id); else felled.delete(t.id);
       stumpSide.visible = stumpTop.visible = felled.size > 0;
-      stumpSide.setMatrixAt(t.id, sm); stumpTop.setMatrixAt(t.id, sm);
-      stumpSide.setColorAt(t.id, sc.setHex(STUMP_COL[kind][0])); stumpTop.setColorAt(t.id, sc.setHex(STUMP_COL[kind][1]));
+      put(t.id, on ? sm : null, STUMP_COL[kind][0], STUMP_COL[kind][1]);
       stumpSide.instanceMatrix.needsUpdate = stumpTop.instanceMatrix.needsUpdate = true;
       stumpSide.instanceColor.needsUpdate = stumpTop.instanceColor.needsUpdate = true;
     };
@@ -1145,7 +1169,7 @@ export class Renderer {
 
   // world point -> pixels
   project(x, y, z) {
-    const v = new THREE.Vector3(x, y, z).project(this.cam);
+    const v = (this._pv ||= new THREE.Vector3()).set(x, y, z).project(this.cam);
     return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
   }
   // pixels -> the tile under them, chosen from `tiles` (or everything near the camera's target)
@@ -1165,11 +1189,25 @@ export class Renderer {
 
   // Anything standing between a watched point and the camera goes see-through.
   // `field` is a battle's bounds: every tree on it loses its crown for as long as the fight lasts.
+  // (only those near the view are looked at: the faders kept in cells of 16 tiles, and those still faded wherever they are)
   updateFade(points, field) {
     const tx = this.target.x, tz = this.target.z;
     this.fight = !!field;
     this.holePts = points;
-    for (const f of this.faders) {
+    const F = this.faders;
+    if (this.fadeGrid?.list !== F || this.fadeGrid.n !== F.length) {
+      const grid = new Map();
+      for (const f of F) { const k = Math.floor(f.x / 16) * 4096 + Math.floor(f.z / 16); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(f); }
+      this.fadeGrid = { list: F, n: F.length, grid, on: new Set(F.filter((f) => f.on)), near: [] };
+    }
+    const G = this.fadeGrid, near = G.near;
+    near.length = 0;
+    for (let cx = Math.floor((tx - 26) / 16); cx <= Math.floor((tx + 26) / 16); cx++) for (let cz = Math.floor((tz - 26) / 16); cz <= Math.floor((tz + 26) / 16); cz++) {
+      const a = G.grid.get(cx * 4096 + cz);
+      if (a) for (const f of a) near.push(f);
+    }
+    for (const f of G.on) if (Math.abs(f.x - tx) > 26 || Math.abs(f.z - tz) > 26) near.push(f);
+    for (const f of near) {
       let want = 0;
       if (Math.abs(f.x - tx) <= 26 && Math.abs(f.z - tz) <= 26) {
         // a fight fells the trees on its field, and those just off it on the camera's side, so nobody on its near edge
@@ -1188,7 +1226,7 @@ export class Renderer {
           if (along * RISE - (p.y || 0) < f.h + 0.4 && along < f.h / RISE + f.r + 1) { want = field && f.tree ? 2 : 1; break; }
         }
       }
-      if (want !== f.on) { f.on = want; want ? f.hide(want >= 2, want === 3) : f.show(); }
+      if (want !== f.on) { f.on = want; if (want) { G.on.add(f); f.hide(want >= 2, want === 3); } else { G.on.delete(f); f.show(); } }
     }
   }
 
