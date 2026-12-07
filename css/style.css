@@ -337,7 +337,7 @@ i.role.big { width: 44px; height: 44px; padding: 10px; background: var(--k-medal
 .lg-line.act { padding-left: 0; margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(92, 68, 36, .45); color: var(--text); }
 .lg-line.act .sk { color: var(--gold-lt); }
 .lg-line.sys { padding-left: 0; color: var(--gold); text-align: center; margin: 4px 0; }
-.lg-line.kill { color: #ffad8a; } .lg-line.st, .lg-line.dot { color: var(--dim); font-style: italic; } .lg-line.st b, .lg-line.dot b { font-style: normal; }
+.lg-line.kill { color: #ffad8a; } .lg-line.st, .lg-line.tick { color: var(--dim); font-style: italic; } .lg-line.st b, .lg-line.tick b { font-style: normal; }
 .lg-line .dmg { color: #ff7a5a; } .lg-line .heal { color: #6fe67a; } .lg-line .mana { color: #7ab8ff; } .lg-line i { color: var(--dim); }
 .lg-grip { position: absolute; right: -8px; top: -8px; width: 18px; height: 18px; border-radius: 50%; cursor: nesw-resize; touch-action: none;
            background: radial-gradient(circle, var(--gold-lt) 0 2px, var(--gold-dk) 3px 5px, #140c08 6px); border: 1px solid #000; box-shadow: 0 0 6px rgba(255, 210, 120, .4); }
@@ -368,7 +368,7 @@ i.role.big { width: 44px; height: 44px; padding: 10px; background: var(--k-medal
 @keyframes dn-crit { 0% { transform: scale(2.6) rotate(-8deg); opacity: 0; } 30% { transform: scale(.88) rotate(2deg); opacity: 1; } 55% { transform: scale(1.16) rotate(-1deg); } 100% { transform: none; opacity: 1; } }
 .float2.heal .dg { --dn: clamp(32px, 5.2vmin, 60px); --a: #d8ffd0; --b: #2fbf52; --c: #0e6a26; --glow: rgba(80, 230, 110, .5); }
 .float2.mana .dg { --dn: clamp(28px, 4.4vmin, 50px); --a: #d8ecff; --b: #3a8aff; --c: #123a90; --glow: rgba(90, 160, 255, .5); }
-.float2.dot .dg { --dn: clamp(26px, 4vmin, 46px); --a: #f0e0ff; --b: #a86ae0; --c: #4a1a80; --glow: rgba(170, 110, 230, .45); }
+.float2.tick .dg { --dn: clamp(26px, 4vmin, 46px); --a: #f0e0ff; --b: #a86ae0; --c: #4a1a80; --glow: rgba(170, 110, 230, .45); }
 .float2.total .dg { --dn: clamp(46px, 8vmin, 90px); --a: #fff0c8; --b: #ff6a1a; --c: #8a2200; --glow: rgba(255, 140, 40, .75); }
 .float2 em { font: 900 italic clamp(14px, 2.3vmin, 23px) var(--font-head); letter-spacing: .12em; text-transform: uppercase; color: #ffe27a; margin-bottom: -2px;
              text-shadow: 0 0 3px #000, 2px 0 0 #160804, -2px 0 0 #160804, 0 2px 0 #160804, 0 -2px 0 #160804, 0 0 12px rgba(255, 190, 60, .6); animation: f2-rise 1.75s ease-out both, em-in .28s ease-out both; }

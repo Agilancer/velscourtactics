@@ -6,7 +6,7 @@ import { HEROES } from '../data/cast.js';
 import { QUESTS, ZOMBIES, zombieStats } from '../data/enemies.js';
 import { growth, xpNeed, MAX_LEVEL } from '../data/scale.js';
 import { treeOf, treeSum, startOf, pointsLeft, autoBuild } from '../data/tree.js';
-import { boonSum, ordersOf } from './doctrine.js';
+import { boonSum, ordersOf, STANCES } from './doctrine.js';
 import { campSum, campDefaults, studyUp, autoCut } from './camp.js';
 import { fresh, skillsOpen, note } from './chronicle.js';
 
@@ -53,7 +53,10 @@ export function newHero(id, { name, cls, g, heroId = null, lvl = 1 }) {
 }
 export function heroFromCast(heroId, lvl = 1) {
   const d = HEROES[heroId];
-  return newHero(heroId, { name: d.name, cls: d.cls, g: d.g, heroId, lvl });
+  const h = newHero(heroId, { name: d.name, cls: d.cls, g: d.g, heroId, lvl });
+  // (one who has a way of fighting of their own comes with it: data/cast.js `stance`; the player can change it)
+  if (STANCES[d.stance]) h.stance = d.stance;
+  return h;
 }
 
 // What the party's boons (doctrine.js BOONS) and its camp (camp.js) add to everyone; set whenever the save is taken up
@@ -311,6 +314,7 @@ export function migrate(st) {
   st.rivals ||= {}; st.boons ||= []; st.dread ||= 0; st.stats ||= { fights: 0, won: 0, lost: 0 };
   st.opts ||= {}; st.opts.diff ||= 'fair';
   st.zone ||= 'hollow'; st.zones ||= {};                   // (the world's zones: game/travel.js)
+  st.presets ||= [];                                       // (lines saved under a name: the Party screen's Roster, ui/partyui.js)
   st.chainOrder ||= [];                                    // (the order the four roads were taken in: world/zones.js settleLevels)
   for (const id in st.zones) st.zones[id].fog ??= '';      // (the ground seen there, for the map: ui/map.js)
   st.story ||= { q: {}, flags: {}, items: {}, bosses: {}, seen: {}, lore: {}, picks: [], kills: { ...(st.kills || {}) } };   // (the story: game/quests.js)

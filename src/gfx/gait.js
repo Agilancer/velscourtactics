@@ -31,6 +31,7 @@ const BONES = [['L', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase'], ['R', '
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _k = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _r = new THREE.Quaternion(), _h = new THREE.Quaternion(), _hi = new THREE.Quaternion();
+const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _hv = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -50,7 +51,11 @@ export function makeGait(holder, obj, def, scaled = []) {
   // ---- the rest pose: where the soles are, how the feet lie flat, how the legs hang ----
   for (const [b, k] of scaled) { if (k.length) b.scale.set(k[0], k[1], k[2]); else b.scale.setScalar(k); }
   holder.updateMatrixWorld(true);
-  const local = (bone, v) => holder.worldToLocal(bone.getWorldPosition(v));
+  // (while a pose is worked out, `hinv` is the holder's frame turned inside out, worked out once, and every bone read is
+  // placed already: each turned is placed again at once with all below it, `refresh`. Asked for afresh, each read would
+  // place every bone above it again and turn the holder's frame inside out again, a couple of dozen times a frame.)
+  let hinv = null;
+  const local = (bone, v) => (hinv ? v.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(hinv) : holder.worldToLocal(bone.getWorldPosition(v)));
   holder.getWorldQuaternion(_h); _hi.copy(_h).invert();
   // the soles: the lowest skin the feet carry (a hem or a scabbard may hang lower than that)
   let sole = Infinity;
@@ -107,14 +112,17 @@ export function makeGait(holder, obj, def, scaled = []) {
   let homed = false, centred = false;
 
   // ---- helpers, all in the holder's frame ----
-  const pquat = (bone) => bone.parent.getWorldQuaternion(_p).premultiply(_hi);   // the parent's turn, in the holder's frame
+  const pquat = (bone) => {                                                       // the parent's turn, in the holder's frame
+    if (hinv) bone.parent.matrixWorld.decompose(_t, _p, _s); else bone.parent.getWorldQuaternion(_p);
+    return _p.premultiply(_hi);
+  };
   const setTurn = (bone, q) => { pquat(bone); bone.quaternion.copy(_p.invert()).multiply(q); };
   const turnBy = (bone, q) => { pquat(bone); _r.copy(_p).invert().multiply(q).multiply(_p); bone.quaternion.premultiply(_r); };
   const refresh = (bone) => bone.updateWorldMatrix(false, true);
   // home: how far the hips are brought back over where they rest (a take that drifts off its tile walks off its shadow)
   const dropHips = (dy, home = 0) => {
     if (Math.abs(dy) < 1e-6 && !home) return;
-    hips.getWorldPosition(_a); holder.worldToLocal(_a); _a.y += dy;
+    local(hips, _a); _a.y += dy;
     if (home) { _a.x += (homeAt.x - _a.x) * home * 0.6; _a.z += (homeAt.z - _a.z) * home; }
     holder.localToWorld(_a);
     hips.parent.worldToLocal(_a); hips.position.copy(_a); refresh(hips);
@@ -210,11 +218,14 @@ export function makeGait(holder, obj, def, scaled = []) {
   const wrote = () => { for (const k of kept) { (k.oq ||= new THREE.Quaternion()).copy(k.b.quaternion); k.op.copy(k.b.position); } };
   function update(state, dt, action) {
     if (state === 'dead' || state === 'revive') { g = 0; first = true; for (const k of kept) k.oq = null; return; }
-    try { pose(state, dt, action); } finally { wrote(); }
+    try { pose(state, dt, action); } finally { hinv = null; wrote(); }
   }
   function pose(state, dt, action) {
-    holder.updateMatrixWorld(true);
+    // (the hips and the legs placed afresh, which is all that is read here: not the arms, the gear and the cloth too)
+    hips.updateWorldMatrix(true, false);
+    for (const L of legs) L.up.updateMatrixWorld(true);
     holder.getWorldQuaternion(_h); _hi.copy(_h).invert();
+    hinv = _hv.copy(holder.matrixWorld).invert();
     const moving = state === 'walk' || state === 'run';
     g = first ? (moving ? 1 : 0) : clamp(g + (moving ? dt : -dt) / 0.14, 0, 1);
     first = false;

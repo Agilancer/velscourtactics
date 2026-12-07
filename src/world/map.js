@@ -653,3 +653,37 @@ export function recruitSpots(w, reg, n) {
   }
   return out;
 }
+
+// Where the one who waits in a zone stands (data/cast.js FOLK `zone`): a free tile by the safest of its named places
+// (a camp, the first steps, a ruin, a side room, a gate; never the arena), else by its waystone or the way in. Clear of
+// the dead, the chests, the ways out and the arena; the same tile every time for the same world. [x, z], or null.
+const SAFE = ['camp', 'first', 'oasis', 'ruin', 'side', 'gate', 'pool', 'mid', 'square', 'chapel', 'hall', 'wing', 'bridge', 'treasure', 'undercroft', 'drain'];
+export function zoneSpot(w) {
+  const r = rng32((w.seed | 0) + 307 + (w.zone.depth | 0) * 13), members = w.packs.flatMap((p) => p.members), I = w.I;
+  const at = [];
+  for (const k of SAFE) for (const p of w.zone.pois || []) if (p.at === k && w.pois[p.id]) at.push(w.pois[p.id]);
+  if (w.waystone) at.push(w.waystone);
+  const entry = w.exits.find((e) => e.back) || w.exits[0];
+  at.push(entry ? entry.spawn : w.start, w.start);
+  const near = (x, z, list, d) => list.some((o) => Math.hypot(o.x - x, o.z - z) < d);
+  const exitTiles = w.exits.flatMap((e) => [...e.tiles, e.spawn]);
+  // (open ground: of the eight round, so many walkable, so nobody stands in a way one tile wide; the last tries take
+  // what they can)
+  const open = (x, z) => { let n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && w.walkable(x + dx, z + dz)) n++; return n; };
+  const tries = [...at.flatMap((a) => [12, 10, 9].map((foe) => [a, foe, 7])), ...[6, 4].flatMap((foe) => at.map((a) => [a, foe, 6])), ...at.map((a) => [a, 4, 0])];
+  for (const [a, foe, wide] of tries) {
+    const ok = [];
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+      const x = Math.round(a.x) + dx, z = Math.round(a.z) + dz, d = Math.hypot(dx, dz);
+      if (d < 2 || d > 6 || !w.walkable(x, z) || !w.reach[I(x, z)] || w.warps?.has(I(x, z))) continue;
+      if (near(x, z, members, foe) || near(x, z, w.chests, 3) || near(x, z, exitTiles, 4) || (w.waystone && near(x, z, [w.waystone], 2))) continue;
+      if (w.arena && Math.hypot(w.arena.x - x, w.arena.z - z) < (w.arena.r || 7) + 6) continue;
+      if (Object.values(w.pois).some((p) => Math.hypot(p.x - x, p.z - z) < 1.5)) continue;
+      if (open(x, z) < wide) continue;
+      ok.push([x, z]);
+    }
+    // (and the place they stand by, for the Roster's hint: a named place, the waystone, or the way in)
+    if (ok.length) { ok.sort((p, q) => Math.hypot(p[0] - a.x, p[1] - a.z) - Math.hypot(q[0] - a.x, q[1] - a.z)); return [...ok[Math.floor(r() * Math.min(ok.length, 8))], a.name || (a === w.waystone ? 'the waystone' : 'the way in')]; }
+  }
+  return null;
+}

@@ -651,12 +651,14 @@ export class FX {
     let core = null, mover = null, rib = null;
     const plain = color != null && kind === 'orb';      // an orb of a colour no school has (a web, a net): the old glow
     if (plain) { core = this.sprite(this.tex.glow, c); core.scale.setScalar(size * 2.6); }
-    const MESH = { rock: 'boulder', boulder: 'boulder', meteor: 'meteor', shard: 'shard', bone: 'bone', rang: 'boomerang', spear: 'skylance', hammer: 'hammer', blade: 'blade' };
+    const MESH = { rock: 'boulder', boulder: 'boulder', net: 'boulder', meteor: 'meteor', shard: 'shard', bone: 'bone', rang: 'boomerang', spear: 'skylance', hammer: 'hammer', blade: 'blade' };
     const meshName = MESH[kind] || (kind === 'star' && el === 'phys' ? 'chakram' : null);
     if (meshName) {
       const aim = kind === 'shard' || kind === 'spear', flat = kind === 'rang' || kind === 'star' || kind === 'blade';
       const look = {
         rock: { scale: size * 0.75, tint: 0x8a7a68, spin: [rnd(4, 9), rnd(4, 9), rnd(-6, 6)] },
+        // (a net balled up and weighted: rope's colour, tumbling, nothing shining)
+        net: { scale: size * 0.62, tint: 0xa88a5c, spin: [rnd(6, 10), rnd(3, 6), rnd(-4, 4)] },
         boulder: { scale: size * 0.9, tint: 0x7a6a5a, spin: [rnd(3, 6), rnd(3, 6), 0] },
         meteor: { scale: size * 0.95, tint: 0x4a3a34, glow: 0xffa040, glowK: 2.4, spin: [rnd(2, 5), rnd(2, 5), rnd(-3, 3)] },
         shard: { scale: size * 0.75, tint: el === 'cold' ? 0xbfe6ff : P.mid, glow: P.core, glowK: 0.7, spin: [0, 0, 9] },
@@ -707,6 +709,9 @@ export class FX {
         back2.copy(cur); back2.y += Math.sin(k * 20) * 0.15;
         this.shape('glyph', el, back2, size * 0.9, { sign: Math.floor(a.x * 7 + a.z * 3) % 2 ? 'quaver' : 'quavers', turn: Math.sin(k * 9) * 0.3 });
         ev('a', 24, dt, () => this.add.add({ x: cur.x, y: cur.y, z: cur.z, vx: rnd(-0.5, 0.5), vy: rnd(-0.3, 0.5), vz: rnd(-0.5, 0.5), life: 0.35, size: size * 0.4, size1: 0.02, color: P.mid, color1: P.edge, cell: CELL.glint }));
+      } else if (kind === 'net') {
+        // loose cord shaken off it as it tumbles: dull tan bits, falling
+        ev('a', 22, dt, () => this.mix.add({ x: cur.x + rnd(-0.08, 0.08), y: cur.y + rnd(-0.08, 0.08), z: cur.z + rnd(-0.08, 0.08), vx: rnd(-0.3, 0.3), vy: -0.2, vz: rnd(-0.3, 0.3), g: 1.2, life: 0.45, size: 0.09, size1: 0.04, color: 0x8a7048, alpha: 0.9, cell: CELL.leaf, spin: rnd(-8, 8) }));
       } else if (kind === 'rock' || kind === 'boulder' || kind === 'bone' || kind === 'hammer') {
         ev('a', 16, dt, () => this.mix.add({ x: cur.x, y: cur.y, z: cur.z, life: 0.4, size: 0.15, size1: 0.35, color: kind === 'bone' ? 0xc8c0b0 : 0x8a7a68, alpha: 0.3, cell: CELL.smoke }));
         if (kind === 'bone' && el === 'shadow') this.shape('trail', el, cur, size * 0.5, { to: tail(size * 3), alpha: 0.7 });
@@ -718,6 +723,8 @@ export class FX {
         this.mix.add({ x: cur.x, y: cur.y + Math.sin(k * 34) * 0.07, z: cur.z, life: 0.05, size: size * 1.6, color: 0x18121a, alpha: 1, cell: CELL.crow, ang: lead.x - lead.z < 0 ? Math.PI : 0 });
         ev('a', 9, dt, () => this.mix.add({ x: cur.x, y: cur.y, z: cur.z, vx: rnd(-0.4, 0.4), vy: -0.4, vz: rnd(-0.4, 0.4), g: 1.5, life: 0.7, size: 0.08, color: 0x2a2030, alpha: 0.9, cell: CELL.leaf, spin: rnd(-6, 6) }));
         ev('b', 15, dt, () => this.add.add({ x: cur.x, y: cur.y, z: cur.z, life: 0.25, size: size * 0.6, size1: 0.02, color: P.mid, cell: CELL.glow }));
+        // (one big bird alone, not one of a swarm: a smear of dark behind it, so the eye finds it in flight)
+        if (size >= 0.5) ev('c', 36, dt, () => this.mix.add({ x: cur.x, y: cur.y, z: cur.z, vy: 0.15, life: 0.45, size: size * 0.7, size1: size * 1.3, color: 0x140e18, alpha: 0.55, cell: CELL.smoke, spin: 1 }));
       } else if (kind === 'rang' || kind === 'blade' || (kind === 'star' && meshName)) {
         ev('a', 30, dt, () => this.add.add({ x: cur.x, y: cur.y, z: cur.z, vx: rnd(-0.3, 0.3), vy: rnd(-0.3, 0.3), vz: rnd(-0.3, 0.3), life: 0.3, size: 0.1, size1: 0.02, color: c, cell: CELL.glow }));
       } else if (kind === 'meteor') {

@@ -32,7 +32,7 @@ import { pipRow, statusSvg } from '../ui/statusicons.js';
 import { note } from './chronicle.js';
 import { heroModel, ground, clinks } from './explore.js';
 import { stowGear } from '../gfx/gear.js';
-import { withOverride, sleep, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
+import { withOverride, sleep, wake, shadowDisc, setAnim, setRest, animate, canPlay, blowTimes } from '../gfx/models.js';
 import { palOf } from '../gfx/fx.js';
 import { Vector3 as THREE_V3 } from 'three';
 import { setSide } from '../gfx/outline.js';
@@ -106,6 +106,9 @@ export class Battle {
     this.place(u); this.units.push(u); return u;
   }
   addFoe(f) {
+    // (its body, if it was asleep: one drawn in from past where the dead are woken by the party's nearness would fight
+    // the whole fight as a ring and a bar)
+    wake(f.model);
     const s = zombieStats(f.kind, f.level, diffOf(this.st));
     // (the dead start a little ahead of the party: it was they who saw you)
     const u = { id: f.id, side: 'foe', foe: f, zdef: f.z, name: f.z.name, lvl: f.level, x: f.x, z: f.zz, s, hp: s.hp, mp: 0, maxhp: s.hp, maxmp: 0,
@@ -401,11 +404,11 @@ export class Battle {
     else if (cls === 'crit' && by?.hero) this.g.banter.say('crit', { who: by.hero, chance: 0.3 });
     if (cls === 'dot' && this.ticking && this.active === t) { this.ticking.n += n; if (note) this.ticking.what.push(note); }
     else {
-      this.show.num(t, n, cls === 'crit' ? 'crit' : cls === 'dot' ? 'dot' : 'dmg', ['back', 'side', 'wall'].includes(cls) ? cls : '', h);
+      this.show.num(t, n, cls === 'crit' ? 'crit' : cls === 'dot' ? 'tick' : 'dmg', ['back', 'side', 'wall'].includes(cls) ? cls : '', h);
       if (cls === 'dot') this.show.dot(t);
     }
     if (cls === 'dot' && this.ticking && this.active === t) { /* told once, summed, when the turn's start is done */ }
-    else if (!this.batch || cls === 'thorn') this.say(`${this.nm(t)} takes <b class="dmg">${n}</b>${cls === 'crit' ? ' <i>critical</i>' : cls === 'back' ? ' <i>from behind</i>' : ''}${note ? ` <i>${esc(note)}</i>` : ''}`, cls === 'dot' ? 'dot' : 'hit');
+    else if (!this.batch || cls === 'thorn') this.say(`${this.nm(t)} takes <b class="dmg">${n}</b>${cls === 'crit' ? ' <i>critical</i>' : cls === 'back' ? ' <i>from behind</i>' : ''}${note ? ` <i>${esc(note)}</i>` : ''}`, cls === 'dot' ? 'tick' : 'hit');   // (a tick, in the log and in the air: 'dot' is the red badge's class, css/hud.css)
     setAnim(t.model, 'hit', 0.3);
     if (t.rage) t.mp = Math.min(100, t.mp + 10);
     if (t.hp <= 0) this.kill(t, by);
@@ -581,7 +584,7 @@ export class Battle {
     if (sk.charge && !held) return this.hold(u, sk, tx, tz);
     const base = held ? sk.charge : 1;
     const blood = held ? 0 : lifeCost(u, sk);
-    if (blood) { u.hp = Math.max(1, u.hp - blood); this.show.num(u, blood, 'dot'); }
+    if (blood) { u.hp = Math.max(1, u.hp - blood); this.show.num(u, blood, 'tick'); }
     this.say(`${this.nm(u)} · <b class="sk">${esc(sk.name)}</b>`, 'act');
     if (u.hero && HEROES[u.hero.heroId] && Math.random() < 0.16) this.g.ui.toast(HEROES[u.hero.heroId].barks[Math.floor(Math.random() * HEROES[u.hero.heroId].barks.length)], u.name);
     const L = this.show.look(u, sk);
@@ -974,6 +977,7 @@ export class Battle {
     while (!this.over) {
       const u = this.nextUp();
       this.active = u; u.moved = false; u.acted = false; u.turnN = (u.turnN || 0) + 1;
+      this.r.acting = u.model;                          // (gfx/outline.js lights them a little brighter)
       this.drawOrder();
       this.show.turn(u);
       // what was done to them last turn comes due
@@ -1006,7 +1010,7 @@ export class Battle {
         if (u.alive && !own) this.addStatus(u, z.st, by);
       }
       const tk = this.ticking; this.ticking = null;
-      if (tk.n > 0) { this.show.num(u, tk.n, 'dot'); this.show.dot(u); this.say(`${this.nm(u)} takes <b class="dmg">${tk.n}</b> <i>${esc([...new Set(tk.what)].join(', '))}</i>`, 'dot'); }
+      if (tk.n > 0) { this.show.num(u, tk.n, 'tick'); this.show.dot(u); this.say(`${this.nm(u)} takes <b class="dmg">${tk.n}</b> <i>${esc([...new Set(tk.what)].join(', '))}</i>`, 'tick'); }
       this.checkOver();
       if (this.over) break;
       if (!u.alive) continue;
@@ -1346,7 +1350,7 @@ export class Battle {
   finish(how) {
     if (this.over) return;
     this.over = true; this.sel = { mode: 'over' };
-    this.r.clearHighlights(); this.r.setCursor(null); this.r.setTurnRing(null);
+    this.r.clearHighlights(); this.r.setCursor(null); this.r.setTurnRing(null); this.r.acting = null;
     this.menuEl.innerHTML = ''; this.infoEl.innerHTML = ''; this.callEl.innerHTML = ''; this.setIntent(null, '');
     clearTimeout(this.dirT);
     const st = this.st, lines = [];
@@ -1576,11 +1580,16 @@ export class Battle {
         }
       }
       if (!u.bar) continue;
-      if (!u.alive) { u.bar.style.display = 'none'; continue; }
+      // (each bar's styles written only when they change: a style written every frame has the page work out its
+      // layout again every frame, for a dozen bars that have not moved)
+      const bs = (u.barSt ||= {});
+      if (!u.alive) { if (bs.d !== 'none') u.bar.style.display = bs.d = 'none'; continue; }
       const p = this.r.project(u.model.position.x, u.model.position.y + (u.model.userData.height || 1.5) + 0.12, u.model.position.z);
-      u.bar.style.display = ''; u.bar.style.transform = `translate(${p.x}px,${p.y}px)`;
-      u.bar.children[0].style.width = (100 * u.hp / u.maxhp) + '%';
-      u.bar.children[1].style.width = u.maxmp ? (100 * u.mp / u.maxmp) + '%' : '0';
+      if (bs.d !== '') u.bar.style.display = bs.d = '';
+      const tr = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`, hw = (100 * u.hp / u.maxhp).toFixed(1) + '%', mw = u.maxmp ? (100 * u.mp / u.maxmp).toFixed(1) + '%' : '0';
+      if (bs.tr !== tr) u.bar.style.transform = bs.tr = tr;
+      if (bs.hw !== hw) u.bar.children[0].style.width = bs.hw = hw;
+      if (bs.mw !== mw) u.bar.children[1].style.width = bs.mw = mw;
       this.drawPips(u);
     }
     if (this.cardFor && (this.cardT = (this.cardT || 0) + cam) > 0.4) { this.cardT = 0; this.showCard(this.cardFor.alive ? this.cardFor : null); }

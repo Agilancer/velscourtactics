@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { cellMesh } from '../gfx/cells.js';
 import { N, T, STEP, groundType } from './map.js';
-import { rng32, vnoise } from '../core/util.js';
+import { rng32, vnoise, PHONE } from '../core/util.js';
 
 export const SUNK = 0.06;                       // how far water lies below its banks
 const CRYPT_SIDE = 100;                         // (not a tile: the face of the crypt's dais where it steps down)
@@ -225,21 +225,20 @@ void gndField(vec2 p, int h, out int a, out float wa, out int b, out float wb, o
 }
 #endif`;
 const FRAG_MAP = /* glsl */`
+// A layer (modes 0 to 2) is nothing over most of what it covers: its share of the ground is worked out first, and where it
+// has none the pixel is let go before the picture is read, graded or lit (a top, -1, likewise under the water). The rates
+// the pictures are read at are taken before any pixel goes (gDx, gUx), so those read after are read as finely as ever.
 #if GND_MODE == 3
   vec4 gTex = mix(texture2D(map, vMapUv * uRep + uTime * vec2(0.011, 0.006)), texture2D(map, vMapUv * uRep * 1.31 - uTime * vec2(0.004, 0.009)), 0.5);
 #else
   vec2 gUv = vMapUv * uRep;
-  vec4 gTex = texture2D(map, gUv);
-  // a second look at the same ground, turned and scaled, comes and goes, so the repeat doesn't show
-  if (uFx.z > 0.0) gTex.rgb = mix(gTex.rgb, texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * gUv * 0.71 + 0.37).rgb, uFx.z * smoothstep(0.3, 0.7, texture2D(uNoise, vGP * 0.031).g));
 #endif
-vec3 gC = gTex.rgb;
-float gLum = dot(gC, vec3(0.3, 0.59, 0.11));
-gC = mix(vec3(gLum), gC, uGrade.x) * uGrade.y * uTint;
-vec4 gN = texture2D(uNoise, vGP * 0.043);
-gC *= (1.0 + uGrade.w * (gN.b - 0.5)) * mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), gN.a);
-// dry, yellowed patches in the grass
-if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y, uGrade.z * smoothstep(0.52, 0.8, texture2D(uNoise, vGP * 0.021 + 0.5).r));
+#if GND_MODE <= 2 && GND_GRAD
+  vec2 gDx = dFdx(vGP), gDy = dFdy(vGP), gUx = dFdx(gUv), gUy = dFdy(gUv);
+  #define GND_NOISE(p, k) textureGrad(uNoise, p, gDx * (k), gDy * (k))
+#else
+  #define GND_NOISE(p, k) texture2D(uNoise, p)
+#endif
 #if ${FIELD}
   float gAm = texture2D(uAmp, (vGP + 0.5) / float(MAPN)).r;
   vec2 gW = ((texture2D(uNoise, vGP * 0.071 + 0.21).rg - 0.5) * 2.6 + (texture2D(uNoise, vGP * 0.12 + 0.47).rg - 0.5) * 3.2) * gAm
@@ -257,6 +256,52 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
     gE = max(uSoft[ga], uSoft[gb]);
     gPr = texelFetch(uPair, ivec2(min(ga, gb), max(ga, gb)), 0);
   }
+  #if GND_MODE != 3
+    if (gSea > 0.5) discard;
+  #endif
+  #if GND_MODE == 0
+    float gA = 0.0;
+    if (wt > 0.0) {
+      if (gb < 0) gA = ga == uKind ? 1.0 : 0.0;
+      else {
+        int lo = min(ga, gb), hi = max(ga, gb);
+        gA = uKind == lo ? 1.0 : uKind == hi ? smoothstep(-gE, gE, hi == ga ? gD : -gD) : 0.0;
+      }
+    }
+    if (gA < 0.004) discard;
+  #elif GND_MODE == 1
+    if (gb < 0 || int(gPr.r * 255.0 + 0.5) != uGrit) discard;
+    float gBand = (1.0 - smoothstep(0.0, 0.4 * (0.4 + gPr.b * 2.0), abs(gD))) * (0.15 + 0.85 * smoothstep(0.32, 0.68, GND_NOISE(vGP * 0.37 + 0.7, 0.37).g)) * gPr.a;
+  #elif GND_MODE == 2
+    vec2 lp = vGP - vGnd.xy + 0.5;
+    int e = int(vGnd.w + 0.5);
+    float d = 9.0;
+    if ((e & 1) != 0) d = min(d, lp.y);
+    if ((e & 2) != 0) d = min(d, 1.0 - lp.x);
+    if ((e & 4) != 0) d = min(d, 1.0 - lp.y);
+    if ((e & 8) != 0) d = min(d, lp.x);
+    float gBand = max(1.0 - smoothstep(0.02, 0.24 + 0.34 * GND_NOISE(vGP * 0.41, 0.41).r, d), smoothstep(0.12, 0.42, gSea) * smoothstep(0.42, 0.7, GND_NOISE(vGP * 0.33 + 0.2, 0.33).b));
+  #endif
+  #if GND_MODE == 1 || GND_MODE == 2
+    if (gBand < 0.04) discard;                                         // (where the second smoothstep below is nothing)
+  #endif
+#endif
+#if GND_MODE <= 2 && GND_GRAD
+  vec4 gTex = textureGrad(map, gUv, gUx, gUy);
+  if (uFx.z > 0.0) { mat2 gRot = mat2(0.8, -0.6, 0.6, 0.8) * 0.71; gTex.rgb = mix(gTex.rgb, textureGrad(map, gRot * gUv + 0.37, gRot * gUx, gRot * gUy).rgb, uFx.z * smoothstep(0.3, 0.7, GND_NOISE(vGP * 0.031, 0.031).g)); }
+#elif GND_MODE != 3
+  vec4 gTex = texture2D(map, gUv);
+  // a second look at the same ground, turned and scaled, comes and goes, so the repeat doesn't show
+  if (uFx.z > 0.0) gTex.rgb = mix(gTex.rgb, texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * gUv * 0.71 + 0.37).rgb, uFx.z * smoothstep(0.3, 0.7, texture2D(uNoise, vGP * 0.031).g));
+#endif
+vec3 gC = gTex.rgb;
+float gLum = dot(gC, vec3(0.3, 0.59, 0.11));
+gC = mix(vec3(gLum), gC, uGrade.x) * uGrade.y * uTint;
+vec4 gN = GND_NOISE(vGP * 0.043, 0.043);
+gC *= (1.0 + uGrade.w * (gN.b - 0.5)) * mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), gN.a);
+// dry, yellowed patches in the grass
+if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y, uGrade.z * smoothstep(0.52, 0.8, GND_NOISE(vGP * 0.021 + 0.5, 0.021).r));
+#if ${FIELD}
   #if GND_MODE == 3
     // water: pale and shallow at the edge where the bed shows, dark in the middle, a sky in it, a wet line at the
     // shore, scum on the Fen's. Unlit, its colours picked as seen (sRGB) and taken to linear.
@@ -274,35 +319,12 @@ if (uGrade.z > 0.0) gC = mix(gC, vec3(gLum) * vec3(1.32, 1.12, 0.62) * uGrade.y,
     diffuseColor.rgb = vec3(0.0);
     totalEmissiveRadiance += gWc + vec3(0.035, 0.042, 0.045) * smoothstep(0.62, 0.72, gGl) * gDeep * (1.0 - 0.7 * gDp.a);
   #else
-    if (gSea > 0.5) discard;
     gC *= mix(1.0, 0.55, smoothstep(0.18, 0.5, gSea));                  // wet toward the water
     gC *= 1.0 - gPr.g * (1.0 - smoothstep(0.0, 0.5, abs(gD)));           // a faint worn or wet shade along the join
     #if GND_MODE == 0
-      float gA = 0.0;
-      if (wt > 0.0) {
-        if (gb < 0) gA = ga == uKind ? 1.0 : 0.0;
-        else {
-          int lo = min(ga, gb), hi = max(ga, gb);
-          gA = uKind == lo ? 1.0 : uKind == hi ? smoothstep(-gE, gE, hi == ga ? gD : -gD) : 0.0;
-        }
-      }
-      if (gA < 0.004) discard;
       diffuseColor.a = gA;
-    #elif GND_MODE == 1
-      if (gb < 0 || int(gPr.r * 255.0 + 0.5) != uGrit) discard;
-      float gBand = (1.0 - smoothstep(0.0, 0.4 * (0.4 + gPr.b * 2.0), abs(gD))) * (0.15 + 0.85 * smoothstep(0.32, 0.68, texture2D(uNoise, vGP * 0.37 + 0.7).g)) * gPr.a;
-    #elif GND_MODE == 2
-      vec2 lp = vGP - vGnd.xy + 0.5;
-      int e = int(vGnd.w + 0.5);
-      float d = 9.0;
-      if ((e & 1) != 0) d = min(d, lp.y);
-      if ((e & 2) != 0) d = min(d, 1.0 - lp.x);
-      if ((e & 4) != 0) d = min(d, 1.0 - lp.y);
-      if ((e & 8) != 0) d = min(d, lp.x);
-      float gBand = max(1.0 - smoothstep(0.02, 0.24 + 0.34 * texture2D(uNoise, vGP * 0.41).r, d), smoothstep(0.12, 0.42, gSea) * smoothstep(0.42, 0.7, texture2D(uNoise, vGP * 0.33 + 0.2).b));
-    #endif
-    #if GND_MODE == 1 || GND_MODE == 2
-      float gG = texture2D(uNoise, vGP * 1.93 + 0.13).a - 0.5;
+    #elif GND_MODE == 1 || GND_MODE == 2
+      float gG = GND_NOISE(vGP * 1.93 + 0.13, 1.93).a - 0.5;
       diffuseColor.a = smoothstep(0.28, 0.52, gBand * 0.9 + (gLum - 0.45) * 0.55 + gG * 0.7) * smoothstep(0.04, 0.3, gBand);
       if (diffuseColor.a < 0.004) discard;
     #endif
@@ -368,7 +390,9 @@ const FRAG_NORMAL = /* glsl */`
 #endif`;
 function groundMaterial(map, mode, shared, rep, grade, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true });
-  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER };
+  // (GND_GRAD: the pictures read at rates taken before any pixel goes. A phone's GPU can be slow at that kind of read,
+  // so there the plain reads are kept, as the shader always had them after a pixel let go: docs/PERF.md)
+  m.defines = { GND_MODE: mode, MAPN: N, WATER: T.WATER, GND_GRAD: PHONE ? 0 : 1 };
   if (extra.glass) Object.assign(m.defines, { GND_GLASS: 1, GLASS_SKY: vec3s(extra.glass[0]), GLASS_SUN: vec3s(extra.glass[1]) });
   if (extra.dune) m.defines.GND_DUNE = extra.dune.toFixed(2);
   if (mode === 4) { m.bumpMap = map; m.bumpScale = 1.6; }

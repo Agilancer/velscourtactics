@@ -12,6 +12,7 @@ import { ZONE, CHAINS, BELLS, canEnter, whyShut } from '../world/zones.js';
 import { trackerLines, flagOf, zoneNow } from '../game/quests.js';
 import { partyHeroes } from '../game/party.js';
 import { sfx } from '../core/audio.js';
+import { FOLK } from '../data/cast.js';
 
 const CELL = 4, CN = N / CELL;                         // a cell of the fog: four tiles a side; 64 a side in all
 
@@ -125,7 +126,9 @@ function zoneState(st, z) {
   const zs = st.zones?.[z.id] || {}, open = canEnter(z.id, st);
   const known = zs.seen || open;
   const bell = BELLS.includes(z.id) ? (flagOf(st, BELL_SIDE[z.id]) ? 'home' : zs.boss ? 'free' : 'held') : null;
-  return { zs, open, known, bell, beaten: !!zs.boss, way: !!zs.way, seen: !!zs.seen };
+  // (someone met there not yet asked: the zone's own one, once it is seen; down the Long Dark, once their floor is reached)
+  const waits = zs.seen ? FOLK.find((f) => f.zone === z.id && f.hero && !st.heroes?.[f.hero] && (f.depth == null || (zs.depth || 1) >= f.depth)) : null;
+  return { zs, open, known, bell, waits, beaten: !!zs.boss, way: !!zs.way, seen: !!zs.seen };
 }
 const BELL_WORD = { home: 'Its bell is home', free: 'Its bell can be taken down', held: 'Its bell is held' };
 
@@ -135,7 +138,7 @@ export function drawMap(ui, b) {
   const graph = el('div', 'mapgraph');
   const card = (z) => {
     const s = zoneState(st, z), c = el('button', `mz${z.id === here ? ' here' : ''}${s.beaten ? ' beaten' : ''}${!s.known ? ' unknown' : ''}${M.id === z.id ? ' sel' : ''}`);
-    c.innerHTML = `<b>${s.known ? esc(z.name) : 'Unknown'}</b><small>Lv ${z.level[0]}–${z.level[1]}</small><span class="mzi">${s.beaten ? '<i class="mi-beaten" title="Its lord is down">✓</i>' : ''}${s.way ? '<i class="mi-way" title="Waystone found">◆</i>' : ''}${s.bell ? `<i class="mi-bell b-${s.bell}" title="${BELL_WORD[s.bell]}">◎</i>` : ''}${!s.open ? '<i class="mi-shut" title="Shut">✕</i>' : ''}</span>`;
+    c.innerHTML = `<b>${s.known ? esc(z.name) : 'Unknown'}</b><small>Lv ${z.level[0]}–${z.level[1]}</small><span class="mzi">${s.beaten ? '<i class="mi-beaten" title="Its lord is down">✓</i>' : ''}${s.way ? '<i class="mi-way" title="Waystone found">◆</i>' : ''}${s.waits ? '<i class="mi-who" title="Someone waits here who might walk with you">●</i>' : ''}${s.bell ? `<i class="mi-bell b-${s.bell}" title="${BELL_WORD[s.bell]}">◎</i>` : ''}${!s.open ? '<i class="mi-shut" title="Shut">✕</i>' : ''}</span>`;
     c.onclick = () => { sfx.ui(); M.id = M.id === z.id ? null : z.id; ui.draw(); };
     return c;
   };
@@ -157,6 +160,7 @@ export function drawMap(ui, b) {
     if (s.known) lines.push(`<b>${esc(z.name)}</b> <small>${esc(z.sub || '')}</small>`); else lines.push('<b>Somewhere not yet come to</b>');
     lines.push(`Levels ${z.level[0]} to ${z.level[1]}. ${s.seen ? (s.beaten ? 'Its lord is down.' : 'Been there; its lord still stands.') : s.open ? 'Open, not yet walked.' : esc(whyShut(z.id, st) || 'Shut.')}`);
     if (s.bell) lines.push(BELL_WORD[s.bell] + '.');
+    if (s.waits) lines.push(z.endless ? 'Someone waits down here who might walk with you.' : `Someone waits here who might walk with you${s.zs.meet ? `, by ${esc(s.zs.meet)}` : ''}.`);
     if (z.endless && s.zs.depth) lines.push(`The deepest floor reached: ${s.zs.depth}.`);
     info.innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
     const hereWay = st.zones?.[here]?.way;

@@ -244,6 +244,14 @@ class Game {
     }
     const h = recruit(st, npc.hero);
     if (!h) return;
+    // (one asked by auto-play to wait at the inn: a line in the log and the chronicle, not a fanfare and a speech for
+    // each of fifty)
+    if (quiet && !st.party.includes(npc.hero)) {
+      note(st, 'join', `${d.name} the ${CLASSES[d.cls].name} agreed to come, and waits at The Last Toll.`);
+      this.ui.toast(`${d.name} the ${CLASSES[d.cls].name} will wait at The Last Toll.`);
+      this.partyChanged(false); save(st); await this.checkStory();
+      return;
+    }
     if (!music.stinger('found')) sfx.level();
     const where = st.party.includes(npc.hero) ? 'joins the party' : 'will wait at The Last Toll (your party is full)';
     this.ui.banner(d.name, `${CLASSES[d.cls].name} · ${where}`);
@@ -389,10 +397,13 @@ class Game {
 
   // ---- fighting ----
   startBattle(foes, alerted, opts = {}) {
+    // (one fight at a time: two set off together, by the dead seeing the party as the gate is rushed, would have the
+    // first's field and its bars left standing behind the second)
+    if (this.battle) return;
     // whoever holds the place may have something to say first (game/quests.js); the fight starts when it is said
     if (!opts.told) { const said = this.quests.beforeFight(foes); if (said) { said.then(() => this.startBattle(foes, alerted, { ...opts, told: true })); return; } }
     if (!this.ui.overlay) this.ui.close();
-    this.ui.setPrompt(null); this.ui.battleMode(true);
+    this.ui.setPrompt(null); this.ui.battleMode(true); this.explore.tags(false);
     this.mode = 'battle';
     this.bringRound(foes);
     this.battle = new Battle(this, foes, alerted, { kind: pickKind(this.st, foes), ...opts });
@@ -445,8 +456,8 @@ class Game {
     const st = this.st;
     if (how === 'apart') this.auto.noteApart(report.standing || []);
     this.quests.onBattleEnd(how, report, slain);          // (kills counted where they were made, before any carrying home)
-    this.battle = null; this.mode = 'explore';
-    this.ui.battleMode(false);
+    this.battle = null; this.mode = 'explore'; this.r.acting = null;
+    this.ui.battleMode(false); this.explore?.tags(true);
     if (how === 'lose') {
       this.auto.noteLoss(pos.x, pos.z);
       restAll(st); st.day++;
