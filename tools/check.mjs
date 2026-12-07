@@ -283,6 +283,9 @@ for (const k in TREE_SKILLS) ok(NODES.some((n) => n.grant === k), 'tree skill is
     ok(at && zw.walkable(at[0], at[1]) && zw.reach[zw.I(at[0], at[1])], `${f.id} has a tile of their own in ${inst}`);
     if (!at) continue;
     const foe = Math.min(...zw.packs.flatMap((p) => p.members).map((m) => Math.hypot(m.x - at[0], m.z - at[1])));
+    { let o = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && zw.walkable(at[0] + dx, at[1] + dz)) o++;
+      ok(o >= 6, `${f.id} stands on open ground in ${inst}, not in a way one tile wide (${o} of 8 round walkable)`);
+      ok(typeof at[2] === 'string' && at[2].length > 0, `${f.id}'s place in ${inst} has a name for the Roster's hint`); }
     ok(foe >= 4 && !(zw.arena && Math.hypot(zw.arena.x - at[0], zw.arena.z - at[1]) <= (zw.arena.r || 7)) && !zw.exits.some((e) => e.tiles.some((t) => t.x === at[0] && t.z === at[1])), `${f.id} stands clear of the dead, the arena and the ways out in ${inst} (the dead ${foe.toFixed(1)} off)`);
   }
   console.warn = say;

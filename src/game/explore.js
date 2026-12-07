@@ -97,7 +97,10 @@ export class Explore {
       const name = who.name || hero.name, title = who.title || hero.title;
       const look = who.look || { cls: hero.cls, g: hero.g };
       let x, z;
-      if (f.zone) [x, z] = this.zoneSpot();               // past the Hollow, by a safe place in the zone (zoneSpot)
+      if (f.zone) {                                       // past the Hollow, by a safe place in the zone (zoneSpot)
+        let by; [x, z, by] = this.zoneSpot();
+        const zs = st.zones?.[world.zone.id]; if (zs && by && !world.zone.endless) zs.meet = by;    // (the Roster's hint)
+      }
       else if (f.land) {                                  // out in a land, by its road (landSpots)
         const reg = REGIONS.findIndex((R) => R.id === f.land), all = FOLK.filter((o) => o.land === f.land);
         [x, z] = this.landSpots(reg, all.length)[all.indexOf(f)] || [world.start.x, world.start.z];
@@ -121,7 +124,7 @@ export class Explore {
       tag.position.y = (model.userData.height || 1.6) / model.scale.y + 0.45;
       model.add(tag);
       r.units.add(model);
-      const npc = { f, id: f.id, name, title, x, z, model, shop: f.shop, hero: canJoin ? f.hero : null, lines: who.lines || [hero?.ask], li: 0 };
+      const npc = { f, id: f.id, name, title, x, z, model, tag, shop: f.shop, hero: canJoin ? f.hero : null, lines: who.lines || [hero?.ask], li: 0 };
       this.npcs.push(npc); this.npcAt.set(key(x, z), npc);
     }
     if (!away) this.spawnWatch();
@@ -153,8 +156,19 @@ export class Explore {
     this._spots ||= {};
     return (this._spots[reg + ':' + n] ||= recruitSpots(this.g.world, reg, n));
   }
-  // one who waits past the Hollow (FOLK `zone`, and `depth` down the Long Dark) waits in this world, and where
-  waitsHere(f) { const z = this.g.world.zone; return !!f.zone && f.zone === z?.id && (f.depth == null || f.depth === z.depth); }
+  // the names over the townsfolk and the waiting are put away in a fight: one standing off the field, at the screen's
+  // edge, reads as one of the fight's own, under the HUD's buttons
+  tags(on) { for (const n of this.npcs) if (n.tag) n.tag.visible = on; }
+  // one who waits past the Hollow (FOLK `zone`, and `depth` down the Long Dark) waits in this world, and where. Down
+  // the Long Dark, the shallowest not yet met of those whose floor the party has reached waits on whichever floor it
+  // is on: a floor gone past by the waystone is not someone lost for good.
+  waitsHere(f) {
+    const z = this.g.world.zone, st = this.g.st;
+    if (!f.zone || f.zone !== z?.id) return false;
+    if (f.depth == null) return true;
+    const first = FOLK.filter((o) => o.zone === f.zone && o.depth != null && o.depth <= (z.depth || 0) && !(o.hero && st.heroes[o.hero])).sort((a, b) => a.depth - b.depth)[0];
+    return first === f;
+  }
   zoneSpot() { const w = this.g.world; return (this._zspot ||= zoneSpot(w) || [w.start.x, w.start.z]).slice(); }
   // (never where one of the party stands; foes: nor where one of the dead does)
   nearestFree(x, z, foes = false) {

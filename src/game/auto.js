@@ -54,13 +54,12 @@ export class Auto {
     const board = QUESTS.filter((q) => q.from === 'board' && (st.quests[q.id] || boardOpen(st, q)));
     const due = board.filter((q) => questReady(st, q));
     if (!g.travel.away && (board.some((q) => !st.quests[q.id]) || due.length)) found.board = { why: 'Reading the bounty board', detail: due.length ? `${due[0].name} is done` : 'the Watch has new paper up', targets: [w.board], act: () => g.boardAuto() };
-    // with the line full, whoever is met near the road is still asked along, to wait at The Last Toll (Party: Roster)
-    // (nearest first, so the one named is the one walked to)
-    const free = ex.npcs.filter((n) => n.hero && (st.party.length < PARTY_MAX || Math.max(Math.abs(n.x - L.x), Math.abs(n.z - L.z)) <= 30))
-      .sort((a, b) => Math.hypot(a.x - L.x, a.z - L.z) - Math.hypot(b.x - L.x, b.z - L.z));
-    if (free.length) found.recruit = st.party.length < PARTY_MAX
-      ? { why: 'Looking for someone to walk with', detail: `${st.party.length} of ${PARTY_MAX} in the line`, targets: free, act: (t) => g.recruitNpc(t, true) }
-      : { why: 'Asking someone to wait at The Last Toll', detail: `${free[0].name} is near, and the line is full`, targets: free, act: (t) => g.recruitNpc(t, true) };
+    // the line filled first; with it full, the reserves come after the story (below): in the Hollow and its lands only
+    // whoever stands a few steps off the way, past it the one who waits in the place, wherever they stand
+    const hire = ex.npcs.filter((n) => n.hero);
+    if (hire.length && st.party.length < PARTY_MAX) found.recruit = { why: 'Looking for someone to walk with', detail: `${st.party.length} of ${PARTY_MAX} in the line`, targets: hire, act: (t) => g.recruitNpc(t, true) };
+    const spare = st.party.length < PARTY_MAX ? [] : g.travel.away ? hire : hire.filter((n) => Math.max(Math.abs(n.x - L.x), Math.abs(n.z - L.z)) <= 10);
+    if (spare.length) found.reserve = { why: 'Asking someone to wait at The Last Toll', detail: (t) => `${t.name} ${g.travel.away ? 'waits here' : 'is near'}, and the line is full`, targets: spare, act: (t) => g.recruitNpc(t, true) };
     // the story: who is to be spoken to, where to be, the road there (game/quests.js)
     const told = g.quests?.autoGoal();
     if (told) found.story = told;
@@ -154,7 +153,8 @@ export class Auto {
       for (const goal of this.goals()) {
         const r = this.route(goal.targets, goal.near ?? 1, goal.wild);
         if (!r) continue;
-        this.goal = { ...goal, target: r.target }; this.path = r.path;
+        // (a detail can name the one the road was found to: the nearest by the walk, not the first in the list)
+        this.goal = { ...goal, target: r.target, detail: typeof goal.detail === 'function' ? goal.detail(r.target) : goal.detail }; this.path = r.path;
         break;
       }
       if (!this.goal) { g.ui.setAuto('Nothing left to do'); this.failT = 3; return null; }
