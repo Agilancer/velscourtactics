@@ -89,6 +89,8 @@ RECIPES = {
     # the pistol barely moves as baked (an aim held): the shot kicks the arm up and rocks the chest back instead
     **{('gunner', c): {'kick': 20} for c in ('shoot_1', 'shoot_2', 'shoot_3', 'sk_pistol_shot')},
     ('gunner', 'sk_buckshot'): {'kick': 24}, ('gunner', 'sk_rail_gun'): {'kick': 26}, ('gunner', 'sk_bullet_hell'): {'kick': 12},
+    # the ninja's finisher was a small crouched cut: pushed as hard as the checks allow
+    ('ninja', 'sk_last_cut'): {'gain': 1.8},
 }
 # Takes made over from pieces of the same bank's: (take, first frame, last frame or None for its end[, frames blended
 # in from the piece before, 3 if not given]). The blows are where the pieces' own fall.
