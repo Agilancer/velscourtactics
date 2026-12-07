@@ -507,8 +507,10 @@ function rosterTab(ui, right) {
   const card = (id) => {
     const o = st.heroes[id], C = CLASSES[o.cls], i = st.party.indexOf(id), away = awayText(st, id);
     const where = id === head ? 'Leads the line' : i >= 0 ? `In the line, ${i + 1} of ${st.party.length}` : away || 'At The Last Toll';
+    // (the rail's marks: something better in the bag, points for the tree, and how much life is left)
+    const up = i >= 0 && st.bag.some((it) => upgradeSlot(o, it)), pts = pointsLeft(o);
     const c = el('button', 'rcard' + (i >= 0 ? ' in' : ' res') + (id === head ? ' lead' : '') + (away ? ' away' : '') + (fight ? ' off' : '') + (ui.sel === id ? ' sel' : ''),
-      `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>${esc(o.name)}</b><small>Lv ${o.lvl} ${esc(C.name)}</small><em>${esc(where)}</em></span>${dot(met.has(id) ? 1 : 0)}`);
+      `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>${esc(o.name)}</b><small>Lv ${o.lvl} ${esc(C.name)}</small><em>${esc(where)}</em><i class="hpbar"><u style="width:${100 * Math.max(0, o.hp) / heroStats(o).hp}%"></u></i></span>${up ? '<i class="upmark" title="Something in the bag is better"></i>' : ''}${pts ? `<i class="ptsmark" title="Points to spend on the tree">${pts}</i>` : ''}${dot(met.has(id) ? 1 : 0)}`);
     c.title = id === head ? 'The leader walks first, always' : fight ? 'Not in the middle of a fight' : i >= 0 ? 'Tap to send to the inn' : away || (st.party.length >= PARTY_MAX ? 'The line is full' : 'Tap to bring along');
     c.onclick = () => {
       sfx.ui(); ui.sel = id;

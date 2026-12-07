@@ -278,6 +278,8 @@ export class Show {
     const cut = L.big >= 2 && u.hero && !seen.has(sk.id) && seen.size < (grand ? 3 : 1) && (L.big >= 3 || (tx != null && this.safe(() => this.b.affected(u, sk, tx, tz).length) >= 3));
     if (cut) { seen.add(sk.id); fx.dim(0.62); this.b.camAt = this.at(u, 0.5); fx.zoom(0.8, 5); say('cutin'); await this.cutin(u, sk, L); }
     else if (L.big) { fx.dim(L.big >= 2 ? 0.45 : 0.38); fx.zoom(0.9, 5); }
+    // (one of the party's own skills, not a plain blow: the camera leans in a little, so the take is seen; end() lets go)
+    else if (u.hero && !sk.basic && !sk.item) fx.zoom(Math.min(fx.zoomTo || 1, 0.95), 4);
     this.banner(u, sk, L);
     if (sk.item) { fx.swirl(feet, 0xffe2a0, 10, 0.4, 1.2, CELL.glint, 0.1, 0.6); return this.b.wait(120); }
     if (L.spell && L.go !== 'melee') {

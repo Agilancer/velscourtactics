@@ -401,11 +401,11 @@ export class Battle {
     else if (cls === 'crit' && by?.hero) this.g.banter.say('crit', { who: by.hero, chance: 0.3 });
     if (cls === 'dot' && this.ticking && this.active === t) { this.ticking.n += n; if (note) this.ticking.what.push(note); }
     else {
-      this.show.num(t, n, cls === 'crit' ? 'crit' : cls === 'dot' ? 'dot' : 'dmg', ['back', 'side', 'wall'].includes(cls) ? cls : '', h);
+      this.show.num(t, n, cls === 'crit' ? 'crit' : cls === 'dot' ? 'tick' : 'dmg', ['back', 'side', 'wall'].includes(cls) ? cls : '', h);
       if (cls === 'dot') this.show.dot(t);
     }
     if (cls === 'dot' && this.ticking && this.active === t) { /* told once, summed, when the turn's start is done */ }
-    else if (!this.batch || cls === 'thorn') this.say(`${this.nm(t)} takes <b class="dmg">${n}</b>${cls === 'crit' ? ' <i>critical</i>' : cls === 'back' ? ' <i>from behind</i>' : ''}${note ? ` <i>${esc(note)}</i>` : ''}`, cls === 'dot' ? 'dot' : 'hit');
+    else if (!this.batch || cls === 'thorn') this.say(`${this.nm(t)} takes <b class="dmg">${n}</b>${cls === 'crit' ? ' <i>critical</i>' : cls === 'back' ? ' <i>from behind</i>' : ''}${note ? ` <i>${esc(note)}</i>` : ''}`, cls === 'dot' ? 'tick' : 'hit');   // (a tick, in the log and in the air: 'dot' is the red badge's class, css/hud.css)
     setAnim(t.model, 'hit', 0.3);
     if (t.rage) t.mp = Math.min(100, t.mp + 10);
     if (t.hp <= 0) this.kill(t, by);
@@ -581,7 +581,7 @@ export class Battle {
     if (sk.charge && !held) return this.hold(u, sk, tx, tz);
     const base = held ? sk.charge : 1;
     const blood = held ? 0 : lifeCost(u, sk);
-    if (blood) { u.hp = Math.max(1, u.hp - blood); this.show.num(u, blood, 'dot'); }
+    if (blood) { u.hp = Math.max(1, u.hp - blood); this.show.num(u, blood, 'tick'); }
     this.say(`${this.nm(u)} · <b class="sk">${esc(sk.name)}</b>`, 'act');
     if (u.hero && HEROES[u.hero.heroId] && Math.random() < 0.16) this.g.ui.toast(HEROES[u.hero.heroId].barks[Math.floor(Math.random() * HEROES[u.hero.heroId].barks.length)], u.name);
     const L = this.show.look(u, sk);
@@ -1006,7 +1006,7 @@ export class Battle {
         if (u.alive && !own) this.addStatus(u, z.st, by);
       }
       const tk = this.ticking; this.ticking = null;
-      if (tk.n > 0) { this.show.num(u, tk.n, 'dot'); this.show.dot(u); this.say(`${this.nm(u)} takes <b class="dmg">${tk.n}</b> <i>${esc([...new Set(tk.what)].join(', '))}</i>`, 'dot'); }
+      if (tk.n > 0) { this.show.num(u, tk.n, 'tick'); this.show.dot(u); this.say(`${this.nm(u)} takes <b class="dmg">${tk.n}</b> <i>${esc([...new Set(tk.what)].join(', '))}</i>`, 'tick'); }
       this.checkOver();
       if (this.over) break;
       if (!u.alive) continue;
