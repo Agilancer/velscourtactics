@@ -28,7 +28,12 @@ async function open(port) {
   p.port = port;
   p.on('pageerror', (e) => console.log(port, 'PAGE ERROR', e.message, (e.stack || '').split('\n').slice(1, 3).join(' | ')));
   p.on('console', (m) => { if (m.type() === 'error') console.log(port, 'console.error', m.text().slice(0, 200)); });
-  await p.addInitScript(() => { window.requestAnimationFrame = () => 0; try { localStorage.clear(); } catch { /* none */ } });
+  // (chance made the same on every run, so two builds stand the same dead in the same fight: SEED=n for another)
+  await p.addInitScript((seed) => {
+    window.requestAnimationFrame = () => 0; try { localStorage.clear(); } catch { /* none */ }
+    let a = seed >>> 0;
+    Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }, +(process.env.SEED || 1));
   await p.goto(`http://localhost:${port}/index.html?nosplash&open`);
   await p.waitForFunction(() => window.game && game.world && game.r, null, { timeout: 120000, polling: 250 });
   say(port, 'booted', await p.evaluate(() => { const g = game.r.gl.getContext(), d = g.getExtension('WEBGL_debug_renderer_info'); return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?'; }));
