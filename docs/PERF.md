@@ -73,5 +73,6 @@ machine's, not a player's; the share saved is what carries over.
 | the Hollow at the well | 17.5 -> 14.0 ms (-20%) | 20.9 -> 16.1 (-23%) | 42.5 -> 32.5 (-24%) | 1619 -> 1319 ms (-19%) | 410 -> 397 |
 | a fight in the pines | 11.4 -> 9.1 ms (-20%) | 12.8 -> 10.4 (-18%) | 23.3 -> 19.1 (-18%) | 1424 -> 1133 ms (-20%) | 429 -> 424 |
 | Karn Hold | 8.7 -> 6.3 ms (-28%) | 10.6 -> 7.8 (-26%) | 26.8 -> 20.1 (-25%) | 743 -> 570 ms (-23%) | 131 -> 113 |
+| the Glass Sea | 6.3 -> 5.5 ms (-13%) | 7.3 -> 6.4 (-12%) | 15.2 -> 12.9 (-15%) | 710 -> 630 ms (-11%) | 191 -> 173 |
 
 The frame's pictures before and after (`SHOT`) match: nothing that was drawn is drawn less well.
