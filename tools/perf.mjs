@@ -43,6 +43,13 @@ async function open(port) {
     gl.render = (s, c) => { r0(s, c); info.calls += gl.info.render.calls; info.tris += gl.info.render.triangles; info.renders++; };
     window.sync = () => ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px);
     window.yieldT = () => new Promise((r) => setTimeout(r, 0));
+    // to a zone: the way there waits on the game's own frames (its shaders and pictures made ready), so they are stepped
+    window.goTo = async (zone) => {
+      let there = false;
+      const go = game.goto(zone).then(() => { there = true; });
+      for (let i = 0; !there && i < 4000; i++) { game.update(1 / 30); await new Promise((r) => setTimeout(r, 8)); }
+      return go;
+    };
     // until the world is warmed and its pictures are up (they decode off the thread: let the loop run between frames)
     window.settle = async (cap = 40) => {
       const t0 = performance.now();
@@ -137,9 +144,9 @@ async function scene(p, name) {
     const ex = () => game.explore, w = () => game.world;
     // (a fight left behind is run from, and walked out of, before going anywhere)
     if (game.battle) { const B = game.battle; B.finish('flee'); B.done?.(); for (let i = 0; i < 900 && game.battle; i++) { game.update(1 / 20); await new Promise((r) => setTimeout(r, 4)); } }
-    if (name === 'hollow') { if (game.travel.away) await game.goto('hollow'); ex().teleport(w().well.x + 2, w().well.z + 3); }
+    if (name === 'hollow') { if (game.travel.away) await goTo('hollow'); ex().teleport(w().well.x + 2, w().well.z + 3); }
     else if (name === 'pines' || name === 'battle') {
-      if (game.travel.away) await game.goto('hollow');
+      if (game.travel.away) await goTo('hollow');
       // out on the road south of the Hollow, among the trees
       const f = ex().foes.filter((f) => f.alive !== false).sort((a, c) => Math.hypot(a.x - w().well.x, a.zz - w().well.z) - Math.hypot(c.x - w().well.x, c.zz - w().well.z))[0];
       const spot = ex().nearestFree(f.x + 5, f.zz + 5, true);
@@ -150,7 +157,7 @@ async function scene(p, name) {
         game.startBattle(near, near[0], { kind: 'rout', told: true });
         for (let i = 0; i < 400 && game.battle?.phase === 'enter'; i++) { game.update(1 / 30); await yieldT(); }
       }
-    } else await game.goto(name);
+    } else await goTo(name);
     game.st.auto = name !== 'battle' ? false : game.st.auto;
     await settle();
     const L = ex().leader; game.r.follow(L.x, w().y(L.x, L.z), L.z, 0, true);

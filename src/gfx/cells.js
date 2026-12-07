@@ -146,6 +146,7 @@ export class Cells {
     const s = this.s, v = this.v;
     for (const c of this.dirty) {
       const b = c.userData.box.makeEmpty();
+      c.userData.all = undefined;                       // (what it holds looked at afresh by `cull`)
       THREE.Object3D.prototype.updateMatrixWorld.call(c, true);
       for (const o of c.children) {
         let bs = null;
@@ -158,8 +159,23 @@ export class Cells {
     }
     this.dirty.clear();
   }
+  // A cell wholly in view has nothing in it the view could miss, so what it holds is not looked at one by one
+  // (three.js would test every mesh against the view, and the meshes of a cell in view are hundreds a frame).
   cull(frustum) {
     if (this.dirty.size) this.seal();
-    for (const c of this.map.values()) c.visible = !c.userData.box.isEmpty() && frustum.intersectsBox(c.userData.box);
+    for (const c of this.map.values()) {
+      const u = c.userData, b = u.box;
+      if (!(c.visible = !b.isEmpty() && frustum.intersectsBox(b))) continue;
+      const all = holds(frustum, b);
+      if (all !== u.all) { u.all = all; c.traverse((o) => { if (o === c) return; if (o.userData.fc == null) o.userData.fc = o.frustumCulled; o.frustumCulled = !all && o.userData.fc; }); }
+    }
   }
+}
+// whether a box lies wholly inside the view (its corner furthest in, against each side, is still in)
+function holds(fr, b) {
+  for (const p of fr.planes) {
+    const n = p.normal;
+    if (n.x * (n.x > 0 ? b.min.x : b.max.x) + n.y * (n.y > 0 ? b.min.y : b.max.y) + n.z * (n.z > 0 ? b.min.z : b.max.z) + p.constant < 0) return false;
+  }
+  return true;
 }

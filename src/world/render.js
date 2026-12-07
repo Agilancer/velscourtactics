@@ -1317,7 +1317,26 @@ export class Renderer {
     this.edges.update();
     this.placeHoles();
     this.lamps.update(this.target, this.zoom);
-    this.gl.render(this.scene, this.cam);
-    this.edges.draw();
+    const hid = this.offView(VIEW.frustum);
+    try {
+      this.gl.render(this.scene, this.cam);
+      this.edges.draw();
+    } finally { for (const f of hid) f.visible = true; }
+  }
+  // The figures off the screen, hidden for this frame's drawing only (given back as soon as it is drawn): a zone has
+  // a few hundred, a score of them in view, and three.js would look into every one of the rest, every frame, bone by
+  // bone, to find it has nothing to draw. Each is taken as a ball about its feet and head, wide enough for what it
+  // holds out (a spear, a wing, a lord's girth).
+  offView(fr) {
+    const hid = (this._hid ||= []), s = (this._us ||= new THREE.Sphere());
+    hid.length = 0;
+    for (const f of this.units.children) {
+      if (!f.visible) continue;
+      const h = f.userData.height || 1.8;
+      // (a little wider than the ball models.js lets a body's legs and cloth go unworked outside: what is drawn is posed)
+      s.center.set(f.position.x, f.position.y + h / 2, f.position.z); s.radius = h * Math.max(f.scale.x, f.scale.y) * 1.3 + 1.5;
+      if (!fr.intersectsSphere(s)) { f.visible = false; hid.push(f); }
+    }
+    return hid;
   }
 }
