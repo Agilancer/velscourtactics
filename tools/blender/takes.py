@@ -274,7 +274,8 @@ def track(F, clip, data=None):
     return {k: np.array(v) for k, v in T.items()}
 
 
-def measure(F, clip, data=None, T=None):
+def measure(F, clip, data=None, T=None, side=None):
+    """(side: the striking hand, 'R' or 'L', to compare a take made over with itself as baked; else the faster)"""
     q, h = data or take(F.bank, clip)
     c = F.bank[0]['clips'][clip]; n = q.shape[1]
     T = T or track(F, clip, (q, h))
@@ -283,7 +284,7 @@ def measure(F, clip, data=None, T=None):
     hits = c.get('hits') or []
     hf = min(n - 1, int(round(hits[0] * FPS))) if hits else int(np.argmax(np.maximum(vr, vl)[4:]) + 4)
     win = slice(max(1, hf - 8), min(n, hf + 3))
-    side = 'R' if vr[win].max() >= vl[win].max() else 'L'
+    side = side or ('R' if vr[win].max() >= vl[win].max() else 'L')
     P, v = (T['tR'], vr) if side == 'R' else (T['tL'], vl)
     hand = T['R'] if side == 'R' else T['L']
     pk = int(np.argmax(v[win]) + win.start)

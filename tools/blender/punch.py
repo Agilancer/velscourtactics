@@ -89,6 +89,10 @@ RECIPES = {
     # the pistol barely moves as baked (an aim held): the shot kicks the arm up and rocks the chest back instead
     **{('gunner', c): {'kick': 20} for c in ('shoot_1', 'shoot_2', 'shoot_3', 'sk_pistol_shot')},
     ('gunner', 'sk_buckshot'): {'kick': 24}, ('gunner', 'sk_rail_gun'): {'kick': 26}, ('gunner', 'sk_bullet_hell'): {'kick': 12},
+    # throws: the blow is the release, and the arm whips on through it; no frames held on it
+    **{k: {'impact': 0} for k in (('ranger', 'sk_net_shot'), ('barbarian', 'sk_hurl'), ('carrion_witch', 'bolt_1'),
+                                  ('boomerang_knight', 'throw_1'), ('ninja', 'sk_smoke_bomb'))},
+    ('gunner', 'sk_grenade'): {'impact': 0},
     # the ninja's finisher was a small crouched cut: pushed as hard as the checks allow
     ('ninja', 'sk_last_cut'): {'gain': 1.8},
 }
@@ -219,10 +223,10 @@ def plan(A, kind, basic, over=None, nmax=None):
     rn = min(o.get('rmax', 14), max(8, int(round(rec / o.get('rec', 1.6)))))
     rn = min(rn, max(1, rec))
     segs.append((rn, follow, n - 1, 'inout'))
-    # a basic's first blow within half a second (no later than it was, and never past 14 frames, a long draw or a big
-    # spell's wind-up included): off the anticipation, then the hold, then the strike
+    # a basic's first blow within half a second (12 frames, a long draw or a big spell's wind-up included): off the
+    # anticipation, then the hold, then the strike
     if basic:
-        due = min(14, max(12, hits[0]))
+        due = 12
         si = next(i for i, s in enumerate(segs) if s[3] == 'in')
         first = sum(s[0] for s in segs[:si + 1])
         while first > due and segs[0][0] > 4: segs[0] = (segs[0][0] - 1, *segs[0][1:]); first -= 1
