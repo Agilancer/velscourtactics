@@ -61,3 +61,17 @@ outlines (`src/gfx/outline.js`), then the outline over the part of the screen th
 `tools/blender/lod.py` makes a lighter copy of a scenery model in Blender and draws the two side by side from the
 game's angle. The trees were tried with it and kept as they are: at half their triangles an oak's leaves go to spikes,
 and the trees are a small share of a frame's time beside the ground's layers and the figures.
+
+## What it came to
+
+The build before this work and the build after it, measured together by turns (`PORTS=... ROUNDS=4 SEED=1`, chance
+seeded so both play the same scene), on a machine kept busy with other work the whole while. The milliseconds are that
+machine's, not a player's; the share saved is what carries over.
+
+| scene | CPU frame, median | mean | slowest 5% | `+gpu` frame | draws |
+|---|---|---|---|---|---|
+| the Hollow at the well | 17.5 -> 14.0 ms (-20%) | 20.9 -> 16.1 (-23%) | 42.5 -> 32.5 (-24%) | 1619 -> 1319 ms (-19%) | 410 -> 397 |
+| a fight in the pines | 11.4 -> 9.1 ms (-20%) | 12.8 -> 10.4 (-18%) | 23.3 -> 19.1 (-18%) | 1424 -> 1133 ms (-20%) | 429 -> 424 |
+| Karn Hold | 8.7 -> 6.3 ms (-28%) | 10.6 -> 7.8 (-26%) | 26.8 -> 20.1 (-25%) | 743 -> 570 ms (-23%) | 131 -> 113 |
+
+The frame's pictures before and after (`SHOT`) match: nothing that was drawn is drawn less well.
