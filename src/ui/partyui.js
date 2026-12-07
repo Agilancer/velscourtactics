@@ -428,16 +428,18 @@ function awayText(st, id) {
 // Where somebody not met yet is to be found, roughly: in the Hollow, out in a land, in a zone that has been seen,
 // or somewhere past the last place before it that has (world/zones.js: each zone's `prev`, and its chain's road).
 const ROAD_FROM = { n: 'the White Waste', e: 'the Red Badlands', s: 'the Drowned Fen', w: 'the Cinder Reach', under: 'the Hill', door: 'the door in the hill' };
+const NOT_FOUND = 'Not yet found';
 function whereIs(st, f) {
-  if (!f) return 'Not yet found';
+  if (!f) return NOT_FOUND;
   if (f.land) return 'Out in ' + (REGIONS.find((R) => R.id === f.land)?.name || 'the lands');
   if (!f.zone) return 'In Herrington Hollow';
   const z = ZONE[f.zone], zs = st.zones?.[f.zone];
-  if (!z) return 'Not yet found';
-  if (zs?.seen) return z.endless ? ((zs.depth || 1) >= f.depth ? `${z.name}, floor ${f.depth}` : `Further down ${z.name}`) : z.name;
+  if (!z) return NOT_FOUND;
+  // (seen: by the place they stand at, as explore.js spawnNpcs noted it; down the Long Dark, on any floor from theirs)
+  if (zs?.seen) return z.endless ? ((zs.depth || 1) >= f.depth ? `${z.name}, floor ${f.depth} or deeper` : `Further down ${z.name}`) : zs.meet ? `${z.name}, by ${zs.meet}` : z.name;
   const prev = z.prev && ZONE[z.prev];
   if (!prev) return 'Somewhere past ' + (ROAD_FROM[z.chain] || 'the Hollow');
-  return st.zones?.[prev.id]?.seen ? 'Somewhere past ' + prev.name : 'Not yet found';
+  return st.zones?.[prev.id]?.seen ? 'Somewhere past ' + prev.name : NOT_FOUND;
 }
 
 // Everyone collected, as cards: tap one to bring them into the line or send them to the inn. Who hasn't been met
@@ -449,7 +451,7 @@ function rosterTab(ui, right) {
   P.rRole ||= 'all'; P.rCls ||= 'all';
   const ids = Object.keys(HEROES), have = ids.filter((id) => st.heroes[id]).length;
   const wrap = el('div', 'rosterwrap');
-  wrap.append(el('div', 'rtop', `<b>Collected ${have} of ${ids.length}</b><span>In the line ${st.party.length}/${PARTY_MAX}</span><span>At The Last Toll ${st.reserve.length}</span>`));
+  wrap.append(el('div', 'rtop', `<b>Collected ${have} of ${ids.length}, and you</b><span>In the line ${st.party.length}/${PARTY_MAX}</span><span>At The Last Toll ${st.reserve.length}</span>`));
   if (fight) wrap.append(el('div', 'note', 'Not in the middle of a fight. The line can be changed after.'));
 
   // ---- the saved lines ----
@@ -461,7 +463,10 @@ function rosterTab(ui, right) {
     name.onfocus = () => { ui.busy = true; };
     name.onblur = () => { ui.busy = false; const v = name.value.trim(); if (v && v !== p.name) { p.name = v; ui.toast(`Renamed: ${v}.`); } else name.value = p.name; };
     name.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') name.value = p.name; name.blur(); } };
-    const who = el('span', 'pwho', p.ids.map((id) => { const o = st.heroes[id], C = o && CLASSES[o.cls]; return C ? `<span class="medal" style="--c:${C.color}" title="${esc(o.name)}">${roleIcons(C)}</span>` : ''; }).join(''));
+    // (who is in it, by name as well as by medal: eight lines of six discs can't be told apart on a phone)
+    const who = el('span', 'pwho', p.ids.map((id) => { const o = st.heroes[id], C = o && CLASSES[o.cls]; return C ? `<span class="pmed"><span class="medal" style="--c:${C.color}" title="${esc(o.name)}">${roleIcons(C)}</span><i>${esc(first(o))}</i></span>` : ''; }).join(''));
+    const now = p.ids.length === st.party.length && p.ids.every((id, k) => st.party[k] === id);
+    if (now) { r.classList.add('cur'); who.append(el('em', 'pnow', 'Walking now')); }
     const use = el('button', 'btn sm go' + (fight ? ' off' : ''), 'Use'); use.title = fight ? 'Not in the middle of a fight' : 'Walk with this line';
     if (!fight) use.onclick = () => { sfx.ui(); usePreset(ui, p); };
     const del = el('button', 'btn sm', 'Forget'); del.title = 'Forget this line';
@@ -495,20 +500,24 @@ function rosterTab(ui, right) {
   wrap.append(filt);
   const shows = (c) => (P.rRole === 'all' || rolesOf(CLASSES[c]).includes(P.rRole)) && (P.rCls === 'all' || P.rCls === c);
 
+  // (the dot on a card is someone newly met, and the Roster seen is them seen: tapping is for moving people, not for
+  // putting out dots. A new skill's dot is on the hero's own leaves.)
+  const met = new Set(Object.keys(f.heroes).filter((id) => st.heroes[id] && shows(st.heroes[id].cls)));
+  for (const id of met) delete f.heroes[id];
   const card = (id) => {
     const o = st.heroes[id], C = CLASSES[o.cls], i = st.party.indexOf(id), away = awayText(st, id);
     const where = id === head ? 'Leads the line' : i >= 0 ? `In the line, ${i + 1} of ${st.party.length}` : away || 'At The Last Toll';
     const c = el('button', 'rcard' + (i >= 0 ? ' in' : ' res') + (id === head ? ' lead' : '') + (away ? ' away' : '') + (fight ? ' off' : '') + (ui.sel === id ? ' sel' : ''),
-      `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>${esc(o.name)}</b><small>Lv ${o.lvl} ${esc(C.name)}</small><em>${esc(where)}</em></span>${dot(heroIsNew(st, o) ? 1 : 0)}`);
+      `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>${esc(o.name)}</b><small>Lv ${o.lvl} ${esc(C.name)}</small><em>${esc(where)}</em></span>${dot(met.has(id) ? 1 : 0)}`);
     c.title = id === head ? 'The leader walks first, always' : fight ? 'Not in the middle of a fight' : i >= 0 ? 'Tap to send to the inn' : away || (st.party.length >= PARTY_MAX ? 'The line is full' : 'Tap to bring along');
     c.onclick = () => {
-      sfx.ui(); delete f.heroes[id]; ui.sel = id;
+      sfx.ui(); ui.sel = id;
       if (fight) { ui.toast('Not in the middle of a fight.'); return ui.draw(); }
       if (id === head) { ui.toast(`${first(o)} leads. The leader always walks first.`); return ui.draw(); }
-      if (i >= 0) { st.party.splice(i, 1); st.reserve.push(id); return lineChanged(ui); }
+      if (i >= 0) { toInn(st, id); return lineChanged(ui); }
       if (away) { ui.toast(`${first(o)} is away from the camp, and back in a while.`); return ui.draw(); }
       if (st.party.length >= PARTY_MAX) { ui.toast(`The line is full. Tap someone in it to send them to the inn.`); return ui.draw(); }
-      st.reserve.splice(st.reserve.indexOf(id), 1); st.party.push(id); lineChanged(ui);
+      toLine(st, id); lineChanged(ui);
     };
     return c;
   };
@@ -522,15 +531,47 @@ function rosterTab(ui, right) {
   const byLvl = (a, c) => st.heroes[c].lvl - st.heroes[a].lvl || st.heroes[a].name.localeCompare(st.heroes[c].name);
   section('The line', st.party.filter((id) => shows(st.heroes[id].cls)), card);
   section('At The Last Toll', st.reserve.filter((id) => shows(st.heroes[id].cls)).sort(byLvl), card);
+  // Not yet met: folded by where they are to be found (the people the party has collected are the page; these are a
+  // list of places to go back to), those nowhere near yet only counted
   const where = new Map(FOLK.filter((x) => x.hero).map((x) => [x.hero, x]));
-  section('Not yet met', ids.filter((id) => !st.heroes[id] && shows(HEROES[id].cls)), (id) => {
-    const H = HEROES[id], C = CLASSES[H.cls];
-    const c = el('div', 'rcard locked', `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>Not yet met</b><small>${esc(C.name)}</small><em>${esc(whereIs(st, where.get(id)))}</em></span>`);
-    c.title = 'Somebody who might walk with you, if asked';
-    return c;
-  });
-  if (!wrap.querySelector('.rgrid')) wrap.append(el('div', 'note', 'Nobody of that kind, yet.'));
+  const unmet = ids.filter((id) => !st.heroes[id] && shows(HEROES[id].cls)), groups = new Map();
+  for (const id of unmet) { const w = whereIs(st, where.get(id)); if (!groups.has(w)) groups.set(w, []); groups.get(w).push(id); }
+  const lost = groups.get(NOT_FOUND) || []; groups.delete(NOT_FOUND);
+  if (unmet.length) {
+    const h = el('h4', 'rfold', `Not yet met <small>${unmet.length}</small>`);
+    const tog = el('button', 'btn sm', P.rUnmet ? 'Fold' : 'Show where');
+    tog.onclick = () => { sfx.ui(); P.rUnmet = !P.rUnmet; ui.draw(); };
+    h.append(tog); wrap.append(h);
+    const places = [...groups.entries()];
+    if (!P.rUnmet) {
+      wrap.append(el('div', 'rwhere', places.map(([w, l]) => `<span>${esc(w)} <b>${l.length}</b></span>`).join('') + (lost.length ? `<span class="rlost">Not yet found <b>${lost.length}</b></span>` : '')));
+    } else {
+      for (const [w, l] of places) {
+        wrap.append(el('h5', 'rplace', `${esc(w)} <small>${l.length}</small>`));
+        const grid = el('div', 'rgrid');
+        for (const id of l) {
+          const C = CLASSES[HEROES[id].cls];
+          const c = el('div', 'rcard locked', `<span class="medal" style="--c:${C.color}">${roleIcons(C)}</span><span class="rn"><b>Not yet met</b><small>${esc(C.name)}</small></span>`);
+          c.title = 'Somebody who might walk with you, if asked'; grid.append(c);
+        }
+        wrap.append(grid);
+      }
+      if (lost.length) wrap.append(el('div', 'note', `And ${lost.length} more, somewhere not yet found.`));
+    }
+  }
+  if (!wrap.querySelector('.rgrid') && !unmet.length) wrap.append(el('div', 'note', 'Nobody of that kind, yet.'));
   right.append(wrap);
+}
+// To the inn and back: one sent to wait keeps the place they left (`h.was`), and comes back to it, not to the end.
+function toInn(st, id) {
+  const i = st.party.indexOf(id); if (i < 1) return;
+  st.party.splice(i, 1); st.reserve.push(id); st.heroes[id].was = i;
+}
+function toLine(st, id) {
+  const k = st.reserve.indexOf(id); if (k < 0 || st.party.length >= PARTY_MAX) return;
+  st.reserve.splice(k, 1);
+  const was = st.heroes[id].was; delete st.heroes[id].was;
+  if (was >= 1 && was < st.party.length) st.party.splice(was, 0, id); else st.party.push(id);
 }
 // Walk with a saved line: the leader stays first, the rest in the order saved, as many as are here to walk; whoever
 // is away or not met is left out, and everyone else waits at the inn.
@@ -560,8 +601,8 @@ function lineTab(ui, right) {
     if (i >= 0) {
       mk('▲', () => { [st.party[i - 1], st.party[i]] = [st.party[i], st.party[i - 1]]; }, i <= 1, 'Up the line');
       mk('▼', () => { [st.party[i + 1], st.party[i]] = [st.party[i], st.party[i + 1]]; }, i === 0 || i === st.party.length - 1, 'Down the line');
-      mk('Rest', () => { st.party.splice(i, 1); st.reserve.push(id); }, i === 0, 'Send to the inn');
-    } else mk('Join', () => { st.reserve.splice(st.reserve.indexOf(id), 1); st.party.push(id); }, awayText(st, id) || st.party.length >= PARTY_MAX, 'Bring along');
+      mk('Rest', () => toInn(st, id), i === 0, 'Send to the inn');
+    } else mk('Join', () => toLine(st, id), awayText(st, id) || st.party.length >= PARTY_MAX, 'Bring along');
     r.append(a);
     return r;
   };

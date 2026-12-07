@@ -342,7 +342,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .mz b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.3em; font: 700 .72rem/1.15 var(--font-head); color: var(--gold-lt); overflow: hidden; }
 .mz small { font-size: .66rem; opacity: .75; }
 .mz .mzi { position: absolute; right: 5px; bottom: 3px; display: flex; gap: 3px; font-size: .72rem; }
-.mz .mzi i { font-style: normal; }
+.mz .mzi i { font-style: normal; } .mz .mzi .mi-who { color: #9fd6ff; text-shadow: 0 0 4px rgba(120, 190, 255, .6); }
 .mz.unknown { opacity: .5; border-style: dashed; } .mz.unknown b { color: #9a8c78; }
 .mz.beaten { border-color: #5a7a3a; } .mz.here { border-color: var(--gold); box-shadow: 0 0 10px -2px var(--gold); } .mz.sel { background: rgba(70, 48, 18, .8); }
 .mi-beaten { color: var(--green); } .mi-way { color: #70e0d0; } .mi-shut { color: #b05040; } .mi-bell.b-held { color: #c06040; } .mi-bell.b-free { color: var(--gold-lt); } .mi-bell.b-home { color: var(--green); }
@@ -502,8 +502,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .preset { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border: 1px solid #2a1c10; border-radius: 4px; background: rgba(0, 0, 0, .25); }
 .pname { flex: 0 1 170px; min-width: 0; padding: 3px 7px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--gold-lt); font: 700 .9rem var(--font-head); outline: none; }
 .pname:hover { border-color: #3a2814; } .pname:focus { border-color: var(--gold-lt); background: rgba(14, 9, 7, .9); box-shadow: 0 0 8px -2px var(--gold); }
-.pwho { flex: 1; display: flex; gap: 3px; min-width: 0; overflow: hidden; }
+.pwho { flex: 1; display: flex; gap: 6px; align-items: center; min-width: 0; overflow: hidden; }
 .pwho .medal { width: 24px; height: 24px; box-shadow: 0 0 0 1.5px var(--c, var(--gold-dk)); } .pwho .medal i.role { width: 12px; height: 12px; }
+.pwho .pmed { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.pwho .pmed i { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .62rem var(--font-body, inherit); font-style: normal; color: var(--dim); }
+.pwho .pnow { margin-left: auto; padding: 1px 7px; border: 1px solid var(--gold-dk); border-radius: 9px; font-size: .64rem; font-style: normal; color: var(--gold-lt); white-space: nowrap; }
+.preset.cur { border-color: var(--gold-dk); background: linear-gradient(90deg, rgba(106, 74, 20, .35), rgba(28, 18, 10, .5)); }
 .rfilt { margin-top: 10px; } .rfilt .gsel { margin-left: auto; }
 .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 5px; }
 .rcard { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 5px; text-align: left; border: 1px solid #3a2814; border-radius: 4px; background: rgba(0, 0, 0, .35); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
@@ -515,10 +519,15 @@ button { -webkit-tap-highlight-color: transparent; }
 .rcard.locked { cursor: default; border-style: dashed; border-color: #2a1c10; background: rgba(0, 0, 0, .2); opacity: .72; }
 .rcard.locked .medal { filter: grayscale(1) brightness(.6); } .rcard.locked b { color: var(--dim); font-style: italic; }
 .rn { flex: 1; min-width: 0; line-height: 1.15; }
-.rn b { display: block; font: 700 .84rem var(--font-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 700 .84rem var(--font-head); line-height: 1.1; overflow-wrap: anywhere; }
 .rn small { display: block; font-size: .7rem; color: var(--dim); }
 .rn em { display: block; font-size: .68rem; color: var(--gold-dk); font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rcard .dot { right: -3px; top: -3px; }
+.rosterwrap h4.rfold { display: flex; align-items: center; gap: 8px; } .rfold .btn { margin-left: auto; }
+.rwhere { display: flex; flex-wrap: wrap; gap: 4px; }
+.rwhere span { padding: 2px 8px; border: 1px dashed #3a2814; border-radius: 3px; background: rgba(0, 0, 0, .2); font-size: .74rem; color: var(--dim); }
+.rwhere b { color: var(--gold-lt); } .rwhere .rlost { opacity: .7; }
+.rosterwrap h5.rplace { margin: 8px 0 4px; font: 600 .78rem var(--font-head); color: var(--gold-dk); } .rplace small { color: var(--dim); }
 @media (max-width: 760px), (max-height: 520px) {
   .campgrid { grid-template-columns: 1fr 1fr; gap: 5px; } .campcard { padding: 6px 8px; } .campbar { gap: 10px; font-size: .78rem; flex-wrap: wrap; }
   .skbar { grid-template-columns: repeat(4, 1fr); } .treebar { flex-wrap: wrap; } .treebar input { width: 130px; } .treebar .pts { font-size: .7rem; }
