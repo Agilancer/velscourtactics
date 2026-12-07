@@ -389,6 +389,9 @@ class Game {
 
   // ---- fighting ----
   startBattle(foes, alerted, opts = {}) {
+    // (one fight at a time: two set off together, by the dead seeing the party as the gate is rushed, would have the
+    // first's field and its bars left standing behind the second)
+    if (this.battle) return;
     // whoever holds the place may have something to say first (game/quests.js); the fight starts when it is said
     if (!opts.told) { const said = this.quests.beforeFight(foes); if (said) { said.then(() => this.startBattle(foes, alerted, { ...opts, told: true })); return; } }
     if (!this.ui.overlay) this.ui.close();
